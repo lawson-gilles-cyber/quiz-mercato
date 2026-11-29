@@ -103,6 +103,24 @@ export async function currentManager() {
 }
 
 // ---------- LECTURES --------------------------------------------------
+// --- Indisponibilités (blessure / carton rouge) — admin ---
+export async function adminSetUnavailable(playerId, reason, days) {
+  const { data, error } = await sb.rpc('qm_admin_set_unavailable',
+    { p_player: playerId, p_reason: reason, p_days: days });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function adminClearUnavailable(playerId) {
+  const { data, error } = await sb.rpc('qm_admin_clear_unavailable', { p_player: playerId });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function adminUnavailableList() {
+  const { data, error } = await sb.rpc('qm_admin_unavailable_list');
+  if (error) return { __error: error.message };
+  return data ?? [];
+}
+
 export async function listPlayers(filters = {}) {
   // Utilise la vue qui renvoie note_color (toujours) et note (si possédé)
   const { data, error } = await sb.rpc('qm_players_view');
@@ -2376,6 +2394,18 @@ export async function leagueMyMatches(leagueId) {
 // Jouer UNE rencontre de la ligue (l'un des deux managers la lance).
 export async function leaguePlayMatch(matchId) {
   const { data, error } = await sb.rpc('qm_league_play_match', { p_match: matchId });
+  if (error) return { __error: error.message };
+  return data;
+}
+// Compo dédiée à la Ligue : lire / définir mon onze de ligue.
+export async function leagueMyLineup(leagueId) {
+  const { data } = await sb.rpc('qm_league_my_lineup', { p_league: leagueId });
+  return data ?? null;   // null => j'utilise ma compo de championnat par défaut
+}
+export async function leagueSetLineup(leagueId, playerIds, leaderId) {
+  const args = { p_league: leagueId, p_player_ids: playerIds };
+  if (leaderId) args.p_leader = leaderId;
+  const { data, error } = await sb.rpc('qm_league_set_lineup', args);
   if (error) return { __error: error.message };
   return data;
 }

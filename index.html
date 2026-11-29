@@ -2262,7 +2262,7 @@
         <ol class="rule-ol">
           <li><b>Inscription</b> : à l'ouverture, chaque manager reçoit une <b>invitation</b> (via la cloche). Tu réponds <b>✅ Je participe</b> ou <b>❌ Pas cette semaine</b>. Dès que <b>tout le monde a répondu</b> (et qu'il y a au moins 2 inscrits), le <b>calendrier est généré</b> : toutes les rencontres apparaissent « à jouer ».</li>
           <li>🎮 <b>Tu joues tes rencontres toi-même.</b> Chaque match de la ligue se lance <b>manuellement</b> : pour une rencontre donnée, <b>l'un des deux adversaires</b> clique « Jouer » et le match se joue (l'autre voit le résultat). Les rencontres <b>non jouées d'ici le dimanche 20h ne comptent pas</b> : le classement ne retient que les matchs réellement disputés.</li>
-          <li><b>Ton onze</b> : la ligue réutilise ta <b>dernière composition connue</b> (figée à la génération du calendrier). Il faut avoir <b>11 titulaires encore dans ton effectif</b> ; sinon tu es écarté du classement (un avertissement te prévient). Pas de mentalité ni de mind game : tout le monde est à égalité, mentalité équilibrée.</li>
+          <li><b>Ton onze</b> : par défaut, la ligue utilise ta <b>compo de championnat</b> (dernière connue). Mais tu peux choisir un <b>onze dédié à la Ligue</b> via le bouton <b>« ✏️ Mon onze de Ligue »</b> : tu le <b>modifies avant chaque rencontre non encore jouée</b> pour t'adapter à ton adversaire. Il faut <b>11 titulaires valides</b> (et aucun joueur indisponible) ; sans compo valide, tu es écarté du classement. Pas de mentalité ni de mind game en Ligue : tout le monde est à égalité, mentalité équilibrée.</li>
           <li><b>Classement</b> : barème football (<b>victoire 3, nul 1, défaite 0</b>), départage par différence de buts puis buts marqués. Podium 🥇🥈🥉, ton équipe surlignée.</li>
           <li><b>🎭 Un thème par semaine</b> change une règle, pour que chaque édition soit différente (tiré de façon équitable selon la semaine) :
             <ul class="rule-ul" style="margin-top:4px">
@@ -5393,7 +5393,7 @@ const FAQ_DATA = [
     ['C’est quoi les Koras 🪙 et à quoi ça sert ?',
      "La <b>Kora</b> est la monnaie <b>amicale</b> des matchs virtuels (aucun lien avec ton budget, ton classement ou tes notes). Tu en gagnes <b>1 à 3 par victoire</b> (base +1, +1 si l’homme du match sort de ton équipe, +1 pour un clean sheet), ainsi que par les <b>primes de la Ligue de la semaine</b> (podium, victoires, invaincu, titres). Un nul ou une défaite ne rapporte rien. Tu les dépenses dans la <b>boutique</b> (en tête de l’écran Matchs virtuels) : un <b>🎟️ Pass</b> (10 Koras) = une invitation supplémentaire pour la journée ; un <b>🃏 Joker de carte ruse</b> (6 Koras) = une carte du jeu psychologique de ton choix à ajouter à ton prochain défi. Le bouton <b>📜 Relevé</b> montre tes gains/dépenses, et <b>🏆 Plus riches</b> classe les managers par Koras gagnés. La cloche te prévient quand tu gagnes des Koras et quand tu peux t’offrir un Pass. La Kora ne s’achète pas et ne se transfère pas : elle se mérite sur le terrain."],
     ['C’est quoi la « Ligue de la semaine » ? 🏆',
-     "Une <b>ligue hebdomadaire</b> qui fait s’affronter <b>tous les inscrits</b>, <b>chacun contre chacun</b>. Elle s’ouvre le <b>lundi 6h</b> et se clôt le <b>dimanche 20h</b> (heure de Paris). À l’ouverture, tu reçois une <b>invitation</b> (cloche) : réponds <b>✅ Je participe</b> ou <b>❌ Pas cette semaine</b>. Dès que tout le monde a répondu (≥ 2 inscrits), le <b>calendrier est généré</b>. ⚠️ <b>Tu joues ensuite tes rencontres toi-même</b> : pour chaque match, l’un des deux adversaires clique « Jouer » (l’autre voit le résultat). Les rencontres <b>non jouées avant dimanche 20h ne comptent pas</b>. La ligue réutilise ta <b>dernière compo</b> (il te faut 11 titulaires encore dans ton effectif, sinon tu es écarté). Classement 3/1/0, podium 🥇🥈🥉. <b>Chaque semaine a un thème</b> qui change une règle : ⚽ Classique, 🎯 Canonnier (buts prioritaires au départage), 🛡️ Blindée (+1 Kora par clean sheet), ⚡ Chaos (victoire 4 pts, nul 0). À la clé : des <b>Koras</b> (podium 10/6/3, +1 par victoire, +3 si invaincu) et des <b>titres honorifiques</b> (🛡️ Mur, 🎯 Canonnier, 🧱 Invincible, +2 Koras chacun). Tout est amical : aucun effet sur le classement officiel ou le budget. Les éditions passées restent dans l’<b>historique</b>."],
+     "Une <b>ligue hebdomadaire</b> qui fait s’affronter <b>tous les inscrits</b>, <b>chacun contre chacun</b>. Elle s’ouvre le <b>lundi 6h</b> et se clôt le <b>dimanche 20h</b> (heure de Paris). À l’ouverture, tu reçois une <b>invitation</b> (cloche) : réponds <b>✅ Je participe</b> ou <b>❌ Pas cette semaine</b>. Dès que tout le monde a répondu (≥ 2 inscrits), le <b>calendrier est généré</b>. ⚠️ <b>Tu joues ensuite tes rencontres toi-même</b> : pour chaque match, l’un des deux adversaires clique « Jouer » (l’autre voit le résultat). Les rencontres <b>non jouées avant dimanche 20h ne comptent pas</b>. Par défaut la ligue utilise ta <b>compo de championnat</b>, mais tu peux choisir un <b>onze dédié à la Ligue</b> (bouton « ✏️ Mon onze de Ligue »), modifiable avant chaque rencontre non jouée. Il te faut 11 titulaires valides, sinon tu es écarté. Classement 3/1/0, podium 🥇🥈🥉. <b>Chaque semaine a un thème</b> qui change une règle : ⚽ Classique, 🎯 Canonnier (buts prioritaires au départage), 🛡️ Blindée (+1 Kora par clean sheet), ⚡ Chaos (victoire 4 pts, nul 0). À la clé : des <b>Koras</b> (podium 10/6/3, +1 par victoire, +3 si invaincu) et des <b>titres honorifiques</b> (🛡️ Mur, 🎯 Canonnier, 🧱 Invincible, +2 Koras chacun). Tout est amical : aucun effet sur le classement officiel ou le budget. Les éditions passées restent dans l’<b>historique</b>."],
     ['Pourquoi « limite atteinte » alors que j’avais débloqué une invitation en plus ?',
      "Ce bug est corrigé. L’<b>invitation bonus</b> gagnée en enchaînant <b>3 victoires</b> reste désormais <b>acquise toute la journée</b> : elle ne disparaît plus si tu quittes puis reviens dans l’appli, même si ta série est ensuite interrompue. Si le message persiste, force le rechargement (Ctrl+Maj+R sur PC, ferme/rouvre l’appli sur mobile) : tu utilises peut-être encore une ancienne version en cache."],
     ['Je ne peux pas acheter de Pass / de Joker, pourquoi ?',
@@ -12134,13 +12134,33 @@ async function renderLeagueBanner(){
       </div>
       ${affiche}
       <div style="font-size:.8rem;color:var(--muted);background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:8px;padding:8px 11px;margin-bottom:10px">⚙️ <b style="color:var(--chalk)">Tu joues tes rencontres toi-même.</b> Pour chaque match, l'un des deux adversaires clique « Jouer ». Les matchs non joués d'ici <b style="color:var(--chalk)">dimanche 20h</b> ne compteront pas.</div>
-      <div style="font-size:.78rem;margin-bottom:8px">${myPending>0?`<b style="color:var(--transfer)">${myPending}</b> match${myPending>1?'s':''} à jouer pour toi`:'✅ Tu as joué toutes tes rencontres'} <span style="color:var(--muted)">· ${totalPending} en attente dans la ligue</span></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <div style="font-size:.78rem">${myPending>0?`<b style="color:var(--transfer)">${myPending}</b> match${myPending>1?'s':''} à jouer pour toi`:'✅ Tu as joué toutes tes rencontres'} <span style="color:var(--muted)">· ${totalPending} en attente dans la ligue</span></div>
+        ${myPending>0?`<button id="leagueMyEleven" class="bid-btn" style="width:auto;margin:0;padding:6px 12px;font-size:.78rem;background:var(--pitch);border:1px solid var(--transfer);color:var(--transfer)">✏️ Mon onze de Ligue</button>`:''}
+      </div>
+      <div id="leagueElevenHint" class="hint" style="font-size:.72rem;color:var(--muted);margin-bottom:8px"></div>
       <div id="leagueMyMatches"><div class="empty" style="padding:10px">Chargement de tes rencontres…</div></div>
       <div style="font-size:.7rem;text-transform:uppercase;color:var(--muted);font-weight:700;margin:12px 0 5px">Classement en direct</div>
       <div id="leagueStandings"><div class="empty" style="padding:10px">—</div></div>
     </div>`;
     renderLeagueMyMatches(st.id, $('leagueMyMatches'));
     renderLeagueStandings(st.id, $('leagueStandings'));
+    // Compo dédiée à la Ligue : bouton + indice (dédiée vs championnat).
+    (async ()=>{
+      const hint = $('leagueElevenHint');
+      let mine = null; try { mine = await api.leagueMyLineup(st.id); } catch(e){}
+      if(hint){
+        hint.innerHTML = mine
+          ? '✏️ Tu as un <b>onze de Ligue dédié</b>. Tu peux le modifier avant chaque rencontre non jouée.'
+          : '⚽ Par défaut, la Ligue utilise ta <b>compo de championnat</b>. Touche « Mon onze de Ligue » pour en choisir un spécifique.';
+      }
+      const btn = $('leagueMyEleven');
+      if(btn) btn.onclick = ()=> openElevenPicker({
+        kind:'league', leagueId: st.id,
+        leader: mine ? mine.leader_id : null,
+        onDone: ()=> renderLeagueBanner()
+      });
+    })();
     return;
   }
 
@@ -12452,6 +12472,16 @@ async function openElevenPicker(mode){
   if(!mode.form) mode.form = '4-4-2';
   VM_PICK_MODE = mode; VM_PICK = new Set(); VM_ALIGN = {};
   await vmLoadSquad();
+  // Compo Ligue : préremplir l'onze dédié existant pour le modifier.
+  if(mode.kind==='league' && mode.leagueId){
+    try {
+      const cur = await api.leagueMyLineup(mode.leagueId);
+      if(cur && Array.isArray(cur.player_ids)){
+        const owned = new Set(VM_SQUAD.map(p=>p.id));
+        cur.player_ids.forEach(id=>{ if(owned.has(id)) VM_PICK.add(id); });
+      }
+    } catch(e){}
+  }
   renderElevenPicker();
   $('vmPickerOverlay').style.display = 'flex';
 }
@@ -12483,7 +12513,7 @@ function renderElevenPicker(){
   const q = tacticParse(VM_PICK_MODE.form);  // {GK:1,DEF,MID,FWD}
   const posOk = c.GK===q.GK && c.DEF===q.DEF && c.MID===q.MID && c.FWD===q.FWD;
   const canGo = posOk && total===11;
-  const title = VM_PICK_MODE.kind==='create' ? `Défier ${vmEsc(VM_PICK_MODE.opponentName||'')}` : (VM_PICK_MODE.kind==='tournament' ? 'Aligner ton onze' : `Relever le défi de ${vmEsc(VM_PICK_MODE.opponentName||'')}`);
+  const title = VM_PICK_MODE.kind==='create' ? `Défier ${vmEsc(VM_PICK_MODE.opponentName||'')}` : (VM_PICK_MODE.kind==='tournament' ? 'Aligner ton onze' : (VM_PICK_MODE.kind==='league' ? '🏆 Mon onze de Ligue' : `Relever le défi de ${vmEsc(VM_PICK_MODE.opponentName||'')}`));
   const fopts = TACTIC_FORMATIONS.map(f=>`<option value="${f}"${f===VM_PICK_MODE.form?' selected':''}>${f}</option>`).join('');
   // Récap des lignes (nombre requis par la formation) — rempli selon les
   // LIGNES ASSIGNÉES, postes réels libres.
@@ -12535,7 +12565,7 @@ function renderElevenPicker(){
       </div>
       <div style="font-size:.72rem;color:var(--muted);margin-top:4px">${VM_MIND_DESC[VM_PICK_MODE.mind]}</div>
     </div>
-    <button id="vmPickGo" ${canGo?'':'disabled'} class="btn" style="width:100%;background:${canGo?'var(--transfer)':'var(--pitch)'};color:${canGo?'#1a1a1a':'var(--muted)'};border:1px solid ${canGo?'var(--transfer)':'var(--line)'};border-radius:9px;padding:11px;font-weight:800;cursor:${canGo?'pointer':'default'}">${VM_PICK_MODE.kind==='create'?'Envoyer le défi':'Jouer le match'}</button>`;
+    <button id="vmPickGo" ${canGo?'':'disabled'} class="btn" style="width:100%;background:${canGo?'var(--transfer)':'var(--pitch)'};color:${canGo?'#1a1a1a':'var(--muted)'};border:1px solid ${canGo?'var(--transfer)':'var(--line)'};border-radius:9px;padding:11px;font-weight:800;cursor:${canGo?'pointer':'default'}">${VM_PICK_MODE.kind==='create'?'Envoyer le défi':(VM_PICK_MODE.kind==='league'?'Enregistrer mon onze':'Jouer le match')}</button>`;
   modal.querySelectorAll('[data-vmtoggle]').forEach(b=>b.onclick=()=>{
     const id=b.dataset.vmtoggle, p=VM_SQUAD.find(x=>x.id===id);
     if(VM_PICK.has(id)){ VM_PICK.delete(id); delete VM_ALIGN[id]; }
@@ -12624,6 +12654,14 @@ async function submitEleven(){
     $('vmPickerOverlay').style.display='none';
     if(res && res.status==='waiting'){ alert('Onze aligné ! Le match se jouera dès que ton adversaire aura posé le sien.'); if(VM_PICK_MODE.onDone) VM_PICK_MODE.onDone(); }
     else { showTournamentSheet(VM_PICK_MODE.matchId, VM_PICK_MODE.onDone); }
+  } else if(VM_PICK_MODE.kind==='league'){
+    // Compo dédiée à la Ligue (pas de mind game) : on enregistre l'onze.
+    const leader = VM_PICK_MODE.leader && VM_PICK.has(VM_PICK_MODE.leader) ? VM_PICK_MODE.leader : null;
+    const res = await api.leagueSetLineup(VM_PICK_MODE.leagueId, eleven, leader);
+    if(res&&res.__error){ alert(res.__error); if(go){go.disabled=false; go.textContent='Enregistrer mon onze';} renderElevenPicker(); return; }
+    $('vmPickerOverlay').style.display='none';
+    toast('✅ Ton onze de Ligue est enregistré. Il servira pour tes prochaines rencontres.','ok',4000);
+    if(VM_PICK_MODE.onDone) VM_PICK_MODE.onDone();
   }
 }
 

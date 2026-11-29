@@ -1060,6 +1060,33 @@
     </div>
   </div>
 
+  <!-- Indisponibilités : blessure / carton rouge (matchs virtuels) -->
+  <h2 data-ic="alert">Indisponibilités — blessure / carton rouge</h2>
+  <div class="card" style="margin-bottom:14px">
+    <p class="hint" style="margin-bottom:12px">Un joueur <b>blessé</b> 🤕 ou ayant pris un <b>carton rouge</b> 🟥 dans le monde réel devient <b>indisponible</b> : les managers ne peuvent plus l'aligner dans un <b>match virtuel</b> (défi, ligue, coupe) pendant la durée choisie. Les défis <b>déjà en attente</b> ne sont pas touchés. Sans effet sur le classement officiel.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px">
+      <div style="flex:1;min-width:220px"><label>Joueur</label>
+        <input id="unavailPlayerSearch" type="text" class="us-search" placeholder="Tape un nom de joueur…" autocomplete="off">
+        <div id="unavailPlayerResults" style="position:relative"></div>
+        <input id="unavailPlayerId" type="hidden">
+        <div id="unavailPlayerPick" class="hint" style="font-size:.8rem;margin-top:4px"></div>
+      </div>
+      <div><label>Motif</label>
+        <select id="unavailReason" style="min-width:150px">
+          <option value="injury">🤕 Blessure</option>
+          <option value="red_card">🟥 Carton rouge</option>
+        </select>
+      </div>
+      <div><label>Durée (journées)</label>
+        <input id="unavailDays" type="number" min="1" max="20" value="1" style="width:90px">
+      </div>
+      <button class="btn-primary btn-sm" id="btnSetUnavail">Marquer indisponible</button>
+      <span id="unavailMsg" class="hint" style="font-size:.8rem;align-self:center"></span>
+    </div>
+    <div style="font-size:.78rem;text-transform:uppercase;color:var(--muted);font-weight:700;margin:10px 0 6px">Indisponibles actuellement</div>
+    <div id="unavailList" style="border:1px solid var(--line);border-radius:10px;max-height:280px;overflow:auto"><div class="hint" style="padding:10px">—</div></div>
+  </div>
+
   <!-- Sondages de ligue -->
   <h2 data-ic="chart">Sondages de ligue</h2>
   <div class="card" style="margin-bottom:14px">
@@ -1774,7 +1801,7 @@ async function refreshGate(){
   $('gate').classList.add('hidden'); $('console').classList.remove('hidden');
   maybeShowWelcome();
   makeSectionsCollapsible();   // replie chaque section (demande d'Audrey)
-  loadPhase(); loadPlayers(); loadProposals(); loadScheduled(); loadTransactions(); loadBonusSettings(); loadBonusTrace(); loadTheme(); loadReleases(); loadMatchdays(); loadTestPhase(); loadResumeDate(); loadCoaches(); loadDelegates(); loadScoringMatchdays(); loadWindows(); loadMarketDates(); loadQuizAdmin(); loadAwards(); loadInjuries(); loadAdminTools(); loadRanking(); loadSquadControl(); loadRetired(); loadDirectTest(); loadOverview(); loadFinance(); loadProposalHistory(); loadTradesHistory(); loadSeasons(); loadDivisions(); loadChallenges(); loadBaremes(); loadMuteList(); loadDeleteManagerSelect(); loadPronos(); loadMatchPronos(); loadPlayerNotes(); loadPolls(); loadVtournament(); loadVmwin(); loadAnalytics(); loadDraftAdmin(); renderAdminFaq(); loadAnnonce(); loadHonor(); loadThanks(); loadAdminActions(); loadHealth(); loadConseilAdmin(); loadScoutLock(); loadClosedAuctions();
+  loadPhase(); loadPlayers(); loadProposals(); loadScheduled(); loadTransactions(); loadBonusSettings(); loadBonusTrace(); loadTheme(); loadReleases(); loadMatchdays(); loadTestPhase(); loadResumeDate(); loadCoaches(); loadDelegates(); loadScoringMatchdays(); loadWindows(); loadMarketDates(); loadQuizAdmin(); loadAwards(); loadInjuries(); loadAdminTools(); loadRanking(); loadSquadControl(); loadRetired(); loadDirectTest(); loadOverview(); loadFinance(); loadProposalHistory(); loadTradesHistory(); loadSeasons(); loadDivisions(); loadChallenges(); loadBaremes(); loadMuteList(); loadDeleteManagerSelect(); loadPronos(); loadMatchPronos(); loadPlayerNotes(); loadUnavail(); initUnavailPicker(); loadPolls(); loadVtournament(); loadVmwin(); loadAnalytics(); loadDraftAdmin(); renderAdminFaq(); loadAnnonce(); loadHonor(); loadThanks(); loadAdminActions(); loadHealth(); loadConseilAdmin(); loadScoutLock(); loadClosedAuctions();
 }
 
 // Organise les sections (<h2> + contenu) en ONGLETS thématiques, pour ne
@@ -2260,6 +2287,65 @@ async function loadInjuries(){
     if(r.error) return showMsg($('msg2'),r.error.message);
     showMsg($('msg2'),'Déclaration rejetée.',true); loadInjuries();
   });
+}
+
+// ---------- Indisponibilités (blessure / carton rouge) ----------
+function unavailReasonLabel(r){ return r==='red_card' ? '🟥 Carton rouge' : '🤕 Blessure'; }
+async function loadUnavail(){
+  const host = $('unavailList'); if(!host) return;
+  const list = await api.adminUnavailableList();
+  if(list && list.__error){ host.innerHTML = `<div class="hint" style="padding:10px">${list.__error}</div>`; return; }
+  host.innerHTML = list.length ? `<table style="width:100%"><thead><tr>
+      <th style="text-align:left">Joueur</th><th>Motif</th><th>Manager</th><th>Journées restantes</th><th></th></tr></thead><tbody>${
+    list.map(u=>`<tr>
+      <td style="text-align:left"><b>${u.player_name||''}</b>${u.club?` <span class="hint" style="font-size:.78rem">${u.club}</span>`:''}</td>
+      <td style="text-align:center">${unavailReasonLabel(u.reason)}</td>
+      <td style="text-align:center;font-size:.84rem">${u.owner_team||'—'}</td>
+      <td style="text-align:center"><b>${u.md_left}</b></td>
+      <td style="text-align:center"><button class="btn-ghost btn-sm" data-unavailclear="${u.player_id}">Lever</button></td>
+    </tr>`).join('')
+  }</tbody></table>` : `<div class="hint" style="padding:10px">Aucun joueur indisponible actuellement.</div>`;
+  host.querySelectorAll('[data-unavailclear]').forEach(b=>b.onclick=async()=>{
+    b.disabled=true;
+    const r = await api.adminClearUnavailable(b.dataset.unavailclear);
+    if(r && r.__error){ showMsg($('unavailMsg'), r.__error); b.disabled=false; return; }
+    showMsg($('unavailMsg'),'Indisponibilité levée.',true); loadUnavail();
+  });
+}
+// Mini-recherche de joueur pour le picker d'indisponibilité.
+function initUnavailPicker(){
+  const search = $('unavailPlayerSearch'), results = $('unavailPlayerResults'),
+        hidden = $('unavailPlayerId'), pick = $('unavailPlayerPick');
+  if(!search) return;
+  search.oninput = ()=>{
+    const q = search.value.trim().toLowerCase();
+    hidden.value=''; pick.textContent='';
+    if(q.length<2){ results.innerHTML=''; return; }
+    const matches = (ADMIN_PLAYERS||[]).filter(p=>p.name && p.name.toLowerCase().includes(q)).slice(0,8);
+    results.innerHTML = matches.length ? `<div style="position:absolute;z-index:20;left:0;right:0;background:var(--pitch-2,#13263a);border:1px solid var(--line);border-radius:8px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.4)">${
+      matches.map(p=>`<div data-pickplayer="${p.id}" data-pickname="${(p.name||'').replace(/"/g,'&quot;')}" style="padding:7px 10px;cursor:pointer;font-size:.86rem;border-bottom:1px solid rgba(255,255,255,.05)">${p.name}${p.club?` <span style="color:var(--muted);font-size:.78rem">· ${p.club}</span>`:''}</div>`).join('')
+    }</div>` : '';
+    results.querySelectorAll('[data-pickplayer]').forEach(d=>d.onclick=()=>{
+      hidden.value = d.dataset.pickplayer;
+      search.value = d.dataset.pickname;
+      pick.innerHTML = `✓ Sélectionné : <b>${d.dataset.pickname}</b>`;
+      results.innerHTML='';
+    });
+  };
+  const btn = $('btnSetUnavail');
+  if(btn) btn.onclick = async()=>{
+    const pid = hidden.value;
+    if(!pid){ showMsg($('unavailMsg'),'Choisis d\'abord un joueur.'); return; }
+    const reason = $('unavailReason').value;
+    const days = parseInt($('unavailDays').value,10) || 1;
+    btn.disabled=true;
+    const r = await api.adminSetUnavailable(pid, reason, days);
+    btn.disabled=false;
+    if(r && r.__error){ showMsg($('unavailMsg'), r.__error); return; }
+    showMsg($('unavailMsg'),`Marqué indisponible pour ${days} journée${days>1?'s':''}.`,true);
+    search.value=''; hidden.value=''; pick.textContent='';
+    loadUnavail();
+  };
 }
 
 // ---------- Modale photo joueur ----------
