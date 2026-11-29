@@ -114,6 +114,12 @@ export async function convertBudgetToPoints() {
   if (error) return { __error: error.message };
   return data;
 }
+// Révélation des points convertis au classement (demain minuit).
+export async function budgetConvertReveal() {
+  const { data, error } = await sb.rpc('qm_budget_convert_reveal');
+  if (error) return { __error: error.message };
+  return data ?? null;
+}
 
 // --- Indisponibilités (blessure / carton rouge) — admin ---
 export async function adminSetUnavailable(playerId, reason, days) {

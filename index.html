@@ -14331,6 +14331,8 @@ let DM_NOTIF = [];
 let FRIEND_NOTIF = [];
 // Signalement local « Koras » : +gain après victoire, seuil Pass atteint.
 let KORA_NOTIF = [];
+// Signalement local « points convertis révélés » (à minuit, aux convertisseurs).
+let CONVERT_NOTIF = [];
 // ---- Ouverture d'une VRAIE journée : pop-up + entrée cloche (tous managers) ----
 let MATCHDAY_NOTIF = [];   // notif(s) locale(s) d'ouverture de journée
 function mdOpenSeenSet(){
@@ -14523,6 +14525,35 @@ async function checkKoraNews(){
   KORA_NOTIF = notifs;
 }
 
+// Révélation des points convertis au classement (demain minuit, après fermeture
+// de la conversion). On NE notifie QUE les managers ayant converti, UNE SEULE
+// FOIS, dès que le seuil est franchi. Avant minuit : les points sont masqués
+// côté serveur (invisibles au classement) — rien à signaler.
+async function checkBudgetConvertReveal(){
+  if(!ME) return;
+  CONVERT_NOTIF = [];
+  let r = null;
+  try { r = await api.budgetConvertReveal(); } catch(e){ return; }
+  if(!r || r.__error) return;
+  const pts = Number(r.my_points||0);
+  if(!r.revealed) return;          // pas encore minuit → points masqués, on se tait
+  if(pts <= 0) return;             // ce manager n'a pas converti → pas concerné
+  // Une seule notif par manager (clé locale persistante).
+  if(lsGet('us_convert_revealed', false)) return;
+  lsSet('us_convert_revealed', true);
+  CONVERT_NOTIF.push({ kind:'ranking', ref:'convert_reveal',
+    title:'Points convertis intégrés 📈',
+    detail:`Tes ${pts} point${pts>1?'s':''} de conversion de budget sont désormais ajouté${pts>1?'s':''} au classement général !`,
+    created_at:new Date().toISOString() });
+  if(document.visibilityState==='visible'){
+    try {
+      showSeasonPopup('📈', 'Tes points convertis sont au classement !',
+        `Tes <b>${pts} point${pts>1?'s':''}</b> issus de la conversion de ton budget viennent d'être <b>intégrés au classement général</b>.<br><br>Bonne grimpette ! 🚀`,
+        'Voir le classement →', 'rank');
+    } catch(e){}
+  }
+}
+
 // Pop-up générique de saison (réutilise l'overlay ux + une vue cible au clic).
 function showSeasonPopup(emoji, title, bodyHTML, ctaText, view, onGo){
   const ov = document.getElementById('uxOverlay'), md = document.getElementById('uxModal');
@@ -14680,8 +14711,9 @@ async function loadNotifications(){
   const server = await api.myNotifications();
   try { await checkMatchdayOpen(); } catch(e){}
   try { await checkKoraNews(); } catch(e){}
+  try { await checkBudgetConvertReveal(); } catch(e){}
   // On place les signalements locaux (demandes d'ami, DM, chat, enchères, journée, Koras) en tête.
-  NOTIFS = [...MATCHDAY_NOTIF, ...KORA_NOTIF, ...FRIEND_NOTIF, ...DM_NOTIF, ...CHAT_NOTIF, ...WATCH_NOTIFS, ...server];
+  NOTIFS = [...MATCHDAY_NOTIF, ...KORA_NOTIF, ...CONVERT_NOTIF, ...FRIEND_NOTIF, ...DM_NOTIF, ...CHAT_NOTIF, ...WATCH_NOTIFS, ...server];
   updateNotifBadge();
   maybeSystemNotify(NOTIFS);
   // Si le panneau est ouvert, on le rafraîchit en direct.
@@ -14804,12 +14836,12 @@ const NOTIF_ICONS = {outbid:'warning', trade:'repeat', winning:'check',
   proposal_published:'megaphone', proposal_changes:'edit', proposal_rejected:'ban',
   auction_won:'trophy', bonus:'coins', watch_ending:'clock', chat:'chat', dm:'mail', friend:'userPlus',
   remind_lineup:'clock', remind_idle_budget:'coins', remind_market_end:'bell', matchday_open:'soccer', matchday_closed:'trophy',
-  kora_win:'coins', kora_shop:'coins'};
+  kora_win:'coins', kora_shop:'coins', ranking:'trophy'};
 const NOTIF_COLORS = {outbid:'var(--live)', trade:'#5fd0e0', winning:'#4ade80',
   proposal_published:'var(--transfer)', proposal_changes:'var(--live)', proposal_rejected:'var(--muted)',
   auction_won:'#4ade80', bonus:'var(--transfer)', watch_ending:'var(--live)', chat:'#5fd0e0', dm:'var(--transfer)', friend:'#4ade80',
   remind_lineup:'var(--live)', remind_idle_budget:'var(--transfer)', remind_market_end:'var(--live)', matchday_open:'var(--transfer)', matchday_closed:'#4ade80',
-  kora_win:'#f5c542', kora_shop:'#f5c542'};
+  kora_win:'#f5c542', kora_shop:'#f5c542', ranking:'#4ade80'};
 // Libellé de l'action proposée au clic, par type.
 const NOTIF_ACTION_LABEL = {
   outbid:'Renchérir', winning:'Voir l\'enchère', auction_won:'Voir',
@@ -14818,7 +14850,7 @@ const NOTIF_ACTION_LABEL = {
   watch_ending:'Enchérir', chat:'Ouvrir le chat', dm:'Ouvrir la conversation', friend:'Voir la demande',
   remind_lineup:'Aligner ma compo', remind_idle_budget:'Aller enchérir', remind_market_end:'Compléter mon effectif',
   matchday_open:'Composer mon onze', matchday_closed:'Voir le classement',
-  kora_win:'Voir mes Koras', kora_shop:'Acheter un Pass'
+  kora_win:'Voir mes Koras', kora_shop:'Acheter un Pass', ranking:'Voir le classement'
 };
 // Notifs « à traiter » : elles demandent une décision/action du manager,
 // par opposition aux notifs d'information (tu as gagné, bonus crédité…).
@@ -14830,7 +14862,7 @@ const NOTIF_CAT = {
   watch_ending:'marche', remind_idle_budget:'marche', remind_market_end:'marche',
   chat:'social', dm:'social', friend:'social',
   remind_lineup:'jeu', matchday_open:'jeu', matchday_closed:'jeu',
-  kora_win:'jeu', kora_shop:'jeu'
+  kora_win:'jeu', kora_shop:'jeu', ranking:'jeu'
 };
 function notifCat(n){ return NOTIF_CAT[n.kind] || 'jeu'; }
 // Filtre actif du panneau (tout | todo | marche | social | jeu).
@@ -14902,6 +14934,9 @@ function notifAction(n){
     case 'kora_win':
     case 'kora_shop':
       goView('vmatch');   // va aux matchs virtuels (wallet Kora + boutique)
+      break;
+    case 'ranking':
+      goView('rank');     // points convertis révélés → classement général
       break;
     case 'remind_idle_budget':
       goView('auctions'); // va aux enchères pour investir
