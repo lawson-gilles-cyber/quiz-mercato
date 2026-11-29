@@ -1823,6 +1823,16 @@ export async function dailyQuizGet() {
 export async function dailyQuizSubmit(answers) {
   return sb.rpc('qm_daily_quiz_submit', { p_answers: answers });
 }
+// Quiz du jour : interrupteur admin (griser / rouvrir).
+export async function dailyQuizEnabled() {
+  const { data } = await sb.rpc('qm_daily_quiz_enabled');
+  return data !== false; // défaut ouvert
+}
+export async function adminSetDailyQuiz(on) {
+  const { data, error } = await sb.rpc('qm_admin_set_daily_quiz', { p_on: !!on });
+  if (error) return { __error: error.message };
+  return data;
+}
 
 // --- Phase de test ---
 export async function adminTestState() {

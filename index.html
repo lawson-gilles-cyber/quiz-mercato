@@ -9221,9 +9221,32 @@ async function renderHome(){
 // QUIZ QUOTIDIEN — 5 questions/jour, flair + bonus 5/5
 // ======================================================================
 let DQ = null, DQ_ANSWERS = [], DQ_STEP = 0, DQ_LAST = null;
+// Grise/dégrise le bouton « Quiz du jour » du menu Plus selon l'état d'activation.
+async function refreshDailyQuizButton(){
+  const btn = document.getElementById('dailyQuizMenuBtn');
+  if(!btn) return;
+  let on = true;
+  try { on = await api.dailyQuizEnabled(); } catch(e){ on = true; }
+  DAILY_QUIZ_ON = on;
+  btn.disabled = !on;
+  btn.style.opacity = on ? '' : '.45';
+  btn.style.cursor  = on ? '' : 'not-allowed';
+  btn.title = on ? '' : 'Quiz du jour momentanément fermé par l’organisation';
+}
+let DAILY_QUIZ_ON = true;
+
 async function openDailyQuiz(){
   let data; try { data = await api.dailyQuizGet(); } catch(e){ return; }
-  if(!data || !data.exists){ toast('Pas de quiz quotidien pour le moment.','info',3000); return; }
+  if(!data || !data.exists){
+    // Si le quiz est désactivé par l'admin, message dédié + bouton grisé.
+    if(data && data.enabled === false){ DAILY_QUIZ_ON=false; refreshDailyQuizButton(); toast('Le quiz du jour est fermé pour le moment. Reviens quand l’organisation le rouvrira.','info',3500); return; }
+    toast('Pas de quiz quotidien pour le moment.','info',3000); return;
+  }
+  if(data.enabled === false){
+    DAILY_QUIZ_ON=false; refreshDailyQuizButton();
+    toast('Le quiz du jour est fermé pour le moment. Reviens quand l’organisation le rouvrira.','info',3500);
+    return;
+  }
   const ov = $('quizOverlay'), md = $('quizModal');
   if(data.already_played){
     DQ_LAST = { score:data.score, total:data.count, flair:data.flair_awarded, budget:data.budget_awarded };
@@ -9288,6 +9311,7 @@ async function maybeShowDailyQuiz(){
   if(!ME) return false;
   let d; try { d = await api.dailyQuizGet(); } catch(e){ return false; }
   if(!d || !d.exists || d.already_played) return false;
+  if(d.enabled === false){ DAILY_QUIZ_ON=false; refreshDailyQuizButton(); return false; } // désactivé par l'admin
   const key = 'daily_quiz_seen_'+new Date().toISOString().slice(0,10);
   try { if(localStorage.getItem(key)) return false; localStorage.setItem(key,'1'); } catch(e){}
   setTimeout(()=>openDailyQuiz(), 1000);
@@ -14185,6 +14209,7 @@ async function init(){
     try { maybeShowLeagueManualAnnounce(); } catch(e){}
     try { maybeShowCupMatchReminder(); } catch(e){}
     try { maybeShowBudgetConvertReminder(); } catch(e){}
+    try { refreshDailyQuizButton(); } catch(e){}
   } else {
     if($('obLaunch')) $('obLaunch').style.display = 'none';
     $('wallet').textContent = '—';

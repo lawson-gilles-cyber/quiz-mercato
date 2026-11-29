@@ -574,6 +574,21 @@
     <div id="msgQuiz" class="admin-msg" style="margin-top:8px"></div>
   </div>
 
+  <!-- Quiz du jour : ouvrir / griser -->
+  <div class="card" style="margin-bottom:14px;border:1px solid rgba(99,179,237,.4)">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+      <span style="font-size:1.1rem">📅</span>
+      <h3 style="margin:0;font-size:1.05rem">Quiz du jour</h3>
+    </div>
+    <p class="hint" style="margin:0 0 10px">Active ou <b>grise</b> le quiz quotidien des managers (5 questions/jour). Désactivé, le bouton « 📅 Quiz du jour » est <b>grisé et inactif</b> côté managers et le pop-up ne s'affiche plus. <b>Rien n'est effacé</b> : les parties déjà jouées restent acquises, et tu peux <b>rouvrir</b> à tout moment.</p>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <span id="dailyQuizState" style="font-weight:700">État : —</span>
+      <button class="btn-sm" id="btnDailyQuizOn">Ouvrir</button>
+      <button class="btn-ghost btn-sm" id="btnDailyQuizOff">Griser / fermer</button>
+    </div>
+    <div id="msgDailyQuiz" class="admin-msg" style="margin-top:8px"></div>
+  </div>
+
   <!-- Compte à rebours de reprise (intersaison) -->
   <div class="card" style="margin-bottom:14px;border:1px solid rgba(74,222,128,.4)">
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
@@ -1801,7 +1816,7 @@ async function refreshGate(){
   $('gate').classList.add('hidden'); $('console').classList.remove('hidden');
   maybeShowWelcome();
   makeSectionsCollapsible();   // replie chaque section (demande d'Audrey)
-  loadPhase(); loadPlayers(); loadProposals(); loadScheduled(); loadTransactions(); loadBonusSettings(); loadBonusTrace(); loadTheme(); loadReleases(); loadMatchdays(); loadTestPhase(); loadResumeDate(); loadCoaches(); loadDelegates(); loadScoringMatchdays(); loadWindows(); loadMarketDates(); loadQuizAdmin(); loadAwards(); loadInjuries(); loadAdminTools(); loadRanking(); loadSquadControl(); loadRetired(); loadDirectTest(); loadOverview(); loadFinance(); loadProposalHistory(); loadTradesHistory(); loadSeasons(); loadDivisions(); loadChallenges(); loadBaremes(); loadMuteList(); loadDeleteManagerSelect(); loadPronos(); loadMatchPronos(); loadPlayerNotes(); loadUnavail(); initUnavailPicker(); loadPolls(); loadVtournament(); loadVmwin(); loadAnalytics(); loadDraftAdmin(); renderAdminFaq(); loadAnnonce(); loadHonor(); loadThanks(); loadAdminActions(); loadHealth(); loadConseilAdmin(); loadScoutLock(); loadClosedAuctions();
+  loadPhase(); loadPlayers(); loadProposals(); loadScheduled(); loadTransactions(); loadBonusSettings(); loadBonusTrace(); loadTheme(); loadReleases(); loadMatchdays(); loadTestPhase(); loadResumeDate(); loadCoaches(); loadDelegates(); loadScoringMatchdays(); loadWindows(); loadMarketDates(); loadQuizAdmin(); loadDailyQuizState(); loadAwards(); loadInjuries(); loadAdminTools(); loadRanking(); loadSquadControl(); loadRetired(); loadDirectTest(); loadOverview(); loadFinance(); loadProposalHistory(); loadTradesHistory(); loadSeasons(); loadDivisions(); loadChallenges(); loadBaremes(); loadMuteList(); loadDeleteManagerSelect(); loadPronos(); loadMatchPronos(); loadPlayerNotes(); loadUnavail(); initUnavailPicker(); loadPolls(); loadVtournament(); loadVmwin(); loadAnalytics(); loadDraftAdmin(); renderAdminFaq(); loadAnnonce(); loadHonor(); loadThanks(); loadAdminActions(); loadHealth(); loadConseilAdmin(); loadScoutLock(); loadClosedAuctions();
 }
 
 // Organise les sections (<h2> + contenu) en ONGLETS thématiques, pour ne
@@ -3399,6 +3414,30 @@ if($('btnClearResume')) $('btnClearResume').onclick = async ()=>{
   const r = await api.adminSetResumeDate(null);
   if(r.error) return showMsg($('msgResume'), r.error.message);
   $('resumeDate').value=''; showMsg($('msgResume'),'Compte à rebours désactivé.',true);
+};
+
+// ---------- Quiz du jour : ouvrir / griser ----------
+async function loadDailyQuizState(){
+  const lab = $('dailyQuizState'); if(!lab) return;
+  let on = true;
+  try { on = await api.dailyQuizEnabled(); } catch(e){ on = true; }
+  lab.textContent = on ? 'État : ouvert ✅' : 'État : fermé (grisé) ⛔';
+  lab.style.color = on ? '#4ade80' : '#f87171';
+  if($('btnDailyQuizOn'))  $('btnDailyQuizOn').disabled  = on;
+  if($('btnDailyQuizOff')) $('btnDailyQuizOff').disabled = !on;
+}
+if($('btnDailyQuizOn')) $('btnDailyQuizOn').onclick = async ()=>{
+  const r = await api.adminSetDailyQuiz(true);
+  if(r && r.__error) return showMsg($('msgDailyQuiz'), r.__error);
+  showMsg($('msgDailyQuiz'),'Quiz du jour rouvert — les managers peuvent de nouveau jouer.',true);
+  loadDailyQuizState();
+};
+if($('btnDailyQuizOff')) $('btnDailyQuizOff').onclick = async ()=>{
+  if(!confirm('Griser et fermer le quiz du jour ?\n\nLe bouton sera grisé côté managers et le quiz deviendra injouable. Tu pourras le rouvrir quand tu veux. Les parties déjà jouées sont conservées.')) return;
+  const r = await api.adminSetDailyQuiz(false);
+  if(r && r.__error) return showMsg($('msgDailyQuiz'), r.__error);
+  showMsg($('msgDailyQuiz'),'Quiz du jour fermé (grisé). Rouvre-le quand tu veux.',true);
+  loadDailyQuizState();
 };
 
 if($('btnGenQuiz')) $('btnGenQuiz').onclick = async ()=>{
