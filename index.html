@@ -5793,7 +5793,12 @@ async function renderBudgetConvertPanel(){
   }
   // Fenêtre fermée (deadline passée ou non définie).
   if(!st.open){
-    body.innerHTML = `<p class="hint" style="color:var(--muted);font-size:.85rem">La fenêtre de conversion est <b>fermée</b>. Le budget non converti a été (ou sera) ramené à zéro.</p>`;
+    const mEurF = (dispo/1e6).toFixed(1).replace(/\.0$/,'');
+    if(st.frozen){
+      body.innerHTML = `<p class="hint" style="color:#60a5fa;font-size:.9rem">🧊 Ton budget non converti (<b>${mEurF} M€</b>) est <b>gelé</b>. Il reste à toi : il sera <b>dégelé au mercato d'hiver</b> pour tes remaniements.</p>`;
+    } else {
+      body.innerHTML = `<p class="hint" style="color:var(--muted);font-size:.85rem">La fenêtre de conversion est <b>fermée</b>. Le budget non converti sera <b>gelé</b> jusqu'au mercato d'hiver (il n'est pas perdu).</p>`;
+    }
     return;
   }
   // Fenêtre ouverte.
@@ -5804,7 +5809,7 @@ async function renderBudgetConvertPanel(){
     <p class="hint" style="color:var(--muted);font-size:.85rem;margin-bottom:12px">
       Transforme <b>tout</b> ton budget disponible en points de classement. Taux : <b>${rateM} M€ = 1 point</b>.
       C'est <b>tout ou rien</b> et <b>définitif</b>. Il reste <b style="color:#f5c542">${whenTxt}</b> avant la clôture ;
-      passé ce délai, le budget <b>non converti sera perdu</b> (ramené à zéro).
+      passé ce délai, le budget non converti sera <b>gelé</b> jusqu'au <b>mercato d'hiver</b> (il n'est pas perdu, mais tu ne pourras pas le convertir).
     </p>
     <div class="newsgrid" style="margin-bottom:12px">
       <div class="news"><div class="k">Budget disponible</div><div class="v"><b>${mEur} M€</b></div></div>
@@ -14639,7 +14644,7 @@ async function maybeShowBudgetConvertReminder(){
   const mEur = (dispo/1_000_000).toFixed(1).replace('.0','');
   const body = `⏳ <b>Dernière chance de convertir ton budget en points !</b><br><br>
     Il te reste <b>${mEur} M€</b> non dépensés → tu peux les transformer en <b style="color:#f5c542">${pts} point${pts>1?'s':''}</b> au classement (10 M = 1 pt).<br><br>
-    ⚠️ C'est <b>tout ou rien et définitif</b>. Et passé la date limite (<b>${whenTxt}</b>), le budget <b>non converti sera perdu</b> (ramené à zéro).`;
+    ⚠️ C'est <b>tout ou rien et définitif</b>. Passé la date limite (<b>${whenTxt}</b>), le budget non converti sera <b>gelé</b> jusqu'au mercato d'hiver (il n'est pas perdu, mais tu ne pourras pas le convertir).`;
   showSeasonPopup('💰', 'Convertir mon budget en points', body, `✅ Convertir (${pts} pts)`, '__budget_convert__',
     async ()=>{ await doBudgetConvert(); });
 }

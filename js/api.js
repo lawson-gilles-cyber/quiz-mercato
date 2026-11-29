@@ -114,6 +114,12 @@ export async function convertBudgetToPoints() {
   if (error) return { __error: error.message };
   return data;
 }
+// Dégel manuel des budgets gelés (admin, mercato d'hiver).
+export async function adminUnfreezeBudgets() {
+  const { data, error } = await sb.rpc('qm_admin_unfreeze_budgets');
+  if (error) return { __error: error.message };
+  return data;
+}
 // Révélation des points convertis au classement (demain minuit).
 export async function budgetConvertReveal() {
   const { data, error } = await sb.rpc('qm_budget_convert_reveal');
