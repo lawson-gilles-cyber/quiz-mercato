@@ -6852,6 +6852,12 @@ function renderRankSportif(rows){
     // Détails croustillants (repliés) : capitaine décisif 🔥, écarts, badges 🏅, séries 🔥.
     const hot = RANK_HOT[m.id];
     const bits = [];
+    // Détail des points : notation (Audrey) + points convertis (budget réel).
+    const convPts = Number(m.converted_points||0);
+    const perfPts = Number(m.perf_points != null ? m.perf_points : (Number(m.season_points||0) - convPts));
+    if(convPts>0){
+      bits.push(`💰 <b>Points</b> : ${fmtPts(perfPts)} de notation <span style="color:#4ade80">+ ${fmtPts(convPts)} convertis</span> = <b>${fmtPts(perfPts+convPts)}</b>`);
+    }
     if(hot && hot.leader_name){
       const lb = Number(hot.leader_bonus||0);
       bits.push(`🔥 <b>Capitaine</b> : ${esc0(hot.leader_name)} — ${hot.leader_pts} pts${lb>0?` <span style="color:#4ade80">(+${lb} bonus)</span>`:''}`);
@@ -6883,7 +6889,7 @@ function renderRankSportif(rows){
         </div>
         <div style="flex:0 0 52px;text-align:right">
           <div style="font-family:'Saira',monospace;font-weight:900;font-size:1.1rem">${fmtPts(m.season_points)}</div>
-          <div style="color:var(--muted);font-size:.55rem;text-transform:uppercase">total</div>
+          <div style="color:var(--muted);font-size:.55rem;text-transform:uppercase">${Number(m.converted_points||0)>0?`<span style="color:#4ade80" title="dont ${fmtPts(Number(m.converted_points))} points convertis">+${fmtPts(Number(m.converted_points))} conv.</span>`:'total'}</div>
         </div>
         <button class="rk-toggle" data-toggle="${m.id}" title="Détails" style="flex:0 0 20px;background:none;border:none;color:var(--muted);font-size:1rem;cursor:pointer;padding:2px 0">▾</button>
       </div>
