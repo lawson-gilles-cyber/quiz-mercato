@@ -2336,6 +2336,12 @@ export async function vmatchPending() {
   const { data } = await sb.rpc('qm_vmatch_pending');
   return data ?? [];
 }
+// Flux d'événements matchs virtuels notifiables (défi reçu, match joué, refus).
+export async function vmatchNews() {
+  const { data, error } = await sb.rpc('qm_vmatch_news');
+  if (error) return [];
+  return data ?? [];
+}
 export async function vmatchHistory() {
   const { data } = await sb.rpc('qm_vmatch_history');
   return data ?? [];

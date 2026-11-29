@@ -14350,6 +14350,8 @@ let FRIEND_NOTIF = [];
 let KORA_NOTIF = [];
 // Signalement local « points convertis révélés » (à minuit, aux convertisseurs).
 let CONVERT_NOTIF = [];
+// Signalement local « matchs virtuels » (défi reçu, match joué, refus).
+let VM_NEWS_NOTIF = [];
 // ---- Ouverture d'une VRAIE journée : pop-up + entrée cloche (tous managers) ----
 let MATCHDAY_NOTIF = [];   // notif(s) locale(s) d'ouverture de journée
 function mdOpenSeenSet(){
@@ -14571,6 +14573,61 @@ async function checkBudgetConvertReveal(){
   }
 }
 
+// Signalements « matchs virtuels » : défi reçu, match joué (avec résultat),
+// défi refusé. Chaque événement ne notifie qu'une fois (set d'ids vus en local).
+// Un défi REÇU (actionnable) déclenche aussi un pop-up ; les autres restent dans
+// la cloche. Patron identique à checkKoraNews.
+async function checkVmatchNews(){
+  if(!ME) return;
+  VM_NEWS_NOTIF = [];
+  let ev = [];
+  try { ev = await api.vmatchNews(); } catch(e){ return; }
+  if(!Array.isArray(ev) || !ev.length) return;
+
+  let seen = {};
+  try { seen = JSON.parse(lsGet('us_vm_news_seen','{}')) || {}; } catch(e){ seen = {}; }
+  const nowSeen = {};
+  let popupShown = false;
+
+  for(const e of ev){
+    const key = (e.kind||'') + ':' + (e.match_id||'');
+    nowSeen[key] = 1;
+    const other = vmEsc(e.other_name || 'un manager');
+    let title, detail, kind;
+    if(e.kind === 'challenge_received'){
+      kind = 'vm_challenge';
+      title = 'Défi reçu ⚔️';
+      detail = `<b>${other}</b> te défie en match virtuel. Aligne ton onze pour jouer la rencontre.`;
+    } else if(e.kind === 'match_played'){
+      kind = 'vm_result';
+      const mg = (e.my_goals==null?'?':e.my_goals), og = (e.other_goals==null?'?':e.other_goals);
+      const res = e.outcome==='win' ? 'Victoire 🎉' : e.outcome==='loss' ? 'Défaite' : 'Match nul';
+      title = `Match virtuel joué — ${res}`;
+      detail = `Ton match virtuel contre <b>${other}</b> est terminé : <b>${mg}–${og}</b>. Consulte la feuille de match.`;
+    } else if(e.kind === 'challenge_declined'){
+      kind = 'vm_declined';
+      title = 'Défi refusé';
+      detail = `<b>${other}</b> a refusé ton défi en match virtuel. Ton quota n'est pas consommé.`;
+    } else { continue; }
+
+    VM_NEWS_NOTIF.push({ kind, ref:e.match_id, title, detail, created_at:(e.at||new Date().toISOString()) });
+
+    // Pop-up une seule fois pour un défi reçu non encore vu (actionnable).
+    if(e.kind==='challenge_received' && !seen[key] && !popupShown && document.visibilityState==='visible'){
+      const ov = document.getElementById('uxOverlay');
+      if(!(ov && ov.style.display==='flex')){
+        popupShown = true;
+        try {
+          showSeasonPopup('⚔️', 'Tu as été défié !',
+            `<b>${other}</b> te défie en <b>match virtuel</b>.<br><br>Aligne ton onze pour jouer la rencontre — le match est simulé dès que tu as posé ta compo.`,
+            '⚔️ Relever le défi →', 'vmatch');
+        } catch(err){}
+      }
+    }
+  }
+  lsSet('us_vm_news_seen', JSON.stringify(nowSeen)); // on oublie les événements disparus
+}
+
 // Pop-up générique de saison (réutilise l'overlay ux + une vue cible au clic).
 function showSeasonPopup(emoji, title, bodyHTML, ctaText, view, onGo){
   const ov = document.getElementById('uxOverlay'), md = document.getElementById('uxModal');
@@ -14749,8 +14806,9 @@ async function loadNotifications(){
   try { await checkMatchdayOpen(); } catch(e){}
   try { await checkKoraNews(); } catch(e){}
   try { await checkBudgetConvertReveal(); } catch(e){}
-  // On place les signalements locaux (demandes d'ami, DM, chat, enchères, journée, Koras) en tête.
-  NOTIFS = [...MATCHDAY_NOTIF, ...KORA_NOTIF, ...CONVERT_NOTIF, ...FRIEND_NOTIF, ...DM_NOTIF, ...CHAT_NOTIF, ...WATCH_NOTIFS, ...server];
+  try { await checkVmatchNews(); } catch(e){}
+  // On place les signalements locaux (demandes d'ami, DM, chat, enchères, journée, Koras, matchs virtuels) en tête.
+  NOTIFS = [...MATCHDAY_NOTIF, ...KORA_NOTIF, ...CONVERT_NOTIF, ...VM_NEWS_NOTIF, ...FRIEND_NOTIF, ...DM_NOTIF, ...CHAT_NOTIF, ...WATCH_NOTIFS, ...server];
   updateNotifBadge();
   maybeSystemNotify(NOTIFS);
   // Si le panneau est ouvert, on le rafraîchit en direct.
@@ -14873,12 +14931,14 @@ const NOTIF_ICONS = {outbid:'warning', trade:'repeat', winning:'check',
   proposal_published:'megaphone', proposal_changes:'edit', proposal_rejected:'ban',
   auction_won:'trophy', bonus:'coins', watch_ending:'clock', chat:'chat', dm:'mail', friend:'userPlus',
   remind_lineup:'clock', remind_idle_budget:'coins', remind_market_end:'bell', matchday_open:'soccer', matchday_closed:'trophy',
-  kora_win:'coins', kora_shop:'coins', ranking:'trophy'};
+  kora_win:'coins', kora_shop:'coins', ranking:'trophy',
+  vm_challenge:'swords', vm_result:'soccer', vm_declined:'ban'};
 const NOTIF_COLORS = {outbid:'var(--live)', trade:'#5fd0e0', winning:'#4ade80',
   proposal_published:'var(--transfer)', proposal_changes:'var(--live)', proposal_rejected:'var(--muted)',
   auction_won:'#4ade80', bonus:'var(--transfer)', watch_ending:'var(--live)', chat:'#5fd0e0', dm:'var(--transfer)', friend:'#4ade80',
   remind_lineup:'var(--live)', remind_idle_budget:'var(--transfer)', remind_market_end:'var(--live)', matchday_open:'var(--transfer)', matchday_closed:'#4ade80',
-  kora_win:'#f5c542', kora_shop:'#f5c542', ranking:'#4ade80'};
+  kora_win:'#f5c542', kora_shop:'#f5c542', ranking:'#4ade80',
+  vm_challenge:'#f5c542', vm_result:'#5fd0e0', vm_declined:'var(--muted)'};
 // Libellé de l'action proposée au clic, par type.
 const NOTIF_ACTION_LABEL = {
   outbid:'Renchérir', winning:'Voir l\'enchère', auction_won:'Voir',
@@ -14887,11 +14947,12 @@ const NOTIF_ACTION_LABEL = {
   watch_ending:'Enchérir', chat:'Ouvrir le chat', dm:'Ouvrir la conversation', friend:'Voir la demande',
   remind_lineup:'Aligner ma compo', remind_idle_budget:'Aller enchérir', remind_market_end:'Compléter mon effectif',
   matchday_open:'Composer mon onze', matchday_closed:'Voir le classement',
-  kora_win:'Voir mes Koras', kora_shop:'Acheter un Pass', ranking:'Voir le classement'
+  kora_win:'Voir mes Koras', kora_shop:'Acheter un Pass', ranking:'Voir le classement',
+  vm_challenge:'Relever le défi', vm_result:'Voir la feuille', vm_declined:'Voir'
 };
 // Notifs « à traiter » : elles demandent une décision/action du manager,
 // par opposition aux notifs d'information (tu as gagné, bonus crédité…).
-const NOTIF_TODO = new Set(['outbid','trade','proposal_changes','watch_ending','chat','dm','friend','remind_lineup','remind_market_end','matchday_open','kora_shop']);
+const NOTIF_TODO = new Set(['outbid','trade','proposal_changes','watch_ending','chat','dm','friend','remind_lineup','remind_market_end','matchday_open','kora_shop','vm_challenge']);
 // Catégorie de chaque type, pour les filtres du centre de notifications.
 const NOTIF_CAT = {
   outbid:'marche', trade:'marche', winning:'marche', auction_won:'marche', bonus:'marche',
@@ -14899,7 +14960,8 @@ const NOTIF_CAT = {
   watch_ending:'marche', remind_idle_budget:'marche', remind_market_end:'marche',
   chat:'social', dm:'social', friend:'social',
   remind_lineup:'jeu', matchday_open:'jeu', matchday_closed:'jeu',
-  kora_win:'jeu', kora_shop:'jeu', ranking:'jeu'
+  kora_win:'jeu', kora_shop:'jeu', ranking:'jeu',
+  vm_challenge:'jeu', vm_result:'jeu', vm_declined:'jeu'
 };
 function notifCat(n){ return NOTIF_CAT[n.kind] || 'jeu'; }
 // Filtre actif du panneau (tout | todo | marche | social | jeu).
@@ -14974,6 +15036,11 @@ function notifAction(n){
       break;
     case 'ranking':
       goView('rank');     // points convertis révélés → classement général
+      break;
+    case 'vm_challenge':
+    case 'vm_result':
+    case 'vm_declined':
+      goView('vmatch');   // tout événement de match virtuel → écran Matchs virtuels
       break;
     case 'remind_idle_budget':
       goView('auctions'); // va aux enchères pour investir
