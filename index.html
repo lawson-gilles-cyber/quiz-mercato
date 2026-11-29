@@ -5795,7 +5795,7 @@ async function renderBudgetConvertPanel(){
   if(!st.open){
     const mEurF = (dispo/1e6).toFixed(1).replace(/\.0$/,'');
     if(st.frozen){
-      body.innerHTML = `<p class="hint" style="color:#60a5fa;font-size:.9rem">🧊 Ton budget non converti (<b>${mEurF} M€</b>) est <b>gelé</b>. Il reste à toi : il sera <b>dégelé au mercato d'hiver</b> pour tes remaniements.</p>`;
+      body.innerHTML = `<p class="hint" style="color:#60a5fa;font-size:.9rem">🧊 Ton budget non converti (<b>${mEurF} M€</b>) est <b>gelé</b>. Il reste à toi : au <b>mercato d'hiver</b> il sera <b>dégelé</b> — tu pourras alors t'en servir pour tes remaniements <b>ou</b> le reconvertir en points.</p>`;
     } else {
       body.innerHTML = `<p class="hint" style="color:var(--muted);font-size:.85rem">La fenêtre de conversion est <b>fermée</b>. Le budget non converti sera <b>gelé</b> jusqu'au mercato d'hiver (il n'est pas perdu).</p>`;
     }
@@ -5805,11 +5805,16 @@ async function renderBudgetConvertPanel(){
   const mEur = (dispo/1e6).toFixed(1).replace(/\.0$/,'');
   const whenTxt = secs>0 ? vmFmtDuration(secs) : 'bientôt';
   const canConvert = dispo>0 && pts>0;
+  const isWinter = (st.wave === 'hiver');
+  const titreVague = isWinter ? `<b>Mercato d'hiver</b> — ` : '';
+  const closure = isWinter
+    ? `passé ce délai, le budget non converti reste disponible pour tes enchères/remaniements.`
+    : `passé ce délai, le budget non converti sera <b>gelé</b> jusqu'au <b>mercato d'hiver</b> (il n'est pas perdu, mais tu ne pourras pas le convertir d'ici là).`;
   body.innerHTML = `
     <p class="hint" style="color:var(--muted);font-size:.85rem;margin-bottom:12px">
-      Transforme <b>tout</b> ton budget disponible en points de classement. Taux : <b>${rateM} M€ = 1 point</b>.
+      ${titreVague}Transforme <b>tout</b> ton budget disponible en points de classement. Taux : <b>${rateM} M€ = 1 point</b>.
       C'est <b>tout ou rien</b> et <b>définitif</b>. Il reste <b style="color:#f5c542">${whenTxt}</b> avant la clôture ;
-      passé ce délai, le budget non converti sera <b>gelé</b> jusqu'au <b>mercato d'hiver</b> (il n'est pas perdu, mais tu ne pourras pas le convertir).
+      ${closure}
     </p>
     <div class="newsgrid" style="margin-bottom:12px">
       <div class="news"><div class="k">Budget disponible</div><div class="v"><b>${mEur} M€</b></div></div>

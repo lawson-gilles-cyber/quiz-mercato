@@ -595,9 +595,9 @@
       <span style="font-size:1.1rem">🧊</span>
       <h3 style="margin:0;font-size:1.05rem">Dégel des budgets (mercato d'hiver)</h3>
     </div>
-    <p class="hint" style="margin:0 0 10px">Après la clôture de la conversion, le budget non converti des managers est <b>gelé</b> (le solde reste là, mais non utilisable/convertible). À l'ouverture du <b>mercato d'hiver</b>, clique ci-dessous pour <b>dégeler</b> tous les budgets et autoriser les remaniements.</p>
+    <p class="hint" style="margin:0 0 10px">Après la clôture de la conversion, le budget non converti des managers est <b>gelé</b> (le solde reste là, mais non utilisable/convertible). À l'ouverture du <b>mercato d'hiver</b>, clique ci-dessous : les budgets sont <b>dégelés</b> (remaniements ouverts) <b>et</b> une nouvelle fenêtre de <b>conversion d'hiver (7 jours)</b> s'ouvre — chaque manager pourra reconvertir son budget en points.</p>
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-      <button class="btn-sm" id="btnUnfreeze">🔓 Dégeler tous les budgets</button>
+      <button class="btn-sm" id="btnUnfreeze">🔓 Ouvrir le mercato d'hiver (dégel + conversion)</button>
     </div>
     <div id="msgUnfreeze" class="admin-msg" style="margin-top:8px"></div>
   </div>
@@ -3455,11 +3455,12 @@ if($('btnDailyQuizOff')) $('btnDailyQuizOff').onclick = async ()=>{
 
 // ---------- Dégel des budgets (mercato d'hiver) ----------
 if($('btnUnfreeze')) $('btnUnfreeze').onclick = async ()=>{
-  if(!confirm('Dégeler TOUS les budgets gelés ?\n\nÀ faire à l’ouverture du mercato d’hiver : les managers pourront de nouveau utiliser leur solde pour leurs remaniements.')) return;
+  if(!confirm('Ouvrir le mercato d’hiver ?\n\n• Tous les budgets gelés sont dégelés (remaniements ouverts).\n• Une fenêtre de conversion d’hiver de 7 jours s’ouvre : les managers pourront reconvertir leur budget en points.')) return;
   const r = await api.adminUnfreezeBudgets();
   if(r && r.__error) return showMsg($('msgUnfreeze'), r.__error);
   const n = (r && typeof r.unfrozen==='number') ? r.unfrozen : 0;
-  showMsg($('msgUnfreeze'), `Budgets dégelés : ${n} manager(s). Les remaniements d’hiver sont ouverts.`, true);
+  const dl = (r && r.winter && r.winter.deadline) ? new Date(r.winter.deadline).toLocaleString('fr-FR') : null;
+  showMsg($('msgUnfreeze'), `Mercato d’hiver ouvert — ${n} budget(s) dégelé(s). Conversion d’hiver ouverte${dl?` jusqu’au ${dl}`:''}.`, true);
 };
 
 if($('btnGenQuiz')) $('btnGenQuiz').onclick = async ()=>{
