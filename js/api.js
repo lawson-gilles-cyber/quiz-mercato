@@ -103,6 +103,18 @@ export async function currentManager() {
 }
 
 // ---------- LECTURES --------------------------------------------------
+// --- Conversion budget → points (volontaire, avec deadline) ---
+export async function budgetConvertState() {
+  const { data, error } = await sb.rpc('qm_budget_convert_state');
+  if (error) return { __error: error.message };
+  return data ?? null;
+}
+export async function convertBudgetToPoints() {
+  const { data, error } = await sb.rpc('qm_convert_budget_to_points');
+  if (error) return { __error: error.message };
+  return data;
+}
+
 // --- Indisponibilités (blessure / carton rouge) — admin ---
 export async function adminSetUnavailable(playerId, reason, days) {
   const { data, error } = await sb.rpc('qm_admin_set_unavailable',
@@ -1573,9 +1585,6 @@ export async function adminSetAntiAbuse(maxLeading, scoutMinBids, collusionMax) 
 export async function leadingAuctionsCount(managerId) {
   const { data } = await sb.rpc('qm_leading_auctions_count', { p_manager_id: managerId });
   return data ?? 0;
-}
-export async function convertBudgetToPoints(amount) {
-  return sb.rpc('qm_convert_budget_to_points', { p_amount: amount });
 }
 export async function adminSetExtraBonuses(samePos, poker, convertRate) {
   return sb.rpc('qm_admin_set_extra_bonuses', {

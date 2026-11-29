@@ -1879,12 +1879,10 @@
       <div class="news"><div class="k">Nombre de bonus</div><div class="v" id="bonusCount"><b>0</b></div></div>
     </div>
     <div id="bonusList"></div>
-    <div class="card" style="margin-top:20px;background:var(--pitch-2);border:1px solid var(--line);border-radius:12px;padding:16px">
-      <div style="font-family:'Saira Condensed';text-transform:uppercase;letter-spacing:1px;font-weight:800;font-size:1.05rem;margin-bottom:8px">Convertir du budget en points</div>
-      <p class="hint" style="color:var(--muted);font-size:.85rem;margin-bottom:12px">En fin de mercato, transforme ton budget restant en points de classement. Taux : <b>10 M€ = 1 point</b>. Le budget engagé sur des enchères en cours n'est pas convertible. Cette opération est à sens unique.</p>
-      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-        <input id="convertAmount" type="number" step="10" placeholder="Montant en M€" style="flex:1;min-width:140px;padding:9px;border:1px solid var(--line);border-radius:8px;background:var(--pitch);color:var(--chalk)">
-        <button id="btnConvert" class="bid-btn" style="white-space:nowrap">Convertir</button>
+    <div class="card" id="budgetConvertCard" style="margin-top:20px;background:var(--pitch-2);border:1px solid var(--line);border-radius:12px;padding:16px">
+      <div style="font-family:'Saira Condensed';text-transform:uppercase;letter-spacing:1px;font-weight:800;font-size:1.05rem;margin-bottom:8px">Convertir mon budget en points</div>
+      <div id="budgetConvertBody">
+        <p class="hint" style="color:var(--muted);font-size:.85rem">Chargement…</p>
       </div>
       <div id="convertResult" style="margin-top:8px"></div>
     </div>
@@ -5746,8 +5744,10 @@ async function renderBonus(){
   if(!ME){
     $('bonusList').innerHTML = `<div class="empty">Connecte-toi pour voir tes bonus.</div>`;
     $('bonusTotal').innerHTML = '<b>—</b>'; $('bonusCount').innerHTML = '<b>0</b>';
+    renderBudgetConvertPanel();
     return;
   }
+  renderBudgetConvertPanel();        // panneau conversion budget → points (tout ou rien, deadline)
   const bonuses = await api.myBonuses();
   const total = bonuses.reduce((s,b)=>s+Number(b.amount),0);
   $('bonusTotal').innerHTML = `<b>${fmtMoney(total)}</b>`;
@@ -5767,20 +5767,60 @@ async function renderBonus(){
     : `<div class="empty">Aucun bonus pour l'instant. Achète un joueur dans chaque compartiment le même jour, ou participe aux quiz !</div>`;
 }
 
-// Conversion budget -> points
+// Panneau Conversion budget → points (tout ou rien, définitif, avec deadline).
+// Rendu dans la vue « Bonus ». Reflète exactement les règles du backend db/340 :
+// conversion de TOUT le budget disponible, une seule fois, avant la date limite ;
+// passé le délai, le budget non converti est perdu.
+async function renderBudgetConvertPanel(){
+  const body = $('budgetConvertBody');
+  if(!body) return;
+  if(!ME){ body.innerHTML = `<p class="hint" style="color:var(--muted);font-size:.85rem">Connecte-toi pour convertir ton budget.</p>`; return; }
+  let st=null; try { st = await api.budgetConvertState(); } catch(e){ st=null; }
+  if(!st || st.__error){
+    body.innerHTML = `<p class="hint" style="color:var(--muted);font-size:.85rem">Conversion indisponible pour le moment.</p>`;
+    return;
+  }
+  const dispo = Number(st.budget_dispo||0);
+  const pts   = Number(st.points_preview||0);
+  const secs  = Number(st.seconds_left||0);
+  const rateM = Math.round(Number(st.rate||10000000)/1e6);
+
+  // Déjà converti : on affiche le récapitulatif, plus de bouton.
+  if(st.already){
+    const cp = Number(st.converted_points||0);
+    body.innerHTML = `<p class="hint" style="color:#4ade80;font-size:.9rem">✓ Conversion effectuée : <b>${cp} point${cp>1?'s':''}</b> ajouté(s) à ton classement. Opération définitive.</p>`;
+    return;
+  }
+  // Fenêtre fermée (deadline passée ou non définie).
+  if(!st.open){
+    body.innerHTML = `<p class="hint" style="color:var(--muted);font-size:.85rem">La fenêtre de conversion est <b>fermée</b>. Le budget non converti a été (ou sera) ramené à zéro.</p>`;
+    return;
+  }
+  // Fenêtre ouverte.
+  const mEur = (dispo/1e6).toFixed(1).replace(/\.0$/,'');
+  const whenTxt = secs>0 ? vmFmtDuration(secs) : 'bientôt';
+  const canConvert = dispo>0 && pts>0;
+  body.innerHTML = `
+    <p class="hint" style="color:var(--muted);font-size:.85rem;margin-bottom:12px">
+      Transforme <b>tout</b> ton budget disponible en points de classement. Taux : <b>${rateM} M€ = 1 point</b>.
+      C'est <b>tout ou rien</b> et <b>définitif</b>. Il reste <b style="color:#f5c542">${whenTxt}</b> avant la clôture ;
+      passé ce délai, le budget <b>non converti sera perdu</b> (ramené à zéro).
+    </p>
+    <div class="newsgrid" style="margin-bottom:12px">
+      <div class="news"><div class="k">Budget disponible</div><div class="v"><b>${mEur} M€</b></div></div>
+      <div class="news"><div class="k">Points obtenus</div><div class="v"><b style="color:#f5c542">${pts}</b></div></div>
+    </div>
+    <button id="btnConvert" class="bid-btn" style="white-space:nowrap"${canConvert?'':' disabled'}>
+      ${canConvert?`✅ Convertir mon budget (${pts} pt${pts>1?'s':''})`:'Rien à convertir'}
+    </button>`;
+}
+
+// Conversion budget -> points (tout ou rien) + conversion points -> budget (hiver)
 document.addEventListener('click', async (e)=>{
   if(e.target && e.target.id==='btnConvert'){
     if(!ME) return toast('Connecte-toi d\'abord.','err');
-    const mEuros = parseFloat($('convertAmount').value);
-    if(isNaN(mEuros) || mEuros<=0) return toast('Entre un montant valide (en M€).','err');
-    const amount = Math.round(mEuros*1e6);
-    const pts = Math.floor(amount/1e7);
-    if(pts<1) return toast('Il faut au moins 10 M€ pour convertir 1 point.','err');
-    if(!await uxConfirm(`Convertir ${fmtMoney(amount)} en <b>${pts} point(s)</b> de classement ?<br><br>Opération définitive et à sens unique.`, {title:'Budget → points', okText:'Convertir'})) return;
-    const { error } = await api.convertBudgetToPoints(amount);
-    if(error){ $('convertResult').innerHTML = `<span style="color:var(--live)">${error.message}</span>`; return; }
-    $('convertResult').innerHTML = `<span style="color:#4ade80">✓ ${pts} point(s) ajouté(s) au classement.</span>`;
-    $('convertAmount').value='';
+    await doBudgetConvert();          // confirmation + appel RPC sans argument (tout ou rien)
+    await renderBudgetConvertPanel(); // rafraîchit le panneau (devient « déjà converti »)
     ME = await api.currentManager();
     if(ME) $('wallet').textContent = fmtMoney(Number(ME.budget)-Number(ME.budget_locked));
     renderBonus();
@@ -14144,6 +14184,7 @@ async function init(){
     maybeShowOnboarding();
     try { maybeShowLeagueManualAnnounce(); } catch(e){}
     try { maybeShowCupMatchReminder(); } catch(e){}
+    try { maybeShowBudgetConvertReminder(); } catch(e){}
   } else {
     if($('obLaunch')) $('obLaunch').style.display = 'none';
     $('wallet').textContent = '—';
@@ -14477,6 +14518,8 @@ function showSeasonPopup(emoji, title, bodyHTML, ctaText, view, onGo){
   if(later) later.onclick=close;
   if(go) go.onclick=()=>{ close(); try { if(typeof onGo==='function') onGo(); } catch(e){}
     const target = view || 'lineup';
+    // Vue sentinelle (__xxx__) : l'action est entièrement gérée par onGo, pas de navigation.
+    if(/^__.*__$/.test(target)) return;
     // Routage : 'lineup' → onglet compo ; toute vue secondaire connue → goView.
     if(target!=='lineup' && typeof goView==='function'
        && (typeof SECONDARY_VIEWS==='undefined' || SECONDARY_VIEWS.includes(target))){
@@ -14516,10 +14559,51 @@ async function maybeShowLeagueManualAnnounce(){
     ()=> lsSet('us_seen_league_manual_v1', true));
 }
 
+// Rappel CONVERSION BUDGET → POINTS (fenêtre à deadline, tout ou rien, définitif).
+// Se montre tant que la fenêtre est ouverte ET que je n'ai pas converti ET que
+// j'ai du budget. On le remontre à chaque ouverture (c'est un rappel à enjeu) :
+// pas de flag "vu" définitif, mais on ne le réaffiche pas si un autre pop-up est
+// déjà ouvert.
+async function maybeShowBudgetConvertReminder(){
+  if(!ME) return;
+  let st = null;
+  try { st = await api.budgetConvertState(); } catch(e){ return; }
+  if(!st || st.__error) return;
+  if(!st.open) return;                 // fenêtre fermée (deadline passée ou absente)
+  if(st.already) return;               // déjà converti
+  const dispo = Number(st.budget_dispo||0);
+  const pts = Number(st.points_preview||0);
+  if(dispo <= 0 || pts <= 0) return;   // rien à convertir
+  // Ne pas écraser un pop-up déjà affiché.
+  const ov = document.getElementById('uxOverlay');
+  if(ov && ov.style.display==='flex') return;
+
+  const secs = Number(st.seconds_left||0);
+  const whenTxt = secs>0 ? vmFmtDuration(secs) : 'bientôt';
+  const mEur = (dispo/1_000_000).toFixed(1).replace('.0','');
+  const body = `⏳ <b>Dernière chance de convertir ton budget en points !</b><br><br>
+    Il te reste <b>${mEur} M€</b> non dépensés → tu peux les transformer en <b style="color:#f5c542">${pts} point${pts>1?'s':''}</b> au classement (10 M = 1 pt).<br><br>
+    ⚠️ C'est <b>tout ou rien et définitif</b>. Et passé la date limite (<b>${whenTxt}</b>), le budget <b>non converti sera perdu</b> (ramené à zéro).`;
+  showSeasonPopup('💰', 'Convertir mon budget en points', body, `✅ Convertir (${pts} pts)`, '__budget_convert__',
+    async ()=>{ await doBudgetConvert(); });
+}
+// Exécute la conversion (après confirmation), appelée par le CTA du pop-up.
+async function doBudgetConvert(){
+  // Confirmation explicite car l'action est définitive.
+  let st=null; try { st = await api.budgetConvertState(); } catch(e){}
+  const pts = st ? Number(st.points_preview||0) : 0;
+  if(!confirm(`Convertir TOUT ton budget disponible en ${pts} point${pts>1?'s':''} ? Cette action est définitive et vide ton budget.`)) return;
+  const r = await api.convertBudgetToPoints();
+  if(r && r.__error){ toast(r.__error,'err',5000); return; }
+  toast(`✅ Budget converti : +${r.points} point${r.points>1?'s':''} au classement !`,'ok',5000);
+}
+
 // Relance COUPE : si c'est à moi d'aligner mon onze dans une rencontre de coupe,
-// un pop-up m'invite à la livrer. Récurrent mais non envahissant : on ne le
-// remontre pas pour le MÊME ensemble de matchs déjà vus (clé = liste des ids).
-// Un nouveau match (nouveau tour, nouvel adversaire) ré-arme la relance.
+// un pop-up m'invite à la livrer. RENFORCÉ : le rappel revient CHAQUE JOUR tant
+// que le match n'est pas livré (la clé mémorisée inclut la date du jour), au lieu
+// d'une seule fois par match. Dès que le match est joué, il quitte la liste
+// `vtournamentMyPending` → plus de rappel. Toujours non envahissant : au plus un
+// rappel coupe par jour, et jamais par-dessus un autre pop-up déjà affiché.
 async function maybeShowCupMatchReminder(){
   if(!ME) return;
   let pend = [];
@@ -14527,8 +14611,11 @@ async function maybeShowCupMatchReminder(){
   if(pend && pend.__error) return;
   if(!Array.isArray(pend) || !pend.length) return;
 
-  // Signature des matchs en attente ; si identique à la dernière vue, on se tait.
-  const sig = pend.map(m=>m.match_id).sort().join(',');
+  // Clé du jour : liste des matchs en attente + date locale (AAAA-MM-JJ).
+  // Même liste un autre jour → nouvelle clé → on re-montre le rappel (relance
+  // quotidienne). Même liste le même jour → on se tait (pas de spam intra-jour).
+  const dayKey = new Date().toLocaleDateString('fr-CA'); // AAAA-MM-JJ, heure locale
+  const sig = dayKey + '|' + pend.map(m=>m.match_id).sort().join(',');
   if(lsGet('us_seen_cup_pending', '') === sig) return;
   // Ne pas écraser un pop-up déjà affiché (ex. annonce Ligue) : on réessaiera
   // à la prochaine ouverture (la signature n'est pas encore mémorisée).
@@ -14540,7 +14627,7 @@ async function maybeShowCupMatchReminder(){
   const first = pend[0];
   const roundTxt = first.tournament_name ? vmEsc(first.tournament_name) : 'la coupe';
   const list = pend.slice(0,3).map(m=>`vs <b>${vmEsc(m.opponent_name||'ton adversaire')}</b>`).join(', ');
-  const body = `🏆 C'est à toi de jouer en <b>${roundTxt}</b> ! Tu as <b>${n}</b> rencontre${n>1?'s':''} de coupe <b>à livrer</b> : ${list}${n>3?'…':''}.<br><br>Aligne ton onze : le match se joue dès que ton adversaire a posé le sien. Ne traîne pas, un tour non joué peut t'éliminer.`;
+  const body = `🏆 C'est à toi de jouer en <b>${roundTxt}</b> ! Tu as <b>${n}</b> rencontre${n>1?'s':''} de coupe <b>à livrer</b> : ${list}${n>3?'…':''}.<br><br>Aligne ton onze : le match se joue dès que ton adversaire a posé le sien. Ne traîne pas, un tour non joué peut t'éliminer. <i>(Ce rappel reviendra chaque jour tant que ta rencontre n'est pas jouée.)</i>`;
   showSeasonPopup('🏆', `Coupe — ${n} match${n>1?'s':''} à livrer`, body, '⚽ Aligner mon onze →', 'vtournament');
 }
 function showMatchdayOpenPopup(label, dlTxt){
