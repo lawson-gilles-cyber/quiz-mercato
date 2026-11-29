@@ -14219,6 +14219,7 @@ async function init(){
     try { maybeShowLeagueManualAnnounce(); } catch(e){}
     try { maybeShowCupMatchReminder(); } catch(e){}
     try { maybeShowBudgetConvertReminder(); } catch(e){}
+    try { maybeShowWeekendVmatchAnnounce(); } catch(e){}
     try { refreshDailyQuizButton(); } catch(e){}
   } else {
     if($('obLaunch')) $('obLaunch').style.display = 'none';
@@ -14662,6 +14663,26 @@ async function doBudgetConvert(){
   const r = await api.convertBudgetToPoints();
   if(r && r.__error){ toast(r.__error,'err',5000); return; }
   toast(`✅ Budget converti : +${r.points} point${r.points>1?'s':''} au classement !`,'ok',5000);
+}
+
+// Annonce WEEK-END matchs virtuels : le SAMEDI MATIN, un pop-up signale que le
+// quota passe à 10 défis (contre 5 en semaine) pour le week-end. Une seule fois
+// par samedi (clé datée), uniquement le matin (avant 14h, heure locale), et
+// jamais par-dessus un autre pop-up déjà affiché.
+function maybeShowWeekendVmatchAnnounce(){
+  if(!ME) return;
+  const now = new Date();                 // heure locale du device (Europe/Paris pour les managers)
+  if(now.getDay() !== 6) return;          // 6 = samedi
+  if(now.getHours() >= 14) return;        // « matin » : avant 14h
+  const dayKey = now.toLocaleDateString('fr-CA'); // AAAA-MM-JJ
+  if(lsGet('us_weekend_vmatch_announce','') === dayKey) return; // déjà vu ce samedi
+  const ov = document.getElementById('uxOverlay');
+  if(ov && ov.style.display==='flex') return;   // ne pas écraser un pop-up en cours
+  lsSet('us_weekend_vmatch_announce', dayKey);
+  const body = `⚔️ <b>C'est le week-end des matchs virtuels !</b><br><br>
+    Ce <b>samedi et dimanche</b>, tu peux lancer <b style="color:#f5c542">10 défis par jour</b> au lieu de 5.<br><br>
+    Profites-en pour grimper au classement amical et empocher des Koras 🪙 — on repasse à 5 défis dès lundi !`;
+  showSeasonPopup('⚔️', 'Week-end : 10 défis par jour !', body, '⚔️ Défier un manager →', 'vmatch');
 }
 
 // Relance COUPE : si c'est à moi d'aligner mon onze dans une rencontre de coupe,
