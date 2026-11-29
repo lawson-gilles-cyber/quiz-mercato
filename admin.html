@@ -597,6 +597,11 @@
     </div>
     <p class="hint" style="margin:0 0 10px">Après la clôture de la conversion, le budget non converti des managers est <b>gelé</b> (le solde reste là, mais non utilisable/convertible). À l'ouverture du <b>mercato d'hiver</b>, clique ci-dessous : les budgets sont <b>dégelés</b> (remaniements ouverts) <b>et</b> une nouvelle fenêtre de <b>conversion d'hiver (7 jours)</b> s'ouvre — chaque manager pourra reconvertir son budget en points.</p>
     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <label style="display:flex;align-items:center;gap:6px;font-size:.9rem">
+        Durée conversion :
+        <input id="winterDays" type="number" min="1" max="60" step="1" value="7" style="width:70px;padding:6px;border:1px solid var(--line,#2a3550);border-radius:6px;background:var(--pitch,#0e1526);color:var(--chalk,#e8eefc)">
+        <span class="hint">jour(s)</span>
+      </label>
       <button class="btn-sm" id="btnUnfreeze">🔓 Ouvrir le mercato d'hiver (dégel + conversion)</button>
     </div>
     <div id="msgUnfreeze" class="admin-msg" style="margin-top:8px"></div>
@@ -3455,8 +3460,9 @@ if($('btnDailyQuizOff')) $('btnDailyQuizOff').onclick = async ()=>{
 
 // ---------- Dégel des budgets (mercato d'hiver) ----------
 if($('btnUnfreeze')) $('btnUnfreeze').onclick = async ()=>{
-  if(!confirm('Ouvrir le mercato d’hiver ?\n\n• Tous les budgets gelés sont dégelés (remaniements ouverts).\n• Une fenêtre de conversion d’hiver de 7 jours s’ouvre : les managers pourront reconvertir leur budget en points.')) return;
-  const r = await api.adminUnfreezeBudgets();
+  const days = Math.max(1, Math.min(60, parseInt($('winterDays') && $('winterDays').value, 10) || 7));
+  if(!confirm(`Ouvrir le mercato d’hiver ?\n\n• Tous les budgets gelés sont dégelés (remaniements ouverts).\n• Une fenêtre de conversion d’hiver de ${days} jour(s) s’ouvre : les managers pourront reconvertir leur budget en points.`)) return;
+  const r = await api.adminUnfreezeBudgets(days);
   if(r && r.__error) return showMsg($('msgUnfreeze'), r.__error);
   const n = (r && typeof r.unfrozen==='number') ? r.unfrozen : 0;
   const dl = (r && r.winter && r.winter.deadline) ? new Date(r.winter.deadline).toLocaleString('fr-FR') : null;

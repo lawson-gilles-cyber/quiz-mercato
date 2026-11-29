@@ -114,9 +114,11 @@ export async function convertBudgetToPoints() {
   if (error) return { __error: error.message };
   return data;
 }
-// Dégel manuel des budgets gelés (admin, mercato d'hiver).
-export async function adminUnfreezeBudgets() {
-  const { data, error } = await sb.rpc('qm_admin_unfreeze_budgets');
+// Dégel manuel des budgets gelés (admin, mercato d'hiver). p_days = durée (jours)
+// de la fenêtre de conversion d'hiver (défaut 7).
+export async function adminUnfreezeBudgets(days = 7) {
+  const d = Math.max(1, parseInt(days, 10) || 7);
+  const { data, error } = await sb.rpc('qm_admin_unfreeze_budgets', { p_days: d });
   if (error) return { __error: error.message };
   return data;
 }
