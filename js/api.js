@@ -2386,7 +2386,7 @@ export async function tacticDelete(id) {
 export async function vmatchCreateMind(opponentId, eleven, mind = 'bal', form = '4-4-2', mg = {}) {
   const { data, error } = await sb.rpc('qm_vmatch_create', {
     p_opponent: opponentId, p_eleven: eleven, p_mind: mind, p_form: form,
-    p_plan: mg.plan || 'poss', p_claim: mg.claim ?? null, p_cards: mg.cards || [] });
+    p_plan: mg.plan ?? null, p_claim: mg.claim ?? null, p_cards: mg.cards || [] });
   if (error) return { __error: error.message };
   return { id: data };
 }
@@ -2454,7 +2454,7 @@ export async function leagueSetLineup(leagueId, playerIds, leaderId) {
 export async function vmatchRequestRematch(originalId, eleven, mind = 'bal', form = '4-4-2', mg = {}) {
   const { data, error } = await sb.rpc('qm_vmatch_request_rematch', {
     p_original: originalId, p_eleven: eleven, p_mind: mind, p_form: form,
-    p_plan: mg.plan || 'poss', p_claim: mg.claim ?? null, p_cards: mg.cards || [] });
+    p_plan: mg.plan ?? null, p_claim: mg.claim ?? null, p_cards: mg.cards || [] });
   if (error) return { __error: error.message };
   return { id: data };
 }
@@ -2473,7 +2473,7 @@ export async function vmatchPrep(matchId) {
 export async function vmatchAcceptMind(matchId, eleven, mind = 'bal', form = '4-4-2', mg = {}) {
   const { data, error } = await sb.rpc('qm_vmatch_accept', {
     p_id: matchId, p_eleven: eleven, p_mind: mind, p_form: form,
-    p_plan: mg.plan || 'poss', p_claim: mg.claim ?? null, p_cards: mg.cards || [] });
+    p_plan: mg.plan ?? null, p_claim: mg.claim ?? null, p_cards: mg.cards || [] });
   if (error) return { __error: error.message };
   return data;
 }
