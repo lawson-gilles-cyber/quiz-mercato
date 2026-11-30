@@ -13431,7 +13431,7 @@ async function renderGalerieRanking(mdId, body, toggle, wire){
 
   const rewire = ()=>{
     wire();
-    ['day','season'].forEach(k=>{ const b=body.querySelector(`[data-galscope="${k}"]`); if(b) b.onclick=()=>{ GAL_RANK_SCOPE=k; loadGalerieMatchday(mdId); }; });
+    ['day','season'].forEach(k=>{ const b=body.querySelector(`[data-galscope="${k}"]`); if(b) b.onclick=()=>{ GAL_RANK_SCOPE=k; syncGalerieMdSelect(); loadGalerieMatchday(mdId); }; });
     const inp = $('galRankFilter');
     if(inp) inp.oninput = ()=>{ GAL_RANK_FILTER = inp.value; paintRankRows(); };
   };
@@ -13463,8 +13463,34 @@ async function renderGalerieRanking(mdId, body, toggle, wire){
   rewire();
 }
 
+// En vue Classement + scope « Toutes journées », le menu J1/J2/J3 n'a aucun
+// effet (le classement est un cumul). On le grise et on l'explique, pour lever
+// l'ambiguïté (« les points ne changent pas quand je change de journée »).
+function syncGalerieMdSelect(){
+  const sel = $('galerieMatchday'); if(!sel) return;
+  const seasonMode = (GALERIE_VIEW==='rank' && GAL_RANK_SCOPE==='season');
+  sel.disabled = seasonMode;
+  sel.style.opacity = seasonMode ? '.5' : '';
+  sel.style.cursor  = seasonMode ? 'not-allowed' : '';
+  sel.title = seasonMode ? 'Classement cumulé : le choix de la journée n’a pas d’effet ici. Repasse en « Cette journée » pour filtrer par journée.' : '';
+  let hint = $('galerieMdHint');
+  if(seasonMode){
+    if(!hint){
+      hint = document.createElement('div');
+      hint.id = 'galerieMdHint';
+      hint.style.cssText = 'font-size:.72rem;color:var(--muted);margin:-10px 0 14px';
+      sel.insertAdjacentElement('afterend', hint);
+    }
+    hint.textContent = '🏆 Classement cumulé (toutes journées) — le menu de journée ci-dessus est sans effet dans ce mode.';
+    hint.style.display = '';
+  } else if(hint){
+    hint.style.display = 'none';
+  }
+}
+
 async function loadGalerieMatchday(mdId){
   const body = $('galerieBody');
+  syncGalerieMdSelect();
   body.innerHTML = '<div class="empty">Chargement…</div>';
 
   // Bascule d'affichage : terrain / liste / notes de la journée.
