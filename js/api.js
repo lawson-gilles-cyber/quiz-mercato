@@ -2336,6 +2336,17 @@ export async function vmatchPending() {
   const { data } = await sb.rpc('qm_vmatch_pending');
   return data ?? [];
 }
+// Rivalités (head-to-head entre managers, lecture seule).
+export async function myRivalries() {
+  const { data, error } = await sb.rpc('qm_my_rivalries');
+  if (error) return [];
+  return data ?? [];
+}
+export async function h2h(a, b) {
+  const { data, error } = await sb.rpc('qm_h2h', { p_a: a, p_b: b });
+  if (error) return null;
+  return data ?? null;
+}
 // Mission du jour (engagement quotidien, récompense Koras).
 export async function dailyMissionState() {
   const { data, error } = await sb.rpc('qm_daily_mission_state');

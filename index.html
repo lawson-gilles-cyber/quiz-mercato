@@ -1755,6 +1755,7 @@
     <h1>Mes <em>stats</em></h1>
     <div id="mystatsGate" style="display:none" class="empty">Connecte-toi pour voir tes statistiques.</div>
     <div id="mystatsBody"></div>
+    <div id="mystatsRivalries" style="margin-top:22px"></div>
 
     <!-- Bilan de fin de mercato (carte partageable) -->
     <div id="bilanWrap" style="margin-top:24px">
@@ -11434,6 +11435,49 @@ async function renderAchievements(){
 // ---------- Mes statistiques (bilan de performance) ----------
 // Calcule, côté client, les points par journée, les meilleurs contributeurs
 // de l'effectif, la régularité de compo et le meilleur coup au mercato.
+// Section « Mes rivalités » : head-to-head avec les adversaires les plus
+// fréquents (ligue + coupe + matchs virtuels + duels). Lecture seule.
+const RIV_FMT_LABEL = { vm:'Virtuels', cup:'Coupe', league:'Ligue', duel:'Duels' };
+async function renderMyRivalries(){
+  const host = $('mystatsRivalries'); if(!host) return;
+  if(!ME){ host.innerHTML=''; return; }
+  let rivs=[]; try { rivs = await api.myRivalries(); } catch(e){ rivs=[]; }
+  if(!Array.isArray(rivs) || !rivs.length){ host.innerHTML=''; return; }
+  const card = (r)=>{
+    const h = r.h2h || {};
+    const w=h.wins||0, d=h.draws||0, l=h.losses||0, n=h.matches||0;
+    const gf=h.gf||0, ga=h.ga||0;
+    const total = Math.max(1, w+d+l);
+    const wp = Math.round(100*w/total), dp = Math.round(100*d/total), lp = 100-wp-dp;
+    const fmts = Object.entries(h.by_format||{}).map(([k,v])=>`${RIV_FMT_LABEL[k]||k} ${v}`).join(' · ');
+    const edge = w>l ? '#4ade80' : (l>w ? 'var(--live)' : 'var(--muted)');
+    return `<div class="card" style="background:var(--pitch-2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+        <span style="font-size:.7rem;text-transform:uppercase;letter-spacing:1px;color:var(--transfer);font-weight:800">⚔️ ${vmEsc(r.title||'Rivalité')}</span>
+        <span style="font-weight:800;margin-left:2px">${vmEsc(r.team_name||r.display_name)}</span>
+        <span style="margin-left:auto;font-size:.78rem;color:var(--muted)">${n} match${n>1?'s':''}</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px">
+        <span style="font-weight:900;font-size:1.05rem;color:${edge}">${w}V · ${d}N · ${l}D</span>
+        <span style="font-size:.82rem;color:var(--muted)">Buts ${gf}–${ga}</span>
+        ${fmts?`<span style="margin-left:auto;font-size:.72rem;color:var(--muted)">${fmts}</span>`:''}
+      </div>
+      <div style="display:flex;height:7px;border-radius:999px;overflow:hidden;background:rgba(255,255,255,.06)">
+        <div style="width:${wp}%;background:#4ade80"></div>
+        <div style="width:${dp}%;background:var(--muted)"></div>
+        <div style="width:${lp}%;background:var(--live)"></div>
+      </div>
+    </div>`;
+  };
+  host.innerHTML = `
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
+      <span style="font-size:1.1rem">⚔️</span>
+      <h2 style="margin:0;font-family:'Oswald','Saira Condensed',sans-serif;text-transform:uppercase;letter-spacing:1px;font-size:1.1rem">Mes rivalités</h2>
+    </div>
+    <p style="color:var(--muted);font-size:.82rem;margin:-6px 0 14px">Ton bilan contre les adversaires que tu croises le plus — ligue, coupe, matchs virtuels et duels confondus.</p>
+    ${rivs.map(card).join('')}`;
+}
+
 async function renderMyStats(){
   const I=(typeof ic==='function')?ic:(()=>'');
   const H=(n)=>`<span style="display:inline-flex;vertical-align:-.12em;margin-right:6px">${I(n,16)}</span>`;
@@ -11441,6 +11485,7 @@ async function renderMyStats(){
   if(!ME){ if(gate) gate.style.display='block'; body.innerHTML=''; return; }
   if(gate) gate.style.display='none';
   body.innerHTML = '<div class="empty">Calcul de tes statistiques…</div>';
+  try { renderMyRivalries(); } catch(e){ const r=$('mystatsRivalries'); if(r) r.innerHTML=''; }
 
   let teamId=null, mds=[], best=null, rankHist=[];
   try { teamId = await api.myTeamId(); } catch(e){}
