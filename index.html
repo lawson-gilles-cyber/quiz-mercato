@@ -1311,6 +1311,10 @@
     </div>
     <!-- Mon duel (phase de jeu) : rivaux devant/derrière -->
     <div id="homeDuel" style="display:none;margin-top:18px"></div>
+    <!-- Défi événementiel « tête mise à prix » (ex. Shaolin Soccer) -->
+    <div id="homeBounty" style="display:none;margin-top:18px"></div>
+    <!-- Surprise festive du jour (1er déc, 25 déc, 1er janv) -->
+    <div id="homeFestive" style="display:none;margin-top:18px"></div>
     <!-- Mission du jour (engagement quotidien, récompense Koras) -->
     <div id="homeMission" style="display:none;margin-top:18px"></div>
     <!-- Activité de la ligue (phase de jeu) : temps forts collectifs -->
@@ -6442,6 +6446,15 @@ let RANK_ROWS = [];        // lignes brutes de qm_ranking_full (filtrées divisi
 let RANK_BADGES = {};
 let RANK_STREAKS = {};
 let RANK_HOT = {};        // manager_id -> {md_number, leader_name, leader_bonus, leader_pts}
+let RANK_FORM = {};       // manager_id -> {momentum,streak,label,last5} (momentum/forme)
+// Puce de forme 🔥/❄️ au classement : seulement si série chaude (≥3 V) ou froide.
+function rankFormChip(id){
+  const f = RANK_FORM[id];
+  if(!f) return '';
+  if(f.momentum==='hot') return ` <span title="${vmEsc(f.label||'En feu')} (${f.streak||0} victoires de suite)" style="font-size:.74rem">🔥${(f.streak||0)>=5?'':''}</span>`;
+  if(f.momentum==='cold') return ` <span title="${vmEsc(f.label||'En difficulté')}" style="font-size:.74rem;opacity:.8">❄️</span>`;
+  return '';
+}
 // Puce série d'assiduité 🔥 (fidélité) : affichée dès 2 semaines consécutives.
 function streakChip(id){
   const s = RANK_STREAKS[id];
@@ -6491,6 +6504,13 @@ async function renderRank(){
   try {
     const hot = await api.rankHotDetails();
     hot.forEach(h=>{ RANK_HOT[h.manager_id] = h; });
+  } catch(e){}
+
+  // Momentum / forme (badge 🔥/❄️) : un seul appel groupé pour tout le tableau.
+  RANK_FORM = {};
+  try {
+    const ids = (rows||[]).map(m=>m.manager_id||m.id).filter(Boolean);
+    if(ids.length){ RANK_FORM = (await api.formsBulk(ids)) || {}; }
   } catch(e){}
 
   // NB : on ne pré-remplit PAS RANK_TEAMS ici — l'effectif complet (pour le
@@ -6884,7 +6904,7 @@ function renderRankSportif(rows){
         </div>
         <div style="flex:1;min-width:0">
           <div style="font-weight:800;font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc0(m.team_name||m.display_name)}${crown}</div>
-          <div style="color:var(--muted);font-size:.78rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc0(m.display_name)}${(RANK_BADGES[m.id]||[]).length?` ${(RANK_BADGES[m.id]||[]).slice(0,3).join('')}`:''}</div>
+          <div style="color:var(--muted);font-size:.78rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc0(m.display_name)}${(RANK_BADGES[m.id]||[]).length?` ${(RANK_BADGES[m.id]||[]).slice(0,3).join('')}`:''}${rankFormChip(m.id)}</div>
         </div>
         <div style="flex:0 0 46px;text-align:right">
           <div style="font-family:'Saira',monospace;font-weight:800;font-size:1rem;color:${last>0?'var(--chalk)':'var(--muted)'}">${last>0?fmtPts(last):'—'}</div>
@@ -7098,6 +7118,25 @@ async function ensureRankEntry(mgrId){
   RANK_TEAMS[mgrId] = entry;
   return entry;
 }
+// Badge de FORME (momentum) réutilisable : séquence des derniers résultats +
+// libellé. Purement informatif. `size` = 'sm' (chip) ou 'inline' (pastilles).
+function formBadgeHtml(form, opts){
+  if(!form) return '';
+  const seq = Array.isArray(form.last5) ? form.last5 : [];
+  if(!seq.length) return '';
+  const col = { W:'#4ade80', D:'var(--muted)', L:'var(--live,#e0574a)' };
+  // Affiché ancien→récent (on inverse la séquence qui vient récent→ancien).
+  const dots = seq.slice().reverse().map(r=>`<span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${col[r]||'var(--muted)'}"></span>`).join('');
+  const mom = form.momentum;
+  const flame = mom==='hot' ? '🔥' : (mom==='cold' ? '❄️' : '');
+  const lblCol = mom==='hot' ? '#f5c542' : (mom==='cold' ? '#60a5fa' : 'var(--muted)');
+  if(opts && opts.dotsOnly) return `<span style="display:inline-flex;gap:3px;vertical-align:middle">${dots}</span>`;
+  return `<span style="display:inline-flex;align-items:center;gap:6px">
+    <span style="display:inline-flex;gap:3px">${dots}</span>
+    ${form.label?`<span style="font-size:.72rem;font-weight:700;color:${lblCol}">${flame} ${vmEsc(form.label)}</span>`:''}
+  </span>`;
+}
+
 // Bilan des confrontations RÉELLES entre moi et ce manager (tous formats).
 // Rendu sous le tête-à-tête de classement, seulement s'il y a au moins 1 match.
 function h2hRecordHtml(h){
@@ -7141,6 +7180,9 @@ async function showManagerSquad(mgrId){
   // Face-à-face RÉEL (matchs joués, tous formats) via qm_h2h.
   let h2hStats = null;
   if(ME && !isMe){ try { h2hStats = await api.h2h(ME.id, mgrId); } catch(e){} }
+  // Forme / momentum de ce manager (informatif).
+  let mgrForm = null; try { mgrForm = await api.formFor(mgrId); } catch(e){}
+  const formChip = formBadgeHtml(mgrForm);
 
   // Tête-à-tête : MOI vs ce manager (écart de points, valeur, effectif).
   let h2hHtml = '';
@@ -7253,7 +7295,8 @@ async function showManagerSquad(mgrId){
       ${isMe ? `<button id="btnInvite" class="bid-btn" style="width:auto;margin:0;padding:10px 18px;display:inline-flex;align-items:center;gap:8px;background:transparent;border:1px solid var(--transfer);color:var(--transfer)">${I('link',15)} Inviter un manager</button>` : ''}
     </div>` : '';
 
-  $('squadModalBody').innerHTML = h2hHtml + statsHtml + badgesHtml + shareHtml + balanceHtml + awardsHtml + historyHtml + pitchHtml;
+  const formHtml = formChip ? `<div style="display:flex;align-items:center;gap:8px;margin-bottom:12px;font-size:.8rem;color:var(--muted)"><span style="text-transform:uppercase;letter-spacing:.5px;font-size:.7rem">Forme</span> ${formChip}</div>` : '';
+  $('squadModalBody').innerHTML = formHtml + h2hHtml + statsHtml + badgesHtml + shareHtml + balanceHtml + awardsHtml + historyHtml + pitchHtml;
 
   const shareBtn = $('btnShareTeam');
   if(shareBtn) shareBtn.onclick = ()=>{
@@ -9257,7 +9300,126 @@ async function renderHome(){
       if(!dailyShown) maybeShowDidYouKnow({ managers, moves, auctions });
     }
   }
+  try { await renderHomeBounty(); } catch(e){ const b=$('homeBounty'); if(b) b.style.display='none'; }
+  try { await renderHomeFestive(); } catch(e){ const b=$('homeFestive'); if(b) b.style.display='none'; }
   try { await renderHomeMission(); } catch(e){ const b=$('homeMission'); if(b) b.style.display='none'; }
+}
+
+// Carte « tête mise à prix » (défi événementiel). Affiche la cible, le compte à
+// rebours 48 h, mon bilan V/D et le bouton pour régler à la fin. Pop-up de
+// raillerie si je l'emporte. Couche au-dessus des matchs virtuels.
+async function renderHomeBounty(){
+  const host = $('homeBounty'); if(!host) return;
+  if(!ME){ host.style.display='none'; return; }
+  let st=null; try { st = await api.bountyState(); } catch(e){ st=null; }
+  if(!st || st.__error || st.target_id==null){ host.style.display='none'; return; }
+  // La cible elle-même ne voit pas le défi comme un chasseur.
+  if(st.is_target){
+    host.style.display='';
+    host.innerHTML = `<div class="card" style="background:rgba(224,87,74,.1);border:1px solid var(--live,#e0574a);border-radius:14px;padding:14px 16px">
+      <b>🎯 Ta tête est mise à prix !</b><br><span style="font-size:.85rem;color:var(--muted)">Les autres managers te défient pendant 48 h. Défends-toi : chaque bilan que tu remportes te rapporte <b>${st.reward_lose} 🪙</b> !</span></div>`;
+    return;
+  }
+  const active = !!st.active;
+  const played = st.played||0, max = st.max_matches||10, w=st.wins||0, l=st.losses||0;
+  const whenTxt = st.seconds_left>0 ? vmFmtDuration(st.seconds_left) : 'terminé';
+  const canSettle = (!active || played>=max) && !st.settled_me && (w+l)>0;
+  const ahead = w>l;
+  let action;
+  if(st.settled_me){
+    const r = st.result||{};
+    action = r.manager_won
+      ? `<span style="color:#4ade80;font-weight:800">✓ Tête encaissée : +${r.koras_manager} 🪙</span>`
+      : `<span style="color:var(--muted)">Bilan réglé — Shaolin a sauvé sa tête (+${r.koras_target} 🪙 pour lui)</span>`;
+  } else if(canSettle){
+    action = `<button id="btnBountySettle" class="bid-btn" style="padding:7px 15px;font-size:.88rem;white-space:nowrap">💰 Régler mon bilan</button>`;
+  } else if(active){
+    action = `<span style="font-size:.8rem;color:var(--muted)">Défie-le dans « Matchs virtuels » — encore <b>${Math.max(0,max-played)}</b> match(s) possible(s)</span>`;
+  } else {
+    action = `<span style="font-size:.8rem;color:var(--muted)">Défi terminé</span>`;
+  }
+  host.style.display='';
+  host.innerHTML = `
+    <div class="card" style="background:linear-gradient(135deg,rgba(245,197,66,.12),rgba(224,87,74,.1));border:1px solid var(--transfer);border-radius:16px;padding:16px 18px">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+        <span style="font-size:1.3rem">🎯</span>
+        <span style="font-family:'Oswald','Saira Condensed',sans-serif;text-transform:uppercase;letter-spacing:1px;font-weight:700;font-size:.95rem;color:var(--transfer)">Tête mise à prix : ${vmEsc(st.target_name||'?')}</span>
+        ${active?`<span style="margin-left:auto;font-size:.72rem;color:#f5c542">⏳ ${whenTxt}</span>`:''}
+      </div>
+      <p style="color:var(--chalk);font-size:.84rem;margin:0 0 10px;opacity:.9">Jusqu'à <b>${max} matchs</b> contre lui en 48 h. Bilan gagnant → <b style="color:#4ade80">+${st.reward_win} 🪙</b>. Sinon, il empoche <b>${st.reward_lose} 🪙</b>.</p>
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px">
+        <span style="font-weight:900;font-size:1.05rem;color:${ahead?'#4ade80':(l>w?'var(--live,#e0574a)':'var(--muted)')}">${w}V · ${l}D</span>
+        <span style="font-size:.8rem;color:var(--muted)">${played}/${max} joués</span>
+        <span style="margin-left:auto">${action}</span>
+      </div>
+    </div>`;
+  const btn = $('btnBountySettle');
+  if(btn) btn.onclick = async ()=>{
+    btn.disabled=true;
+    const r = await api.bountySettleMe();
+    if(r && r.__error){ toast(r.__error,'err',4500); btn.disabled=false; return; }
+    if(r.manager_won){
+      try { showSeasonPopup('🥊','Victoire !', `${vmEsc(r.popup||'')}<br><br>Tu rafles <b>+${r.koras_manager} Koras</b> 🪙 pour avoir dominé Shaolin Soccer (${r.wins}V-${r.losses}D) !`, 'Savourer 😎', '__home__'); } catch(e){}
+    } else {
+      toast(`Shaolin a sauvé sa tête (${r.wins}V-${r.losses}D). Il empoche ${r.koras_target} 🪙.`,'info',5000);
+    }
+    ME = await api.currentManager().catch(()=>ME);
+    renderHomeBounty();
+    try { loadNotifications(); } catch(e){}
+  };
+}
+
+// Carte « surprise festive » sur l'accueil (1er déc, 25 déc, 1er janv) : cadeau
+// Kora à réclamer + pop-up une fois par événement. Piloté serveur, zéro impact
+// sur le moteur/classement.
+async function renderHomeFestive(){
+  const host = $('homeFestive'); if(!host) return;
+  if(!ME){ host.style.display='none'; return; }
+  let st=null; try { st = await api.festiveState(); } catch(e){ st=null; }
+  if(!st || st.__error || !st.active){ host.style.display='none'; return; }
+  const claimed = !!st.claimed, eligible = !!st.eligible;
+  const action = claimed
+    ? `<span style="color:#4ade80;font-weight:800">✓ Cadeau reçu (+${st.koras} 🪙)</span>`
+    : eligible
+      ? `<button id="btnFestiveClaim" class="bid-btn" style="padding:7px 16px;font-size:.9rem;white-space:nowrap">🎁 Ouvrir mon cadeau (+${st.koras} 🪙)</button>`
+      : `<span style="color:var(--muted);font-size:.8rem">Réservé aux managers actifs récemment — reviens jouer pour y avoir droit !</span>`;
+  host.style.display='';
+  host.innerHTML = `
+    <div class="card" style="background:linear-gradient(135deg,rgba(224,87,74,.14),rgba(74,222,128,.1));border:1px solid var(--transfer);border-radius:16px;padding:16px 18px;position:relative;overflow:hidden">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
+        <span style="font-size:1.5rem">${st.emoji||'🎉'}</span>
+        <span style="font-family:'Oswald','Saira Condensed',sans-serif;text-transform:uppercase;letter-spacing:1.5px;font-weight:700;font-size:1rem;color:var(--transfer)">${vmEsc(st.title||'Surprise du jour')}</span>
+      </div>
+      <p style="color:var(--chalk);font-size:.86rem;margin:0 0 10px;opacity:.9">${vmEsc(st.blurb||'')}</p>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <span style="font-size:.78rem;color:var(--muted)">⚔️ Défis du jour boostés à <b style="color:#f5c542">${st.vm_quota}</b></span>
+        <span style="margin-left:auto">${action}</span>
+      </div>
+    </div>`;
+  const btn = $('btnFestiveClaim');
+  if(btn) btn.onclick = async ()=>{
+    btn.disabled = true;
+    const r = await api.festiveClaim();
+    if(r && r.__error){ toast(r.__error,'err',4500); btn.disabled=false; return; }
+    toast(`${st.emoji||'🎉'} ${r.title} — +${r.koras} Koras 🪙 !`,'ok',5000);
+    ME = await api.currentManager().catch(()=>ME);
+    renderHomeFestive();
+    try { loadNotifications(); } catch(e){}
+  };
+  // Pop-up festif une fois par événement (clé datée).
+  const seenKey = 'us_festive_seen_' + (st.date||'');
+  if(!lsGet(seenKey, false) && document.visibilityState==='visible'){
+    const ov = document.getElementById('uxOverlay');
+    if(!(ov && ov.style.display==='flex')){
+      lsSet(seenKey, true);
+      const extra = eligible && !claimed ? `<br><br>🎁 Un cadeau de <b>${st.koras} Koras</b> t'attend sur l'accueil !` : '';
+      try {
+        showSeasonPopup(st.emoji||'🎉', st.title||'Surprise !',
+          `${vmEsc(st.blurb||'')}${extra}<br><br>⚔️ Et aujourd'hui, le quota de matchs virtuels passe à <b>${st.vm_quota} défis</b> !`,
+          'Voir la surprise →', '__home__');
+      } catch(e){}
+    }
+  }
 }
 
 // Carte « Mission du jour » sur l'accueil : objectif quotidien + progression +

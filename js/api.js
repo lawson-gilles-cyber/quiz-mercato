@@ -2336,6 +2336,17 @@ export async function vmatchPending() {
   const { data } = await sb.rpc('qm_vmatch_pending');
   return data ?? [];
 }
+// Momentum / forme (informatif, lecture seule).
+export async function formFor(managerId) {
+  const { data, error } = await sb.rpc('qm_form_for', { p_manager: managerId });
+  if (error) return null;
+  return data ?? null;
+}
+export async function formsBulk(ids) {
+  const { data, error } = await sb.rpc('qm_forms_bulk', { p_ids: ids });
+  if (error) return {};
+  return data ?? {};
+}
 // Rivalités (head-to-head entre managers, lecture seule).
 export async function myRivalries() {
   const { data, error } = await sb.rpc('qm_my_rivalries');
@@ -2346,6 +2357,38 @@ export async function h2h(a, b) {
   const { data, error } = await sb.rpc('qm_h2h', { p_a: a, p_b: b });
   if (error) return null;
   return data ?? null;
+}
+// Défi « tête mise à prix » (bounty, ex. Shaolin Soccer).
+export async function bountyState() {
+  const { data, error } = await sb.rpc('qm_bounty_state');
+  if (error) return { __error: error.message };
+  return data ?? null;
+}
+export async function bountySettleMe() {
+  const { data, error } = await sb.rpc('qm_bounty_settle_me');
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function bountyStart(target) {
+  const { data, error } = await sb.rpc('qm_bounty_start', { p_target: target });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function bountyStop() {
+  const { data, error } = await sb.rpc('qm_bounty_stop');
+  if (error) return { __error: error.message };
+  return data;
+}
+// Surprises festives (1er déc, 25 déc, 1er janv).
+export async function festiveState() {
+  const { data, error } = await sb.rpc('qm_festive_state');
+  if (error) return { __error: error.message };
+  return data ?? null;
+}
+export async function festiveClaim() {
+  const { data, error } = await sb.rpc('qm_festive_claim');
+  if (error) return { __error: error.message };
+  return data;
 }
 // Mission du jour (engagement quotidien, récompense Koras).
 export async function dailyMissionState() {

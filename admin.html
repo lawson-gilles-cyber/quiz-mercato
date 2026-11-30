@@ -589,6 +589,21 @@
     <div id="msgDailyQuiz" class="admin-msg" style="margin-top:8px"></div>
   </div>
 
+  <!-- Défi « tête mise à prix » -->
+  <div class="card" style="margin-bottom:14px;border:1px solid rgba(245,197,66,.45)">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+      <span style="font-size:1.1rem">🎯</span>
+      <h3 style="margin:0;font-size:1.05rem">Défi « tête mise à prix »</h3>
+    </div>
+    <p class="hint" style="margin:0 0 10px">Lance un défi de 48 h : une équipe-cible est mise à prix. Chaque manager peut jouer jusqu'à <b>10 matchs virtuels</b> contre elle. Bilan gagnant pour le manager → <b>100 Koras</b> ; sinon la cible empoche <b>200 Koras</b>. Saisis le <b>nom d'équipe</b> (ou le pseudo) de la cible.</p>
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+      <input id="bountyTarget" type="text" placeholder="SHAOLIN_SOCCER" value="SHAOLIN_SOCCER" style="flex:1;min-width:160px;padding:7px 10px;border:1px solid var(--line,#2a3550);border-radius:8px;background:var(--pitch,#0e1526);color:var(--chalk,#e8eefc)">
+      <button class="btn-primary btn-sm" id="btnBountyStart">🎯 Lancer (48 h)</button>
+      <button class="btn-ghost btn-sm" id="btnBountyStop">Arrêter</button>
+    </div>
+    <div id="msgBounty" class="admin-msg" style="margin-top:8px"></div>
+  </div>
+
   <!-- Dégel des budgets (mercato d'hiver) -->
   <div class="card" style="margin-bottom:14px;border:1px solid rgba(96,165,250,.4)">
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
@@ -3456,6 +3471,23 @@ if($('btnDailyQuizOff')) $('btnDailyQuizOff').onclick = async ()=>{
   if(r && r.__error) return showMsg($('msgDailyQuiz'), r.__error);
   showMsg($('msgDailyQuiz'),'Quiz du jour fermé (grisé). Rouvre-le quand tu veux.',true);
   loadDailyQuizState();
+};
+
+// ---------- Défi « tête mise à prix » ----------
+if($('btnBountyStart')) $('btnBountyStart').onclick = async ()=>{
+  const target = ($('bountyTarget') && $('bountyTarget').value || '').trim();
+  if(!target) return showMsg($('msgBounty'),'Saisis le nom de l’équipe cible.');
+  if(!confirm(`Lancer le défi « tête mise à prix » sur « ${target} » pour 48 h ?\n\nLes managers pourront le défier jusqu’à 10 fois. Bilan gagnant → 100 Koras au manager ; sinon 200 Koras à la cible.`)) return;
+  const r = await api.bountyStart(target);
+  if(r && r.__error) return showMsg($('msgBounty'), r.__error);
+  const end = r.ends_at ? new Date(r.ends_at).toLocaleString('fr-FR') : '';
+  showMsg($('msgBounty'), `Défi lancé sur « ${r.target} » — fin le ${end}.`, true);
+};
+if($('btnBountyStop')) $('btnBountyStop').onclick = async ()=>{
+  if(!confirm('Arrêter le défi en cours maintenant ? Les managers pourront alors régler leur bilan.')) return;
+  const r = await api.bountyStop();
+  if(r && r.__error) return showMsg($('msgBounty'), r.__error);
+  showMsg($('msgBounty'), 'Défi arrêté. Les bilans peuvent être réglés.', true);
 };
 
 // ---------- Dégel des budgets (mercato d'hiver) ----------
