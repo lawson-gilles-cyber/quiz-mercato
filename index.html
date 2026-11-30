@@ -1311,6 +1311,8 @@
     </div>
     <!-- Mon duel (phase de jeu) : rivaux devant/derrière -->
     <div id="homeDuel" style="display:none;margin-top:18px"></div>
+    <!-- Mission du jour (engagement quotidien, récompense Koras) -->
+    <div id="homeMission" style="display:none;margin-top:18px"></div>
     <!-- Activité de la ligue (phase de jeu) : temps forts collectifs -->
     <div id="homeLeagueFeed" style="display:none;margin-top:22px"></div>
     <!-- Checklist du jour (manager connecté) -->
@@ -9231,6 +9233,51 @@ async function renderHome(){
       if(!dailyShown) maybeShowDidYouKnow({ managers, moves, auctions });
     }
   }
+  try { await renderHomeMission(); } catch(e){ const b=$('homeMission'); if(b) b.style.display='none'; }
+}
+
+// Carte « Mission du jour » sur l'accueil : objectif quotidien + progression +
+// bouton pour encaisser les Koras quand c'est accompli. Zéro impact moteur.
+async function renderHomeMission(){
+  const host = $('homeMission'); if(!host) return;
+  if(!ME){ host.style.display='none'; return; }
+  let st=null; try { st = await api.dailyMissionState(); } catch(e){ st=null; }
+  if(!st || st.__error || !st.exists){ host.style.display='none'; return; }
+  const done = !!st.done, claimed = !!st.claimed;
+  const pct = st.target ? Math.min(100, Math.round(100*(st.progress||0)/st.target)) : 0;
+  const barCol = claimed ? '#4ade80' : (done ? '#f5c542' : '#5fd0e0');
+  const state = claimed
+    ? `<span style="color:#4ade80;font-weight:800">✓ Récompense encaissée (+${st.koras} 🪙)</span>`
+    : done
+      ? `<button id="btnMissionClaim" class="bid-btn" style="padding:7px 14px;font-size:.85rem;white-space:nowrap">Encaisser +${st.koras} 🪙</button>`
+      : `<span style="color:var(--muted);font-size:.8rem">${vmEsc(st.hint||'')}</span>`;
+  host.style.display='';
+  host.innerHTML = `
+    <div class="card" style="background:linear-gradient(135deg,rgba(95,208,224,.08),rgba(245,197,66,.06));border:1px solid var(--line);border-radius:14px;padding:14px 16px">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+        <span style="font-size:1.15rem">🎯</span>
+        <span style="font-family:'Oswald','Saira Condensed',sans-serif;text-transform:uppercase;letter-spacing:1.5px;font-weight:700;font-size:.82rem;color:var(--transfer)">Mission du jour</span>
+        <span style="margin-left:auto;font-size:.72rem;color:var(--muted)">+${st.koras} 🪙</span>
+      </div>
+      <div style="font-weight:800;font-size:1rem;margin-bottom:8px">${vmEsc(st.label||'')}</div>
+      <div style="height:7px;border-radius:999px;background:rgba(255,255,255,.08);overflow:hidden;margin-bottom:8px">
+        <div style="height:100%;width:${pct}%;background:${barCol};transition:width .3s"></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <span style="font-size:.78rem;color:var(--muted)">Progression : <b style="color:var(--chalk)">${st.progress||0}/${st.target}</b></span>
+        <span style="margin-left:auto">${state}</span>
+      </div>
+    </div>`;
+  const btn = $('btnMissionClaim');
+  if(btn) btn.onclick = async ()=>{
+    btn.disabled = true;
+    const r = await api.dailyMissionClaim();
+    if(r && r.__error){ toast(r.__error,'err',4000); btn.disabled=false; return; }
+    toast(`🎯 Mission accomplie ! +${r.koras} Koras 🪙`,'ok',4000);
+    ME = await api.currentManager().catch(()=>ME);
+    renderHomeMission();
+    try { loadNotifications(); } catch(e){}
+  };
 }
 
 // ======================================================================

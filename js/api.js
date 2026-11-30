@@ -2336,6 +2336,17 @@ export async function vmatchPending() {
   const { data } = await sb.rpc('qm_vmatch_pending');
   return data ?? [];
 }
+// Mission du jour (engagement quotidien, récompense Koras).
+export async function dailyMissionState() {
+  const { data, error } = await sb.rpc('qm_daily_mission_state');
+  if (error) return { __error: error.message };
+  return data ?? null;
+}
+export async function dailyMissionClaim() {
+  const { data, error } = await sb.rpc('qm_daily_mission_claim');
+  if (error) return { __error: error.message };
+  return data;
+}
 // Flux d'événements matchs virtuels notifiables (défi reçu, match joué, refus).
 export async function vmatchNews() {
   const { data, error } = await sb.rpc('qm_vmatch_news');
