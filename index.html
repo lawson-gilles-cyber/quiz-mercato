@@ -7098,6 +7098,24 @@ async function ensureRankEntry(mgrId){
   RANK_TEAMS[mgrId] = entry;
   return entry;
 }
+// Bilan des confrontations RÉELLES entre moi et ce manager (tous formats).
+// Rendu sous le tête-à-tête de classement, seulement s'il y a au moins 1 match.
+function h2hRecordHtml(h){
+  if(!h || !(h.matches>0)) return '';
+  const w=h.wins||0, d=h.draws||0, l=h.losses||0, n=h.matches||0;
+  const gf=h.gf||0, ga=h.ga||0;
+  const RIVF = { vm:'Virtuels', cup:'Coupe', league:'Ligue', duel:'Duels' };
+  const fmts = Object.entries(h.by_format||{}).map(([k,v])=>`${RIVF[k]||k} ${v}`).join(' · ');
+  const edge = w>l ? '#4ade80' : (l>w ? 'var(--live,#e0574a)' : 'var(--muted)');
+  const verdict = w>l ? 'Tu domines ce face-à-face' : (l>w ? 'Il mène le face-à-face' : 'Face-à-face équilibré');
+  return `<div style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)">
+    <div style="text-align:center;font-size:.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:6px">⚔️ Confrontations (${n})</div>
+    <div style="text-align:center;font-weight:900;font-size:1.05rem;color:${edge};margin-bottom:4px">${w}V · ${d}N · ${l}D</div>
+    <div style="text-align:center;font-size:.8rem;color:var(--muted)">Buts ${gf}–${ga}${fmts?' · '+fmts:''}</div>
+    <div style="text-align:center;font-size:.76rem;color:${edge};margin-top:4px">${verdict}</div>
+  </div>`;
+}
+
 async function showManagerSquad(mgrId){
   const I=(typeof ic==='function')?ic:(()=>'');
   const modal = $('squadModal');
@@ -7119,6 +7137,10 @@ async function showManagerSquad(mgrId){
     api.managerHistory(mgrId).catch(()=>[]),
     (ME && !isMe) ? api.managerProfile(ME.id).catch(()=>null) : Promise.resolve(null)
   ]);
+
+  // Face-à-face RÉEL (matchs joués, tous formats) via qm_h2h.
+  let h2hStats = null;
+  if(ME && !isMe){ try { h2hStats = await api.h2h(ME.id, mgrId); } catch(e){} }
 
   // Tête-à-tête : MOI vs ce manager (écart de points, valeur, effectif).
   let h2hHtml = '';
@@ -7146,6 +7168,7 @@ async function showManagerSquad(mgrId){
       ${line('Points', myProf.season_points, prof.season_points)}
       ${line('Valeur effectif', myProf.squad_value, prof.squad_value, fmtMoney)}
       ${line('Effectif', myProf.squad_count, prof.squad_count)}
+      ${h2hRecordHtml(h2hStats)}
     </div>`;
   }
 
