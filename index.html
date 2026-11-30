@@ -9323,13 +9323,13 @@ async function renderHomeBounty(){
         lsSet(seenKey, true);
         const tgt = vmEsc(st.target_name||'la cible');
         if(st.is_target){
-          try { showSeasonPopup('🎯','Ta tête est mise à prix ! 😱',
-            `Oups… <b>${tgt}</b>, tu es la cible du moment !<br><br>Pendant <b>48 h</b>, tout le monde peut te défier (jusqu'à 10 fois chacun). À toi de <b>défendre ta tête</b> : chaque bilan que tu remportes te rapporte <b>${st.reward_lose} Koras</b> 🪙. Honore tes défis… ou c'est le forfait !`,
-            'Je défends ma peau 💪','__home__'); } catch(e){}
+          try { showSeasonPopup(bmoji('target',72),'Ta tête est mise à prix !',
+            `Oups… <b>${tgt}</b>, tu es la cible du moment !<br><br>Pendant <b>48 h</b>, tout le monde peut te défier (jusqu'à 10 fois chacun). À toi de <b>défendre ta tête</b> : chaque bilan que tu remportes te rapporte <b>${st.reward_lose} Koras</b>. Honore tes défis… ou c'est le forfait !`,
+            'Je défends ma tête','__home__'); } catch(e){}
         } else {
-          try { showSeasonPopup('🥊','Avis de chasse ouverte !',
-            `🎯 La tête de <b>${tgt}</b> est <b>mise à prix</b> pendant <b>48 h</b> !<br><br>Défie-le jusqu'à <b>10 fois</b> en matchs virtuels. Si tu le domines au bilan, tu rafles <b>${st.reward_win} Koras</b> 🪙 et le droit de dire que <i>« le 'bb' Shaolin Soccer a été tabassé correctement »</i> 😎.<br><br>Mais attention : s'il te corrige, c'est <b>lui</b> qui empoche ${st.reward_lose} Koras. À l'attaque !`,
-            '⚔️ Je le défie !','vmatch'); } catch(e){}
+          try { showSeasonPopup(bmoji('hunter',72),'Avis de chasse ouverte !',
+            `La tête de <b>${tgt}</b> est <b>mise à prix</b> pendant <b>48 h</b> !<br><br>Défie-le jusqu'à <b>10 fois</b> en matchs virtuels. Si tu le domines au bilan, tu rafles <b>${st.reward_win} Koras</b> et le droit de dire que <i>« le 'bb' Shaolin Soccer a été tabassé correctement »</i>.<br><br>Mais attention : s'il te corrige, c'est <b>lui</b> qui empoche ${st.reward_lose} Koras. À l'attaque !`,
+            'Je le défie !','vmatch'); } catch(e){}
         }
       }
     }
@@ -9339,7 +9339,7 @@ async function renderHomeBounty(){
   if(st.is_target){
     host.style.display='';
     host.innerHTML = `<div class="card" style="background:rgba(224,87,74,.1);border:1px solid var(--live,#e0574a);border-radius:14px;padding:14px 16px">
-      <b>🎯 Ta tête est mise à prix !</b><br><span style="font-size:.85rem;color:var(--muted)">Les autres managers te défient pendant 48 h. Défends-toi : chaque bilan que tu remportes te rapporte <b>${st.reward_lose} 🪙</b> !</span></div>`;
+      <div style="display:flex;align-items:center;gap:8px"><span>${bmoji('target',34)}</span><b>Ta tête est mise à prix !</b></div><span style="font-size:.85rem;color:var(--muted)">Les autres managers te défient pendant 48 h. Défends-toi : chaque bilan que tu remportes te rapporte <b>${st.reward_lose} Koras</b> !</span></div>`;
     return;
   }
   const active = !!st.active;
@@ -9364,7 +9364,7 @@ async function renderHomeBounty(){
   host.innerHTML = `
     <div class="card" style="background:linear-gradient(135deg,rgba(245,197,66,.12),rgba(224,87,74,.1));border:1px solid var(--transfer);border-radius:16px;padding:16px 18px">
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
-        <span style="font-size:1.3rem">🎯</span>
+        <span>${bmoji('target',30)}</span>
         <span style="font-family:'Oswald','Saira Condensed',sans-serif;text-transform:uppercase;letter-spacing:1px;font-weight:700;font-size:.95rem;color:var(--transfer)">Tête mise à prix : ${vmEsc(st.target_name||'?')}</span>
         ${active?`<span style="margin-left:auto;font-size:.72rem;color:#f5c542">⏳ ${whenTxt}</span>`:''}
       </div>
@@ -9381,7 +9381,7 @@ async function renderHomeBounty(){
     const r = await api.bountySettleMe();
     if(r && r.__error){ toast(r.__error,'err',4500); btn.disabled=false; return; }
     if(r.manager_won){
-      try { showSeasonPopup('🥊','Victoire !', `${vmEsc(r.popup||'')}<br><br>Tu rafles <b>+${r.koras_manager} Koras</b> 🪙 pour avoir dominé Shaolin Soccer (${r.wins}V-${r.losses}D) !`, 'Savourer 😎', '__home__'); } catch(e){}
+      try { showSeasonPopup(bmoji('trophy',72),'Victoire !', `${vmEsc(r.popup||'')}<br><br>Tu rafles <b>+${r.koras_manager} Koras</b> pour avoir dominé Shaolin Soccer (${r.wins}V-${r.losses}D) !`, 'Savourer', '__home__'); } catch(e){}
     } else {
       toast(`Shaolin a sauvé sa tête (${r.wins}V-${r.losses}D). Il empoche ${r.koras_target} 🪙.`,'info',5000);
     }
@@ -11908,6 +11908,54 @@ async function refreshVmatchMenuState(){
 }
 
 // Formate une durée (secondes) en « Xj Yh » ou « Yh Zmin ».
+// Mascottes SVG maison (style « bitmoji » : têtes rondes expressives), libres
+// de droits, aux couleurs de l'appli. Utilisées à la place des emojis dans le
+// défi « tête mise à prix ». bmoji(name, size) renvoie un <svg> inline.
+function bmoji(name, size){
+  const s = size||40;
+  const wrap = (inner)=>`<svg viewBox="0 0 64 64" width="${s}" height="${s}" style="vertical-align:middle;display:inline-block" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`;
+  const SKIN='#e8b887', SKIN2='#d9a26b', GOLD='#f5c542', RED='#ff5a4d', GREEN='#4ade80', DARK='#1b212c', WHITE='#e8ecf2';
+  switch(name){
+    // Chasseur : mascotte boxeur, gant levé, regard déterminé.
+    case 'hunter': return wrap(`
+      <circle cx="32" cy="30" r="16" fill="${SKIN}"/>
+      <path d="M16 28 Q16 12 32 12 Q48 12 48 28 L48 22 Q40 16 32 16 Q24 16 16 22 Z" fill="${DARK}"/>
+      <circle cx="26" cy="30" r="2.3" fill="${DARK}"/><circle cx="38" cy="30" r="2.3" fill="${DARK}"/>
+      <path d="M25 24 L29 26 M39 24 L35 26" stroke="${DARK}" stroke-width="2" stroke-linecap="round"/>
+      <path d="M27 38 Q32 41 37 38" stroke="${DARK}" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <circle cx="49" cy="44" r="9" fill="${RED}"/><circle cx="49" cy="44" r="9" fill="none" stroke="${DARK}" stroke-width="1.5"/>
+      <path d="M44 44 h10" stroke="${DARK}" stroke-width="1.5"/>`);
+    // Cible : tête + réticule de visée.
+    case 'target': return wrap(`
+      <circle cx="32" cy="34" r="14" fill="${SKIN}"/>
+      <path d="M18 32 Q18 18 32 18 Q46 18 46 32 L46 27 Q40 22 32 22 Q24 22 18 27 Z" fill="${DARK}"/>
+      <circle cx="27" cy="34" r="2" fill="${DARK}"/><circle cx="37" cy="34" r="2" fill="${DARK}"/>
+      <path d="M28 41 Q32 39 36 41" stroke="${DARK}" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <circle cx="32" cy="32" r="20" fill="none" stroke="${RED}" stroke-width="2.5" opacity=".9"/>
+      <path d="M32 6 v8 M32 50 v8 M6 32 h8 M50 32 h8" stroke="${RED}" stroke-width="2.5" stroke-linecap="round"/>`);
+    // Champion : tête + couronne, gros sourire.
+    case 'trophy': return wrap(`
+      <path d="M18 18 L24 24 L32 14 L40 24 L46 18 L44 30 L20 30 Z" fill="${GOLD}" stroke="${DARK}" stroke-width="1.2" stroke-linejoin="round"/>
+      <circle cx="32" cy="38" r="14" fill="${SKIN}"/>
+      <circle cx="27" cy="37" r="2.2" fill="${DARK}"/><circle cx="37" cy="37" r="2.2" fill="${DARK}"/>
+      <path d="M25 44 Q32 50 39 44" stroke="${DARK}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`);
+    // Défenseur : tête + bouclier devant.
+    case 'shield': return wrap(`
+      <circle cx="32" cy="26" r="13" fill="${SKIN}"/>
+      <path d="M19 25 Q19 12 32 12 Q45 12 45 25 L45 20 Q39 15 32 15 Q25 15 19 20 Z" fill="${DARK}"/>
+      <circle cx="27" cy="26" r="2" fill="${DARK}"/><circle cx="37" cy="26" r="2" fill="${DARK}"/>
+      <path d="M27 32 Q32 35 37 32" stroke="${DARK}" stroke-width="2" fill="none" stroke-linecap="round"/>
+      <path d="M32 40 L48 45 Q48 58 32 62 Q16 58 16 45 Z" fill="${GREEN}" stroke="${DARK}" stroke-width="1.5" stroke-linejoin="round"/>
+      <path d="M32 46 L38 48 Q38 54 32 56 Q26 54 26 48 Z" fill="${WHITE}"/>`);
+    // Koras : pièce dorée (pour les gains).
+    case 'coin': return wrap(`
+      <circle cx="32" cy="32" r="22" fill="${GOLD}" stroke="${DARK}" stroke-width="2"/>
+      <circle cx="32" cy="32" r="16" fill="none" stroke="${DARK}" stroke-width="1.5" opacity=".5"/>
+      <text x="32" y="41" font-size="22" font-weight="900" text-anchor="middle" fill="${DARK}">K</text>`);
+    default: return '';
+  }
+}
+
 function vmFmtDuration(sec){
   sec = Math.max(0, parseInt(sec,10)||0);
   const d = Math.floor(sec/86400), h = Math.floor((sec%86400)/3600), m = Math.floor((sec%3600)/60);
