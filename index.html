@@ -9313,6 +9313,28 @@ async function renderHomeBounty(){
   if(!ME){ host.style.display='none'; return; }
   let st=null; try { st = await api.bountyState(); } catch(e){ st=null; }
   if(!st || st.__error || st.target_id==null){ host.style.display='none'; return; }
+
+  // Pop-up d'annonce (une fois par édition du défi, clé = date de fin). Ton rigolo.
+  if(st.active){
+    const seenKey = 'us_bounty_seen_' + (st.ends_at||'');
+    if(!lsGet(seenKey,false) && document.visibilityState==='visible'){
+      const ov = document.getElementById('uxOverlay');
+      if(!(ov && ov.style.display==='flex')){
+        lsSet(seenKey, true);
+        const tgt = vmEsc(st.target_name||'la cible');
+        if(st.is_target){
+          try { showSeasonPopup('🎯','Ta tête est mise à prix ! 😱',
+            `Oups… <b>${tgt}</b>, tu es la cible du moment !<br><br>Pendant <b>48 h</b>, tout le monde peut te défier (jusqu'à 10 fois chacun). À toi de <b>défendre ta tête</b> : chaque bilan que tu remportes te rapporte <b>${st.reward_lose} Koras</b> 🪙. Honore tes défis… ou c'est le forfait !`,
+            'Je défends ma peau 💪','__home__'); } catch(e){}
+        } else {
+          try { showSeasonPopup('🥊','Avis de chasse ouverte !',
+            `🎯 La tête de <b>${tgt}</b> est <b>mise à prix</b> pendant <b>48 h</b> !<br><br>Défie-le jusqu'à <b>10 fois</b> en matchs virtuels. Si tu le domines au bilan, tu rafles <b>${st.reward_win} Koras</b> 🪙 et le droit de dire que <i>« le 'bb' Shaolin Soccer a été tabassé correctement »</i> 😎.<br><br>Mais attention : s'il te corrige, c'est <b>lui</b> qui empoche ${st.reward_lose} Koras. À l'attaque !`,
+            '⚔️ Je le défie !','vmatch'); } catch(e){}
+        }
+      }
+    }
+  }
+
   // La cible elle-même ne voit pas le défi comme un chasseur.
   if(st.is_target){
     host.style.display='';
