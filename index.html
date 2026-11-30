@@ -9328,7 +9328,7 @@ async function renderHomeBounty(){
             'Je défends ma tête','__home__'); } catch(e){}
         } else {
           try { showSeasonPopup(bmoji('hunter',72),'Avis de chasse ouverte !',
-            `La tête de <b>${tgt}</b> est <b>mise à prix</b> pendant <b>48 h</b> !<br><br>Défie-le jusqu'à <b>10 fois</b> en matchs virtuels. Si tu le domines au bilan, tu rafles <b>${st.reward_win} Koras</b> et le droit de dire que <i>« le 'bb' Shaolin Soccer a été tabassé correctement »</i>.<br><br>Mais attention : s'il te corrige, c'est <b>lui</b> qui empoche ${st.reward_lose} Koras. À l'attaque !`,
+            `La tête de <b>${tgt}</b> est <b>mise à prix</b> pendant <b>48 h</b> !<br><br>Tu as <b>10 invitations dédiées</b> pour le défier — <b>en plus</b> de tes défis quotidiens habituels. Si tu le domines au bilan, tu rafles <b>${st.reward_win} Koras</b> et le droit de dire que <i>« le 'bb' Shaolin Soccer a été tabassé correctement »</i>.<br><br>Mais attention : s'il te corrige, c'est <b>lui</b> qui empoche ${st.reward_lose} Koras. À l'attaque !`,
             'Je le défie !','vmatch'); } catch(e){}
         }
       }
@@ -9356,7 +9356,8 @@ async function renderHomeBounty(){
   } else if(canSettle){
     action = `<button id="btnBountySettle" class="bid-btn" style="padding:7px 15px;font-size:.88rem;white-space:nowrap">💰 Régler mon bilan</button>`;
   } else if(active){
-    action = `<span style="font-size:.8rem;color:var(--muted)">Défie-le dans « Matchs virtuels » — encore <b>${Math.max(0,max-played)}</b> match(s) possible(s)</span>`;
+    const left = (st.invites_left!=null) ? st.invites_left : Math.max(0,max-played);
+    action = `<span style="font-size:.8rem;color:var(--muted)">Défie-le dans « Matchs virtuels » — <b>${left}</b> invitation(s) dédiée(s) restante(s)</span>`;
   } else {
     action = `<span style="font-size:.8rem;color:var(--muted)">Défi terminé</span>`;
   }
@@ -9368,7 +9369,7 @@ async function renderHomeBounty(){
         <span style="font-family:'Oswald','Saira Condensed',sans-serif;text-transform:uppercase;letter-spacing:1px;font-weight:700;font-size:.95rem;color:var(--transfer)">Tête mise à prix : ${vmEsc(st.target_name||'?')}</span>
         ${active?`<span style="margin-left:auto;font-size:.72rem;color:#f5c542">⏳ ${whenTxt}</span>`:''}
       </div>
-      <p style="color:var(--chalk);font-size:.84rem;margin:0 0 10px;opacity:.9">Jusqu'à <b>${max} matchs</b> contre lui en 48 h. Bilan gagnant → <b style="color:#4ade80">+${st.reward_win} 🪙</b>. Sinon, il empoche <b>${st.reward_lose} 🪙</b>.</p>
+      <p style="color:var(--chalk);font-size:.84rem;margin:0 0 10px;opacity:.9"><b>${max} invitations dédiées</b> contre lui en 48 h <span style="color:var(--muted)">(en plus de tes défis quotidiens normaux)</span>. Bilan gagnant → <b style="color:#4ade80">+${st.reward_win} Koras</b>. Sinon, il empoche <b>${st.reward_lose} Koras</b>.</p>
       <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px">
         <span style="font-weight:900;font-size:1.05rem;color:${ahead?'#4ade80':(l>w?'var(--live,#e0574a)':'var(--muted)')}">${w}V · ${l}D</span>
         <span style="font-size:.8rem;color:var(--muted)">${played}/${max} joués</span>
