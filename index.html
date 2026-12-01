@@ -12343,6 +12343,8 @@ async function renderVmatch(){
 
   // --- Modes de jeu : SÉRIES BO3/BO5 (rendu asynchrone) ---
   html += `<div id="vmSeriesPanel" style="margin:16px 0 0"></div>`;
+  // --- Modes de jeu : TOURNOI EXPRESS (rendu asynchrone) ---
+  html += `<div id="vmTourneyPanel" style="margin:16px 0 0"></div>`;
 
   // --- Défis envoyés (en attente) ---
   if(outgoing.length){
@@ -12456,6 +12458,7 @@ async function renderVmatch(){
   try { renderVmRankCenter(); } catch(e){}
   try { renderLeagueBanner(); } catch(e){}
   try { renderSeriesPanel(opponents, winOpen); } catch(e){}
+  try { renderTourneyPanel(winOpen); } catch(e){}
 
   // Bindings
   const nb = $('vmNewBtn');
@@ -13024,7 +13027,9 @@ function renderElevenPicker(){
     : (VM_PICK_MODE.kind==='series' ? `🏅 Série BO${VM_PICK_MODE.bestOf||3} vs ${vmEsc(VM_PICK_MODE.opponentName||'')}`
     : (VM_PICK_MODE.kind==='series_next' ? `🏅 Manche suivante vs ${vmEsc(VM_PICK_MODE.opponentName||'')}`
     : (VM_PICK_MODE.kind==='series_rematch' ? `⚔️ Revanche vs ${vmEsc(VM_PICK_MODE.opponentName||'')}`
-    : `Relever le défi de ${vmEsc(VM_PICK_MODE.opponentName||'')}`)))));
+    : (VM_PICK_MODE.kind==='tourney' ? `🏆 Tournoi · ton match vs ${vmEsc(VM_PICK_MODE.opponentName||'')}`
+    : (VM_PICK_MODE.kind==='tourney_next' ? `🏆 Tournoi · manche vs ${vmEsc(VM_PICK_MODE.opponentName||'')}`
+    : `Relever le défi de ${vmEsc(VM_PICK_MODE.opponentName||'')}`)))))));
   const fopts = TACTIC_FORMATIONS.map(f=>`<option value="${f}"${f===VM_PICK_MODE.form?' selected':''}>${f}</option>`).join('');
   // Récap des lignes (nombre requis par la formation) — rempli selon les
   // LIGNES ASSIGNÉES, postes réels libres.
@@ -13155,7 +13160,8 @@ async function submitEleven(){
   // Défis, accept & match retour → DUEL PSYCHOLOGIQUE (plan + annonce + cartes).
   // Les tournois gardent le flux direct (pas de mind game pour l'instant).
   if(VM_PICK_MODE.kind==='create' || VM_PICK_MODE.kind==='accept' || VM_PICK_MODE.kind==='rematch'
-     || VM_PICK_MODE.kind==='series' || VM_PICK_MODE.kind==='series_next' || VM_PICK_MODE.kind==='series_rematch'){
+     || VM_PICK_MODE.kind==='series' || VM_PICK_MODE.kind==='series_next' || VM_PICK_MODE.kind==='series_rematch'
+     || VM_PICK_MODE.kind==='tourney' || VM_PICK_MODE.kind==='tourney_next'){
     openMindGameStep(eleven, mind, form);
     return;
   }
@@ -13202,6 +13208,7 @@ async function openMindGameStep(eleven, mind, form){
                matchId: VM_PICK_MODE.matchId, opponentId: VM_PICK_MODE.opponentId,
                originalId: VM_PICK_MODE.originalId,
                seriesId: VM_PICK_MODE.seriesId, bestOf: VM_PICK_MODE.bestOf,
+               tourneyId: VM_PICK_MODE.tourneyId,
                kind: VM_PICK_MODE.kind, prep:null };
   const ov = $('vmMindOverlay'), modal = $('vmMindModal');
   modal.innerHTML = '<div class="empty" style="padding:30px">Préparation du duel…</div>';
@@ -13284,7 +13291,7 @@ function renderMindGame(){
     <div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin:14px 0 6px">Cartes ruse <span style="font-weight:500;text-transform:none;color:var(--muted)">(facultatif)</span></div>
     <div style="display:flex;flex-direction:column;gap:6px">${cards}</div>
     <div style="font-size:.7rem;color:var(--muted);margin-top:6px">${handNote}</div>
-    <button id="mgGo" class="bid-btn" style="width:100%;margin-top:16px">${st.kind==='create'?'Lancer le défi ⚔️':st.kind==='rematch'?'Demander le retour ⚔️':(st.kind==='series'||st.kind==='series_rematch')?'Lancer la série 🏅':st.kind==='series_next'?'Jouer la manche ⚔️':'Jouer le match ⚔️'}</button>
+    <button id="mgGo" class="bid-btn" style="width:100%;margin-top:16px">${st.kind==='create'?'Lancer le défi ⚔️':st.kind==='rematch'?'Demander le retour ⚔️':(st.kind==='series'||st.kind==='series_rematch')?'Lancer la série 🏅':(st.kind==='series_next'||st.kind==='tourney_next')?'Jouer la manche ⚔️':st.kind==='tourney'?'Lancer ce tour 🏆':'Jouer le match ⚔️'}</button>
   `;
 
   modal.querySelectorAll('[data-mgplan]').forEach(b=>b.onclick=()=>{ st.plan = b.dataset.mgplan || null; renderMindGame(); });
@@ -13341,6 +13348,23 @@ async function submitMindGame(){
     $('vmMindOverlay').style.display='none';
     $('vmPickerOverlay').style.display='none';
     try { await showSeriesSheet(st.seriesId); } catch(e){ renderVmatch(); }
+  } else if(st.kind==='tourney'){
+    // Tour piloté du tournoi : crée la série BO3 du tie + joue la manche 1.
+    const res = await api.tourneyPlayTie(st.tourneyId, st.eleven, st.mind, st.form, mg);
+    if(res&&res.__error){ alert(res.__error); if(go){go.disabled=false;go.textContent='Lancer ce tour 🏆';} return; }
+    $('vmMindOverlay').style.display='none';
+    $('vmPickerOverlay').style.display='none';
+    // On ouvre la feuille de la série du tie (manche à enchaîner), rattachée au tournoi.
+    const sid = res && res.series_id;
+    try { await showSeriesSheet(sid, st.tourneyId); } catch(e){ try{ await showTourneySheet(st.tourneyId); }catch(_){ renderVmatch(); } }
+  } else if(st.kind==='tourney_next'){
+    // Manche suivante de la série d'un tie de tournoi.
+    const res = await api.seriesPlayNext(st.seriesId, st.eleven, st.mind, st.form, mg);
+    if(res&&res.__error){ alert(res.__error); if(go){go.disabled=false;go.textContent='Jouer la manche ⚔️';} return; }
+    try { await api.tourneyAdvance(st.tourneyId); } catch(e){}
+    $('vmMindOverlay').style.display='none';
+    $('vmPickerOverlay').style.display='none';
+    try { await showSeriesSheet(st.seriesId, st.tourneyId); } catch(e){ renderVmatch(); }
   } else {
     const res = await api.vmatchAcceptMind(st.matchId, st.eleven, st.mind, st.form, mg);
     if(res&&res.__error){ alert(res.__error); if(go){go.disabled=false;go.textContent='Jouer le match ⚔️';} return; }
@@ -13472,8 +13496,166 @@ function openSeriesRematchCompose(seriesId, opponentName){
   openElevenPicker({ kind:'series_rematch', seriesId, opponentName });
 }
 
+// =====================================================================
+// TOURNOI EXPRESS — bracket à 4, tours en BO3 (370).
+// =====================================================================
+// Trouve, dans l'état du tournoi, le tie piloté courant du lanceur (à jouer).
+function tourneyMyPilotedTie(st, meId){
+  if(!st || !Array.isArray(st.ties)) return null;
+  // demie d'abord, puis finale ; piloté, pas de vainqueur, sans série encore créée, moi en a_id.
+  return st.ties
+    .filter(t=>t.piloted && !t.winner_id && t.a_id===meId && !t.series_id)
+    .sort((x,y)=>x.round-y.round)[0] || null;
+}
+// Série de tie en cours (créée, pas finie) que le lanceur doit poursuivre.
+function tourneyMyOpenSeries(st, meId){
+  if(!st || !Array.isArray(st.ties)) return null;
+  return st.ties.filter(t=>t.piloted && t.series_id && !t.winner_id && t.a_id===meId)
+    .sort((x,y)=>x.round-y.round)[0] || null;
+}
+
+async function showTourneySheet(tourneyId){
+  const ov = $('vmSheetOverlay'), modal = $('vmSheetModal');
+  if(!ov||!modal) return;
+  modal.innerHTML = '<div class="empty" style="padding:30px">Chargement…</div>';
+  ov.style.display='flex';
+  // On fait avancer l'arbre (au cas où une série vient de se terminer) puis on lit l'état.
+  let st=null;
+  try { st = await api.tourneyAdvance(tourneyId); } catch(e){}
+  if(!st || st.__error){ try { st = await api.tourneyState(tourneyId); } catch(e){} }
+  if(!st || st.__error){ modal.innerHTML=`<div class="empty" style="padding:20px">${(st&&st.__error)||'Tournoi introuvable.'}</div>`; return; }
+
+  const meId = (window.ME && ME.id) || null;
+  const done = (st.status==='done');
+  const champ = (st.champion_id===meId);
+  const ties = Array.isArray(st.ties) ? st.ties : [];
+  const semis = ties.filter(t=>t.round===1).sort((a,b)=>a.pos-b.pos);
+  const fin = ties.find(t=>t.round===2);
+
+  const tieCard = (t, label)=>{
+    if(!t) return '';
+    const aw = t.winner_id && t.winner_id===t.a_id;
+    const bw = t.winner_id && t.winner_id===t.b_id;
+    const nm = (x,won)=>`<span style="font-weight:${won?'800':'500'};color:${won?'#4ade80':'var(--chalk)'}">${vmEsc(x||'?')}${won?' ✓':''}</span>`;
+    return `<div style="background:var(--pitch);border:1px solid var(--line);border-radius:9px;padding:9px 12px;margin-bottom:7px">
+      <div style="font-size:.66rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700;margin-bottom:3px">${label}${t.piloted?' · <span style="color:var(--transfer)">toi aux commandes</span>':' · auto'}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:.9rem">
+        ${nm(t.a,aw)} <span style="color:var(--muted);font-size:.8rem">vs</span> ${nm(t.b,bw)}
+      </div>
+    </div>`;
+  };
+
+  // Action du lanceur : lancer son tour, poursuivre sa série, ou rien.
+  let action = '';
+  const openSerie = tourneyMyOpenSeries(st, meId);
+  const toPlay = tourneyMyPilotedTie(st, meId);
+  if(done){
+    action = `<div class="card" style="background:${champ?'rgba(245,197,66,.14)':'var(--pitch)'};border:1px solid ${champ?'var(--transfer)':'var(--line)'};border-radius:12px;padding:14px;margin-top:10px;text-align:center">
+      <div style="font-weight:900;font-size:1.1rem">${champ?'🏆 Tu remportes le tournoi !':`Tournoi terminé — vainqueur : ${vmEsc(st.champion||'?')}`}</div>
+      ${champ&&(st.reward|0)>0?`<div style="font-size:.84rem;color:var(--muted);margin-top:4px">Bonus champion : <b style="color:var(--transfer)">+${st.reward} 🪙</b></div>`:''}
+    </div>`;
+  } else if(openSerie){
+    action = `<button id="tourneyResume" class="btn" style="width:100%;background:var(--transfer);color:#1a1a1a;border:none;border-radius:9px;padding:11px;font-weight:800;cursor:pointer;margin-top:8px">▶️ Poursuivre ta série (${vmEsc(openSerie.b||'')})</button>`;
+  } else if(toPlay){
+    const lbl = toPlay.round===2 ? 'FINALE' : 'ta demi-finale';
+    action = `<button id="tourneyPlay" class="btn" style="width:100%;background:var(--transfer);color:#1a1a1a;border:none;border-radius:9px;padding:11px;font-weight:800;cursor:pointer;margin-top:8px">🏆 Jouer ${lbl} vs ${vmEsc(toPlay.b||'')}</button>`;
+  } else {
+    action = `<div class="hint" style="font-size:.78rem;text-align:center;margin-top:10px">En attente de la suite du bracket…</div>`;
+  }
+
+  modal.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--transfer);font-weight:800">🏆 Tournoi express · BO3</div>
+      <button id="tourneyClose" style="background:transparent;border:none;color:var(--muted);font-size:1.4rem;cursor:pointer;line-height:1">×</button>
+    </div>
+    <div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin-bottom:6px">Demi-finales</div>
+    ${tieCard(semis[0],'Demi-finale 1')}
+    ${tieCard(semis[1],'Demi-finale 2')}
+    <div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin:12px 0 6px">Finale</div>
+    ${fin && (fin.a||fin.b) ? tieCard(fin,'Finale') : '<div class="hint" style="font-size:.78rem">À déterminer (vainqueurs des demies).</div>'}
+    ${action}
+  `;
+  $('tourneyClose').onclick=()=>{ ov.style.display='none'; renderVmatch(); };
+  const tp=$('tourneyPlay'); if(tp) tp.onclick=()=>{ ov.style.display='none';
+    openElevenPicker({ kind:'tourney', tourneyId, opponentName:(toPlay&&toPlay.b)||'' }); };
+  const tr=$('tourneyResume'); if(tr&&openSerie) tr.onclick=()=>{ ov.style.display='none'; showSeriesSheet(openSerie.series_id, tourneyId); };
+}
+
+// Panneau « Tournoi » dans l'écran matchs virtuels.
+async function renderTourneyPanel(winOpen){
+  const box = $('vmTourneyPanel'); if(!box) return;
+  let data=null; try { data = await api.tourneyMine(); } catch(e){ return; }
+  if(!data || data.__error){ box.innerHTML=''; return; }
+  const open = data.open;
+  const recent = Array.isArray(data.recent) ? data.recent : [];
+  const meId = (window.ME && ME.id) || null;
+
+  let html = `<div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin-bottom:8px">🏆 Tournoi express · bracket à 4</div>`;
+
+  if(open){
+    html += `<div class="card" style="background:linear-gradient(135deg,rgba(245,197,66,.14),rgba(168,85,247,.06));border:1px solid var(--transfer);border-radius:12px;padding:13px 15px;margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <div style="font-weight:800">Tournoi en cours</div>
+        <button id="tourneyOpen" class="btn" style="background:var(--transfer);color:#1a1a1a;border:none;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer">Ouvrir le bracket →</button>
+      </div>
+    </div>`;
+  } else if(winOpen){
+    html += `<div class="card" style="background:var(--pitch);border:1px solid var(--line);border-radius:12px;padding:13px 15px;margin-bottom:10px">
+      <div style="font-size:.8rem;color:var(--muted);margin-bottom:8px">Choisis <b>3 adversaires</b> : tu joues ta demi-finale puis la finale (chacune en BO3). Le champion empoche <b style="color:var(--transfer)">+25 🪙</b>.</div>
+      <div id="tourneyPicks" style="display:flex;flex-direction:column;gap:6px"></div>
+      <button id="tourneyStart" class="btn" style="width:100%;margin-top:10px;background:var(--transfer);color:#1a1a1a;border:none;border-radius:9px;padding:10px;font-weight:800;cursor:pointer">Lancer le tournoi 🏆</button>
+    </div>`;
+  } else {
+    html += `<div class="hint" style="font-size:.78rem">Les tournois rouvriront avec la prochaine fenêtre de matchs.</div>`;
+  }
+
+  if(recent.length){
+    html += `<div style="font-size:.68rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700;margin:10px 0 6px">Tournois récents</div>`;
+    html += recent.map(t=>{
+      const champ = t.champion_id===meId;
+      return `<button data-tourneyopen="${t.id}" style="display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;background:var(--pitch);border:1px solid var(--line);border-radius:9px;padding:9px 12px;margin-bottom:6px;cursor:pointer;color:var(--chalk)">
+        <span style="font-size:.82rem">Tournoi #${t.id}</span>
+        <span style="font-weight:800;color:${champ?'#4ade80':'var(--muted)'}">${champ?'🏆 Gagné':`${vmEsc(t.champion||'?')}`}</span>
+      </button>`;
+    }).join('');
+  }
+
+  box.innerHTML = html;
+  const ob=$('tourneyOpen'); if(ob&&open) ob.onclick=()=>showTourneySheet(open.id);
+  box.querySelectorAll('[data-tourneyopen]').forEach(b=>b.onclick=()=>showTourneySheet(parseInt(b.dataset.tourneyopen,10)));
+
+  // Sélecteur des 3 adversaires.
+  if(!open && winOpen){
+    let cands=[]; try { cands = await api.tourneyCandidates(); } catch(e){}
+    const pickBox=$('tourneyPicks');
+    if(pickBox){
+      if(!cands || cands.length<3){
+        pickBox.innerHTML = `<div class="hint" style="font-size:.78rem">Il faut au moins 3 autres managers actifs pour lancer un tournoi.</div>`;
+        const sb2=$('tourneyStart'); if(sb2){ sb2.disabled=true; sb2.style.opacity=.5; sb2.style.cursor='not-allowed'; }
+      } else {
+        const opts = cands.map(c=>`<option value="${c.id}">${vmEsc(c.team_name)}</option>`).join('');
+        pickBox.innerHTML = [1,2,3].map(i=>`<select id="tourneyOpp${i}" style="padding:9px">${opts}</select>`).join('');
+        // Pré-remplir avec 3 adversaires différents si possible.
+        if($('tourneyOpp1')) $('tourneyOpp1').selectedIndex = 0;
+        if($('tourneyOpp2')) $('tourneyOpp2').selectedIndex = Math.min(1, cands.length-1);
+        if($('tourneyOpp3')) $('tourneyOpp3').selectedIndex = Math.min(2, cands.length-1);
+      }
+    }
+    const ss=$('tourneyStart'); if(ss) ss.onclick=async ()=>{
+      const ids=[1,2,3].map(i=>$('tourneyOpp'+i)&&$('tourneyOpp'+i).value).filter(Boolean);
+      if(new Set(ids).size!==3){ alert('Choisis 3 adversaires différents.'); return; }
+      ss.disabled=true; ss.textContent='…';
+      const r = await api.tourneyCreate(ids);
+      if(r&&r.__error){ alert(r.__error); ss.disabled=false; ss.textContent='Lancer le tournoi 🏆'; return; }
+      showTourneySheet(r.id);
+    };
+  }
+}
+
 // Feuille d'une série : score des manches, manche suivante ou revanche.
-async function showSeriesSheet(seriesId){
+// tourneyId (optionnel) : si la série est un tour de tournoi, on enchaîne via
+// le tournoi (pas de revanche ; retour au bracket à la fin).
+async function showSeriesSheet(seriesId, tourneyId){
   const ov = $('vmSheetOverlay'), modal = $('vmSheetModal');
   if(!ov||!modal) return;
   modal.innerHTML = '<div class="empty" style="padding:30px">Chargement…</div>';
@@ -13508,12 +13690,21 @@ async function showSeriesSheet(seriesId){
   let actionBtn = '';
   if(done){
     const bonus = s.reward|0;
-    actionBtn = `
-      <div class="card" style="background:${iWon?'rgba(74,222,128,.12)':'rgba(224,87,74,.10)'};border:1px solid ${iWon?'#4ade80':'var(--live,#e0574a)'};border-radius:12px;padding:12px 15px;margin:12px 0;text-align:center">
-        <div style="font-weight:800;font-size:1.05rem">${iWon?`🏅 Série remportée ${myWins}–${oppWins} !`:`Série perdue ${myWins}–${oppWins}`}</div>
-        ${iWon&&bonus>0?`<div style="font-size:.82rem;color:var(--muted);margin-top:3px">Bonus série : <b style="color:var(--transfer)">+${bonus} 🪙</b> (en plus des gains par manche)</div>`:''}
-      </div>
-      ${iAmChallenger?`<button id="serieRematch" class="btn" style="width:100%;background:var(--transfer);color:#1a1a1a;border:none;border-radius:9px;padding:11px;font-weight:800;cursor:pointer">⚔️ Revanche (${fmt})</button>`:''}`;
+    if(tourneyId){
+      // Tour de tournoi : pas de revanche, on revient au bracket.
+      actionBtn = `
+        <div class="card" style="background:${iWon?'rgba(74,222,128,.12)':'rgba(224,87,74,.10)'};border:1px solid ${iWon?'#4ade80':'var(--live,#e0574a)'};border-radius:12px;padding:12px 15px;margin:12px 0;text-align:center">
+          <div style="font-weight:800;font-size:1.05rem">${iWon?`✅ Tour remporté ${myWins}–${oppWins} !`:`❌ Éliminé ${myWins}–${oppWins}`}</div>
+        </div>
+        <button id="serieToTourney" class="btn" style="width:100%;background:var(--transfer);color:#1a1a1a;border:none;border-radius:9px;padding:11px;font-weight:800;cursor:pointer">🏆 Retour au tournoi</button>`;
+    } else {
+      actionBtn = `
+        <div class="card" style="background:${iWon?'rgba(74,222,128,.12)':'rgba(224,87,74,.10)'};border:1px solid ${iWon?'#4ade80':'var(--live,#e0574a)'};border-radius:12px;padding:12px 15px;margin:12px 0;text-align:center">
+          <div style="font-weight:800;font-size:1.05rem">${iWon?`🏅 Série remportée ${myWins}–${oppWins} !`:`Série perdue ${myWins}–${oppWins}`}</div>
+          ${iWon&&bonus>0?`<div style="font-size:.82rem;color:var(--muted);margin-top:3px">Bonus série : <b style="color:var(--transfer)">+${bonus} 🪙</b> (en plus des gains par manche)</div>`:''}
+        </div>
+        ${iAmChallenger?`<button id="serieRematch" class="btn" style="width:100%;background:var(--transfer);color:#1a1a1a;border:none;border-radius:9px;padding:11px;font-weight:800;cursor:pointer">⚔️ Revanche (${fmt})</button>`:''}`;
+    }
   } else if(iAmChallenger){
     const left = s.best_of - (s.legs_played|0);
     actionBtn = `<button id="serieNext" class="btn" style="width:100%;background:var(--transfer);color:#1a1a1a;border:none;border-radius:9px;padding:11px;font-weight:800;cursor:pointer">▶️ Jouer la manche ${(s.legs_played|0)+1} <span style="font-weight:500;opacity:.8">(il reste ${left} manche${left>1?'s':''} possible${left>1?'s':''})</span></button>`;
@@ -13535,10 +13726,15 @@ async function showSeriesSheet(seriesId){
     ${legRows}
     ${actionBtn}
   `;
-  $('serieClose').onclick=()=>{ ov.style.display='none'; renderVmatch(); };
+  $('serieClose').onclick=()=>{ ov.style.display='none'; if(tourneyId){ showTourneySheet(tourneyId); } else { renderVmatch(); } };
   modal.querySelectorAll('[data-serieleg]').forEach(b=>b.onclick=()=>showMatchSheet(b.dataset.serieleg,false));
-  const nx=$('serieNext'); if(nx) nx.onclick=()=>{ ov.style.display='none'; openSeriesNextCompose(seriesId, s.opponent); };
+  const nx=$('serieNext'); if(nx) nx.onclick=()=>{
+    ov.style.display='none';
+    if(tourneyId) openElevenPicker({ kind:'tourney_next', seriesId, tourneyId, opponentName:s.opponent });
+    else openSeriesNextCompose(seriesId, s.opponent);
+  };
   const rm=$('serieRematch'); if(rm) rm.onclick=()=>{ ov.style.display='none'; openSeriesRematchCompose(seriesId, s.opponent); };
+  const tt=$('serieToTourney'); if(tt) tt.onclick=()=>{ ov.style.display='none'; showTourneySheet(tourneyId); };
 }
 
 // Feuille complète d'un match de LIGUE (même rendu que les matchs virtuels).

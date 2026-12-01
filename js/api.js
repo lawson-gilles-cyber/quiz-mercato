@@ -2526,6 +2526,43 @@ export async function seriesMine() {
   return data ?? { open: null, recent: [] };
 }
 // =====================================================================
+// Modes de jeu — TOURNOI EXPRESS (bracket à 4, tours en BO3) (370)
+// =====================================================================
+export async function tourneyCandidates() {
+  const { data, error } = await sb.rpc('qm_tourney_candidates');
+  if (error) return { __error: error.message };
+  return data ?? [];
+}
+export async function tourneyCreate(opponentIds) {
+  const { data, error } = await sb.rpc('qm_tourney_create', { p_opponents: opponentIds });
+  if (error) return { __error: error.message };
+  return { id: data };
+}
+// Lance (ou reprend) le tour piloté courant du lanceur : crée la série BO3 liée
+// au tie et joue la manche 1 avec l'onze posé. mg = {plan, claim, cards}.
+export async function tourneyPlayTie(tourneyId, eleven, mind = 'bal', form = '4-4-2', mg = {}) {
+  const { data, error } = await sb.rpc('qm_tourney_play_tie', {
+    p_tourney: tourneyId, p_eleven: eleven, p_mind: mind, p_form: form,
+    p_plan: mg.plan ?? null, p_claim: mg.claim ?? null, p_cards: mg.cards || [] });
+  if (error) return { __error: error.message };
+  return data;   // { tourney, series_id, series }
+}
+export async function tourneyAdvance(tourneyId) {
+  const { data, error } = await sb.rpc('qm_tourney_advance', { p_tourney: tourneyId });
+  if (error) return { __error: error.message };
+  return data;   // état du tournoi
+}
+export async function tourneyState(tourneyId) {
+  const { data, error } = await sb.rpc('qm_tourney_state', { p_tourney: tourneyId });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function tourneyMine() {
+  const { data, error } = await sb.rpc('qm_tourney_mine');
+  if (error) return { __error: error.message };
+  return data ?? { open: null, recent: [] };
+}
+// =====================================================================
 // Ligue hebdomadaire automatique (318)
 // =====================================================================
 export async function leagueState() {
