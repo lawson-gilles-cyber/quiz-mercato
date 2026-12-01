@@ -9312,7 +9312,8 @@ async function renderHomeBounty(){
   const host = $('homeBounty'); if(!host) return;
   if(!ME){ host.style.display='none'; return; }
   let st=null; try { st = await api.bountyState(); } catch(e){ st=null; }
-  if(!st || st.__error || st.target_id==null){ host.style.display='none'; return; }
+  if(!st || st.__error || st.target_id==null){ host.style.display='none'; window.BOUNTY_TARGET_ID=null; return; }
+  window.BOUNTY_TARGET_ID = st.active ? st.target_id : null;   // cible active (pour l'auto-résolution front)
 
   // Pop-up d'annonce (une fois par édition du défi, clé = date de fin). Ton rigolo.
   if(st.active){
@@ -12191,6 +12192,8 @@ async function openTacticChooser(onPick){
 async function renderVmatch(){
   const body = $('vmatchBody'); if(!body) return;
   body.innerHTML = '<div class="empty">Chargement…</div>';
+  // Cible « tête mise à prix » active (pour l'auto-résolution des défis la visant).
+  try { const bs = await api.bountyState(); window.BOUNTY_TARGET_ID = (bs && bs.active) ? bs.target_id : null; } catch(e){}
   let pending=[], history=[], opponents=[], today=0, leaderboard=[], badges=[], win={open:true}, quota=null;
   try {
     [pending, history, opponents, today, leaderboard, badges, win, quota] = await Promise.all([
@@ -13230,8 +13233,16 @@ async function submitMindGame(){
     if(r&&r.__error){ alert(r.__error); if(go){go.disabled=false;go.textContent='Lancer le défi ⚔️';} return; }
     $('vmMindOverlay').style.display='none';
     $('vmPickerOverlay').style.display='none';
-    alert('Défi envoyé ! Ton plan et tes cartes restent secrets jusqu’à ce que l’adversaire pose les siens.');
-    renderVmatch();
+    // Défi contre la « tête mise à prix » : la cible répond automatiquement et
+    // le match est joué tout de suite → on ouvre directement la feuille.
+    const isBountyTarget = (window.BOUNTY_TARGET_ID && st.opponentId === window.BOUNTY_TARGET_ID);
+    if(isBountyTarget && r.id){
+      try { showMatchSheet(r.id, true); } catch(e){ renderVmatch(); }
+      try { renderHomeBounty(); } catch(e){}
+    } else {
+      alert('Défi envoyé ! Ton plan et tes cartes restent secrets jusqu’à ce que l’adversaire pose les siens.');
+      renderVmatch();
+    }
   } else {
     const res = await api.vmatchAcceptMind(st.matchId, st.eleven, st.mind, st.form, mg);
     if(res&&res.__error){ alert(res.__error); if(go){go.disabled=false;go.textContent='Jouer le match ⚔️';} return; }
