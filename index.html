@@ -12227,6 +12227,10 @@ async function renderVmatch(){
   body.innerHTML = '<div class="empty">Chargement…</div>';
   // Cible « tête mise à prix » active (pour l'auto-résolution des défis la visant).
   try { const bs = await api.bountyState(); window.BOUNTY_TARGET_ID = (bs && bs.active) ? bs.target_id : null; } catch(e){}
+  // Ligue virtuelle ELO : on recalcule la cotation (idempotent) avant de lire.
+  try { await api.vmatchRecomputeElo(); } catch(e){}
+  let myElo=null, eloBoard=[];
+  try { [myElo, eloBoard] = await Promise.all([api.vmatchMyElo(), api.vmatchEloBoard(20)]); } catch(e){}
   let pending=[], history=[], opponents=[], today=0, leaderboard=[], badges=[], win={open:true}, quota=null;
   try {
     [pending, history, opponents, today, leaderboard, badges, win, quota] = await Promise.all([
@@ -12381,6 +12385,43 @@ async function renderVmatch(){
 
   // --- Centre de CLASSEMENTS (périodes + catégories) ---
   html += `<div id="vmRankCenter" style="margin-top:20px"></div>`;
+
+  // --- LIGUE VIRTUELLE (ELO + divisions) ---
+  if(myElo && (myElo.games>0 || (eloBoard && eloBoard.length))){
+    const divColor = { 'Diamant':'#7dd3fc', 'Or':'#f5c542', 'Argent':'#cfd8e3', 'Bronze':'#e0a46b' };
+    const myDiv = myElo.division || 'Bronze';
+    const myCol = divColor[myDiv] || 'var(--transfer)';
+    html += `<div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin:18px 0 8px">💎 Ligue virtuelle — cotation ELO</div>`;
+    // Carte perso.
+    html += `<div class="card" style="background:linear-gradient(135deg,${myCol}22,var(--pitch-2));border:1px solid ${myCol}66;border-radius:14px;padding:14px 16px;margin-bottom:10px">
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <div style="font-size:2rem">${myElo.division_emoji||'🥉'}</div>
+        <div>
+          <div style="font-family:'Oswald','Saira Condensed',sans-serif;text-transform:uppercase;letter-spacing:1px;font-weight:700;color:${myCol}">Division ${vmEsc(myDiv)}</div>
+          <div style="font-size:.78rem;color:var(--muted)">${myElo.games||0} match${(myElo.games||0)>1?'s':''} · ${myElo.wins||0}V-${myElo.draws||0}N-${myElo.losses||0}D</div>
+        </div>
+        <div style="margin-left:auto;text-align:right">
+          <div class="led-num" style="font-size:1.8rem">${myElo.rating||1000}</div>
+          <div style="font-size:.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px">cotation${myElo.rank?` · ${myElo.rank}ᵉ/${myElo.total}`:''}</div>
+        </div>
+      </div>
+    </div>`;
+    // Classement ELO.
+    if(eloBoard && eloBoard.length){
+      html += `<div class="card" style="background:var(--pitch-2);border:1px solid var(--line);border-radius:12px;padding:6px 8px;margin-bottom:16px;overflow-x:auto">
+        <table style="width:100%;border-collapse:collapse;font-size:.82rem">
+          <thead><tr style="color:var(--muted);text-align:left"><th style="padding:4px 6px">#</th><th style="padding:4px 6px">Équipe</th><th style="padding:4px 6px;text-align:center">Div.</th><th style="padding:4px 6px;text-align:center">V-N-D</th><th style="padding:4px 6px;text-align:center">ELO</th></tr></thead>
+          <tbody>${eloBoard.map(m=>`<tr style="border-top:1px solid var(--line);${m.is_me?'background:rgba(245,197,66,.08)':''}">
+            <td style="padding:5px 6px;color:var(--muted)">${m.rank}</td>
+            <td style="padding:5px 6px;font-weight:${m.is_me?'800':'600'}">${vmEsc(m.team_name)}${m.is_me?' <span style="color:var(--transfer);font-size:.7rem">(toi)</span>':''}</td>
+            <td style="padding:5px 6px;text-align:center" title="${vmEsc(m.division)}">${m.division_emoji}</td>
+            <td style="padding:5px 6px;text-align:center;white-space:nowrap">${m.wins}-${m.draws}-${m.losses}</td>
+            <td style="padding:5px 6px;text-align:center;font-weight:800;color:${divColor[m.division]||'var(--chalk)'}">${m.rating}</td>
+          </tr>`).join('')}</tbody>
+        </table>
+      </div>`;
+    }
+  }
 
   // --- Classement amical + badges ---
   if(leaderboard.length){
