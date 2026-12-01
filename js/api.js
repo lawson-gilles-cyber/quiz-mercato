@@ -2490,6 +2490,42 @@ export async function vmatchCreateMind(opponentId, eleven, mind = 'bal', form = 
   return { id: data };
 }
 // =====================================================================
+// Modes de jeu — SÉRIES best-of-3 / best-of-5 + revanche (369)
+// mg = {plan, claim, cards} (optionnel), comme vmatchCreateMind.
+// =====================================================================
+export async function seriesCreate(opponentId, eleven, bestOf = 3, mind = 'bal', form = '4-4-2', mg = {}) {
+  const { data, error } = await sb.rpc('qm_series_create', {
+    p_opponent: opponentId, p_eleven: eleven, p_best_of: bestOf,
+    p_mind: mind, p_form: form,
+    p_plan: mg.plan ?? null, p_claim: mg.claim ?? null, p_cards: mg.cards || [] });
+  if (error) return { __error: error.message };
+  return { id: data };
+}
+export async function seriesPlayNext(seriesId, eleven, mind = 'bal', form = '4-4-2', mg = {}) {
+  const { data, error } = await sb.rpc('qm_series_play_next', {
+    p_series: seriesId, p_eleven: eleven, p_mind: mind, p_form: form,
+    p_plan: mg.plan ?? null, p_claim: mg.claim ?? null, p_cards: mg.cards || [] });
+  if (error) return { __error: error.message };
+  return data;   // état de la série (jsonb)
+}
+export async function seriesRematch(seriesId, eleven, mind = 'bal', form = '4-4-2', mg = {}) {
+  const { data, error } = await sb.rpc('qm_series_rematch', {
+    p_series: seriesId, p_eleven: eleven, p_mind: mind, p_form: form,
+    p_plan: mg.plan ?? null, p_claim: mg.claim ?? null, p_cards: mg.cards || [] });
+  if (error) return { __error: error.message };
+  return { id: data };
+}
+export async function seriesState(seriesId) {
+  const { data, error } = await sb.rpc('qm_series_state', { p_series: seriesId });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function seriesMine() {
+  const { data, error } = await sb.rpc('qm_series_mine');
+  if (error) return { __error: error.message };
+  return data ?? { open: null, recent: [] };
+}
+// =====================================================================
 // Ligue hebdomadaire automatique (318)
 // =====================================================================
 export async function leagueState() {

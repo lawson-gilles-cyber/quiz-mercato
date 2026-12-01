@@ -12341,6 +12341,9 @@ async function renderVmatch(){
   }
   }  // fin du bloc fenêtre ouverte
 
+  // --- Modes de jeu : SÉRIES BO3/BO5 (rendu asynchrone) ---
+  html += `<div id="vmSeriesPanel" style="margin:16px 0 0"></div>`;
+
   // --- Défis envoyés (en attente) ---
   if(outgoing.length){
     html += `<div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin:16px 0 8px">Défis envoyés · en attente</div>`;
@@ -12452,6 +12455,7 @@ async function renderVmatch(){
   VM_RANK_CACHE = {};
   try { renderVmRankCenter(); } catch(e){}
   try { renderLeagueBanner(); } catch(e){}
+  try { renderSeriesPanel(opponents, winOpen); } catch(e){}
 
   // Bindings
   const nb = $('vmNewBtn');
@@ -13014,7 +13018,13 @@ function renderElevenPicker(){
   const q = tacticParse(VM_PICK_MODE.form);  // {GK:1,DEF,MID,FWD}
   const posOk = c.GK===q.GK && c.DEF===q.DEF && c.MID===q.MID && c.FWD===q.FWD;
   const canGo = posOk && total===11;
-  const title = VM_PICK_MODE.kind==='create' ? `Défier ${vmEsc(VM_PICK_MODE.opponentName||'')}` : (VM_PICK_MODE.kind==='tournament' ? 'Aligner ton onze' : (VM_PICK_MODE.kind==='league' ? '🏆 Mon onze de Ligue' : `Relever le défi de ${vmEsc(VM_PICK_MODE.opponentName||'')}`));
+  const title = VM_PICK_MODE.kind==='create' ? `Défier ${vmEsc(VM_PICK_MODE.opponentName||'')}`
+    : (VM_PICK_MODE.kind==='tournament' ? 'Aligner ton onze'
+    : (VM_PICK_MODE.kind==='league' ? '🏆 Mon onze de Ligue'
+    : (VM_PICK_MODE.kind==='series' ? `🏅 Série BO${VM_PICK_MODE.bestOf||3} vs ${vmEsc(VM_PICK_MODE.opponentName||'')}`
+    : (VM_PICK_MODE.kind==='series_next' ? `🏅 Manche suivante vs ${vmEsc(VM_PICK_MODE.opponentName||'')}`
+    : (VM_PICK_MODE.kind==='series_rematch' ? `⚔️ Revanche vs ${vmEsc(VM_PICK_MODE.opponentName||'')}`
+    : `Relever le défi de ${vmEsc(VM_PICK_MODE.opponentName||'')}`)))));
   const fopts = TACTIC_FORMATIONS.map(f=>`<option value="${f}"${f===VM_PICK_MODE.form?' selected':''}>${f}</option>`).join('');
   // Récap des lignes (nombre requis par la formation) — rempli selon les
   // LIGNES ASSIGNÉES, postes réels libres.
@@ -13066,7 +13076,7 @@ function renderElevenPicker(){
       </div>
       <div style="font-size:.72rem;color:var(--muted);margin-top:4px">${VM_MIND_DESC[VM_PICK_MODE.mind]}</div>
     </div>
-    <button id="vmPickGo" ${canGo?'':'disabled'} class="btn" style="width:100%;background:${canGo?'var(--transfer)':'var(--pitch)'};color:${canGo?'#1a1a1a':'var(--muted)'};border:1px solid ${canGo?'var(--transfer)':'var(--line)'};border-radius:9px;padding:11px;font-weight:800;cursor:${canGo?'pointer':'default'}">${VM_PICK_MODE.kind==='create'?'Envoyer le défi':(VM_PICK_MODE.kind==='league'?'Enregistrer mon onze':'Jouer le match')}</button>`;
+    <button id="vmPickGo" ${canGo?'':'disabled'} class="btn" style="width:100%;background:${canGo?'var(--transfer)':'var(--pitch)'};color:${canGo?'#1a1a1a':'var(--muted)'};border:1px solid ${canGo?'var(--transfer)':'var(--line)'};border-radius:9px;padding:11px;font-weight:800;cursor:${canGo?'pointer':'default'}">${VM_PICK_MODE.kind==='create'?'Envoyer le défi':(VM_PICK_MODE.kind==='league'?'Enregistrer mon onze':((VM_PICK_MODE.kind==='series'||VM_PICK_MODE.kind==='series_next'||VM_PICK_MODE.kind==='series_rematch')?'Continuer →':'Jouer le match'))}</button>`;
   modal.querySelectorAll('[data-vmtoggle]').forEach(b=>b.onclick=()=>{
     const id=b.dataset.vmtoggle, p=VM_SQUAD.find(x=>x.id===id);
     if(VM_PICK.has(id)){ VM_PICK.delete(id); delete VM_ALIGN[id]; }
@@ -13144,7 +13154,8 @@ async function submitEleven(){
   const form = VM_PICK_MODE.form || '4-4-2';
   // Défis, accept & match retour → DUEL PSYCHOLOGIQUE (plan + annonce + cartes).
   // Les tournois gardent le flux direct (pas de mind game pour l'instant).
-  if(VM_PICK_MODE.kind==='create' || VM_PICK_MODE.kind==='accept' || VM_PICK_MODE.kind==='rematch'){
+  if(VM_PICK_MODE.kind==='create' || VM_PICK_MODE.kind==='accept' || VM_PICK_MODE.kind==='rematch'
+     || VM_PICK_MODE.kind==='series' || VM_PICK_MODE.kind==='series_next' || VM_PICK_MODE.kind==='series_rematch'){
     openMindGameStep(eleven, mind, form);
     return;
   }
@@ -13190,6 +13201,7 @@ async function openMindGameStep(eleven, mind, form){
   MG_STATE = { eleven, mind, form, plan:null, claim:null, cards:new Set(),
                matchId: VM_PICK_MODE.matchId, opponentId: VM_PICK_MODE.opponentId,
                originalId: VM_PICK_MODE.originalId,
+               seriesId: VM_PICK_MODE.seriesId, bestOf: VM_PICK_MODE.bestOf,
                kind: VM_PICK_MODE.kind, prep:null };
   const ov = $('vmMindOverlay'), modal = $('vmMindModal');
   modal.innerHTML = '<div class="empty" style="padding:30px">Préparation du duel…</div>';
@@ -13272,7 +13284,7 @@ function renderMindGame(){
     <div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin:14px 0 6px">Cartes ruse <span style="font-weight:500;text-transform:none;color:var(--muted)">(facultatif)</span></div>
     <div style="display:flex;flex-direction:column;gap:6px">${cards}</div>
     <div style="font-size:.7rem;color:var(--muted);margin-top:6px">${handNote}</div>
-    <button id="mgGo" class="bid-btn" style="width:100%;margin-top:16px">${st.kind==='create'?'Lancer le défi ⚔️':st.kind==='rematch'?'Demander le retour ⚔️':'Jouer le match ⚔️'}</button>
+    <button id="mgGo" class="bid-btn" style="width:100%;margin-top:16px">${st.kind==='create'?'Lancer le défi ⚔️':st.kind==='rematch'?'Demander le retour ⚔️':(st.kind==='series'||st.kind==='series_rematch')?'Lancer la série 🏅':st.kind==='series_next'?'Jouer la manche ⚔️':'Jouer le match ⚔️'}</button>
   `;
 
   modal.querySelectorAll('[data-mgplan]').forEach(b=>b.onclick=()=>{ st.plan = b.dataset.mgplan || null; renderMindGame(); });
@@ -13313,6 +13325,22 @@ async function submitMindGame(){
       alert('Défi envoyé ! Ton plan et tes cartes restent secrets jusqu’à ce que l’adversaire pose les siens.');
       renderVmatch();
     }
+  } else if(st.kind==='series' || st.kind==='series_rematch'){
+    // Première manche d'une (nouvelle) série : création + leg 1 joué tout de suite.
+    const r = (st.kind==='series_rematch')
+      ? await api.seriesRematch(st.seriesId, st.eleven, st.mind, st.form, mg)
+      : await api.seriesCreate(st.opponentId, st.eleven, st.bestOf||3, st.mind, st.form, mg);
+    if(r&&r.__error){ alert(r.__error); if(go){go.disabled=false;go.textContent='Lancer la série 🏅';} return; }
+    $('vmMindOverlay').style.display='none';
+    $('vmPickerOverlay').style.display='none';
+    try { await showSeriesSheet(r.id); } catch(e){ renderVmatch(); }
+  } else if(st.kind==='series_next'){
+    // Manche suivante d'une série ouverte.
+    const res = await api.seriesPlayNext(st.seriesId, st.eleven, st.mind, st.form, mg);
+    if(res&&res.__error){ alert(res.__error); if(go){go.disabled=false;go.textContent='Jouer la manche ⚔️';} return; }
+    $('vmMindOverlay').style.display='none';
+    $('vmPickerOverlay').style.display='none';
+    try { await showSeriesSheet(st.seriesId); } catch(e){ renderVmatch(); }
   } else {
     const res = await api.vmatchAcceptMind(st.matchId, st.eleven, st.mind, st.form, mg);
     if(res&&res.__error){ alert(res.__error); if(go){go.disabled=false;go.textContent='Jouer le match ⚔️';} return; }
@@ -13358,6 +13386,159 @@ async function showMatchSheet(matchId, freshPlay){
   if(!r){ modal.innerHTML='<div class="empty" style="padding:20px">Match pas encore joué.</div>'; return; }
   let lu = null; try { lu = await api.vmatchLineups(matchId); } catch(e){}
   renderSheetWithTabs(modal, r, g.team_a, g.team_b, lu, matchId, ()=>{ ov.style.display='none'; renderVmatch(); }, freshPlay);
+}
+
+// =====================================================================
+// MODES DE JEU — SÉRIES best-of-3 / best-of-5 + revanche (369).
+// Lancer une série, enchaîner les manches, demander une revanche.
+// =====================================================================
+// Panneau « Séries » dans l'écran matchs virtuels : série en cours OU lanceur,
+// + séries récentes avec revanche. Rendu asynchrone après renderVmatch.
+async function renderSeriesPanel(opponents, winOpen){
+  const box = $('vmSeriesPanel'); if(!box) return;
+  let data=null; try { data = await api.seriesMine(); } catch(e){ return; }
+  if(!data || data.__error){ box.innerHTML=''; return; }
+  const open = data.open;
+  const recent = Array.isArray(data.recent) ? data.recent : [];
+  const meId = (window.ME && ME.id) || null;
+
+  let html = `<div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin-bottom:8px">🏅 Séries · Best-of</div>`;
+
+  if(open){
+    const iAm = open.challenger_id===meId;
+    const my = iAm?open.wins_a:open.wins_b, op = iAm?open.wins_b:open.wins_a;
+    html += `<div class="card" style="background:linear-gradient(135deg,rgba(245,197,66,.12),rgba(74,222,128,.06));border:1px solid var(--transfer);border-radius:12px;padding:13px 15px;margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <div>
+          <div style="font-weight:800">Série BO${open.best_of} en cours · vs ${vmEsc(open.opponent||'')}</div>
+          <div style="font-size:.78rem;color:var(--muted)">Score : <b style="color:var(--chalk)">${my}–${op}</b> · premier à ${open.need} · ${open.legs_played|0} manche${(open.legs_played|0)>1?'s':''} jouée${(open.legs_played|0)>1?'s':''}</div>
+        </div>
+        <button id="serieResume" class="btn" style="background:var(--transfer);color:#1a1a1a;border:none;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer">Reprendre →</button>
+      </div>
+    </div>`;
+  } else if(winOpen){
+    // Lanceur : adversaire + format.
+    if(opponents && opponents.length){
+      html += `<div class="card" style="background:var(--pitch);border:1px solid var(--line);border-radius:12px;padding:13px 15px;margin-bottom:10px">
+        <div style="font-size:.8rem;color:var(--muted);margin-bottom:8px">Affronte un manager sur plusieurs manches. Le vainqueur de la série décroche un <b style="color:var(--transfer)">bonus Kora</b> (5 en BO3, 10 en BO5), en plus des gains de chaque manche.</div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <select id="serieOpp" style="flex:1;min-width:150px;padding:9px">${opponents.map(o=>`<option value="${o.id}">${vmEsc(o.team_name)}</option>`).join('')}</select>
+          <select id="serieBO" style="padding:9px">
+            <option value="3">BO3 (2 gagnantes)</option>
+            <option value="5">BO5 (3 gagnantes)</option>
+          </select>
+          <button id="serieStart" class="btn" style="background:var(--transfer);color:#1a1a1a;border:none;border-radius:8px;padding:9px 15px;font-weight:700;cursor:pointer">Lancer la série 🏅</button>
+        </div>
+      </div>`;
+    } else {
+      html += `<div class="empty">Aucun adversaire disponible pour une série.</div>`;
+    }
+  } else {
+    html += `<div class="hint" style="font-size:.78rem">Les séries rouvriront avec la prochaine fenêtre de matchs.</div>`;
+  }
+
+  // Séries récentes (terminées).
+  if(recent.length){
+    html += `<div style="font-size:.68rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700;margin:10px 0 6px">Séries récentes</div>`;
+    html += recent.map(s=>{
+      const iAm = s.challenger_id===meId;
+      const my = iAm?s.wins_a:s.wins_b, op = iAm?s.wins_b:s.wins_a;
+      const iWon = s.winner_id===meId;
+      const col = iWon?'#4ade80':'var(--live,#e0574a)';
+      return `<button data-serieopen="${s.id}" style="display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;background:var(--pitch);border:1px solid var(--line);border-radius:9px;padding:9px 12px;margin-bottom:6px;cursor:pointer;color:var(--chalk)">
+        <span style="font-size:.82rem">BO${s.best_of} vs <b>${vmEsc(s.opponent||'')}</b></span>
+        <span style="font-weight:800;color:${col}">${my}–${op} ${iWon?'🏅':''}</span>
+      </button>`;
+    }).join('');
+  }
+
+  box.innerHTML = html;
+  const rs=$('serieResume'); if(rs&&open) rs.onclick=()=>showSeriesSheet(open.id);
+  const ss=$('serieStart'); if(ss) ss.onclick=()=>{
+    const opp=$('serieOpp'); const bo=$('serieBO');
+    openSeriesCompose(opp.value, opp.selectedOptions[0]?.textContent, parseInt(bo.value,10));
+  };
+  box.querySelectorAll('[data-serieopen]').forEach(b=>b.onclick=()=>showSeriesSheet(parseInt(b.dataset.serieopen,10)));
+}
+
+function openSeriesCompose(opponentId, opponentName, bestOf){
+  openElevenPicker({ kind:'series', opponentId, opponentName,
+                     bestOf: (bestOf>=5?5:3) });
+}
+function openSeriesNextCompose(seriesId, opponentName){
+  openElevenPicker({ kind:'series_next', seriesId, opponentName });
+}
+function openSeriesRematchCompose(seriesId, opponentName){
+  openElevenPicker({ kind:'series_rematch', seriesId, opponentName });
+}
+
+// Feuille d'une série : score des manches, manche suivante ou revanche.
+async function showSeriesSheet(seriesId){
+  const ov = $('vmSheetOverlay'), modal = $('vmSheetModal');
+  if(!ov||!modal) return;
+  modal.innerHTML = '<div class="empty" style="padding:30px">Chargement…</div>';
+  ov.style.display='flex';
+  const s = await api.seriesState(seriesId);
+  if(!s || s.__error){ modal.innerHTML=`<div class="empty" style="padding:20px">${(s&&s.__error)||'Série introuvable.'}</div>`; return; }
+
+  const meId = (window.ME && ME.id) || null;
+  const iAmChallenger = (s.challenger_id === meId);
+  const myWins  = iAmChallenger ? s.wins_a : s.wins_b;
+  const oppWins = iAmChallenger ? s.wins_b : s.wins_a;
+  const fmt = `BO${s.best_of}`;
+  const done = (s.status === 'done');
+  const iWon = done && (s.winner_id === meId);
+  const legs = Array.isArray(s.legs) ? s.legs : [];
+
+  // Jauge des manches (pastilles gagnées / nécessaires).
+  const dots = (n, color)=> Array.from({length:s.need},(_,i)=>
+    `<span style="display:inline-block;width:13px;height:13px;border-radius:50%;margin:0 2px;background:${i<n?color:'var(--pitch)'};border:1px solid ${i<n?color:'var(--line)'}"></span>`).join('');
+
+  const legRows = legs.map(L=>{
+    const a = L.ga|0, b = L.gb|0;
+    const meScore = iAmChallenger ? a : b;
+    const opScore = iAmChallenger ? b : a;
+    const res = meScore>opScore ? '✅' : (meScore<opScore ? '❌' : '➖');
+    return `<button data-serieleg="${L.match_id}" style="display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;background:var(--pitch);border:1px solid var(--line);border-radius:9px;padding:9px 12px;margin-bottom:6px;cursor:pointer;color:var(--chalk)">
+      <span style="font-size:.82rem">Manche ${L.leg} ${res}</span>
+      <span style="font-weight:800;font-size:.95rem">${meScore} – ${opScore}</span>
+    </button>`;
+  }).join('') || '<div class="empty" style="padding:10px">Aucune manche jouée.</div>';
+
+  let actionBtn = '';
+  if(done){
+    const bonus = s.reward|0;
+    actionBtn = `
+      <div class="card" style="background:${iWon?'rgba(74,222,128,.12)':'rgba(224,87,74,.10)'};border:1px solid ${iWon?'#4ade80':'var(--live,#e0574a)'};border-radius:12px;padding:12px 15px;margin:12px 0;text-align:center">
+        <div style="font-weight:800;font-size:1.05rem">${iWon?`🏅 Série remportée ${myWins}–${oppWins} !`:`Série perdue ${myWins}–${oppWins}`}</div>
+        ${iWon&&bonus>0?`<div style="font-size:.82rem;color:var(--muted);margin-top:3px">Bonus série : <b style="color:var(--transfer)">+${bonus} 🪙</b> (en plus des gains par manche)</div>`:''}
+      </div>
+      ${iAmChallenger?`<button id="serieRematch" class="btn" style="width:100%;background:var(--transfer);color:#1a1a1a;border:none;border-radius:9px;padding:11px;font-weight:800;cursor:pointer">⚔️ Revanche (${fmt})</button>`:''}`;
+  } else if(iAmChallenger){
+    const left = s.best_of - (s.legs_played|0);
+    actionBtn = `<button id="serieNext" class="btn" style="width:100%;background:var(--transfer);color:#1a1a1a;border:none;border-radius:9px;padding:11px;font-weight:800;cursor:pointer">▶️ Jouer la manche ${(s.legs_played|0)+1} <span style="font-weight:500;opacity:.8">(il reste ${left} manche${left>1?'s':''} possible${left>1?'s':''})</span></button>`;
+  } else {
+    actionBtn = `<div class="hint" style="font-size:.78rem;text-align:center;margin-top:10px">C'est ${vmEsc(s.opponent||'ton adversaire')} qui mène la série.</div>`;
+  }
+
+  modal.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--transfer);font-weight:800">🏅 Série ${fmt}</div>
+      <button id="serieClose" style="background:transparent;border:none;color:var(--muted);font-size:1.4rem;cursor:pointer;line-height:1">×</button>
+    </div>
+    <div style="text-align:center;margin-bottom:14px">
+      <div style="font-size:.8rem;color:var(--muted)">Toi vs <b style="color:var(--chalk)">${vmEsc(s.opponent||'')}</b></div>
+      <div style="font-size:2rem;font-weight:900;margin:6px 0">${myWins} – ${oppWins}</div>
+      <div>${dots(myWins,'#4ade80')} <span style="color:var(--muted);font-size:.8rem;margin:0 6px">premier à ${s.need}</span> ${dots(oppWins,'var(--live,#e0574a)')}</div>
+    </div>
+    <div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin-bottom:6px">Manches</div>
+    ${legRows}
+    ${actionBtn}
+  `;
+  $('serieClose').onclick=()=>{ ov.style.display='none'; renderVmatch(); };
+  modal.querySelectorAll('[data-serieleg]').forEach(b=>b.onclick=()=>showMatchSheet(b.dataset.serieleg,false));
+  const nx=$('serieNext'); if(nx) nx.onclick=()=>{ ov.style.display='none'; openSeriesNextCompose(seriesId, s.opponent); };
+  const rm=$('serieRematch'); if(rm) rm.onclick=()=>{ ov.style.display='none'; openSeriesRematchCompose(seriesId, s.opponent); };
 }
 
 // Feuille complète d'un match de LIGUE (même rendu que les matchs virtuels).
