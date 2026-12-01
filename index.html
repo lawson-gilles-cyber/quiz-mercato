@@ -12345,6 +12345,8 @@ async function renderVmatch(){
   html += `<div id="vmSeriesPanel" style="margin:16px 0 0"></div>`;
   // --- Modes de jeu : TOURNOI EXPRESS (rendu asynchrone) ---
   html += `<div id="vmTourneyPanel" style="margin:16px 0 0"></div>`;
+  // --- Ruse : EMBUSCADE (rendu asynchrone) ---
+  html += `<div id="vmAmbushPanel" style="margin:16px 0 0"></div>`;
 
   // --- Défis envoyés (en attente) ---
   if(outgoing.length){
@@ -12459,6 +12461,7 @@ async function renderVmatch(){
   try { renderLeagueBanner(); } catch(e){}
   try { renderSeriesPanel(opponents, winOpen); } catch(e){}
   try { renderTourneyPanel(winOpen); } catch(e){}
+  try { renderAmbushPanel(winOpen); } catch(e){}
 
   // Bindings
   const nb = $('vmNewBtn');
@@ -13029,7 +13032,8 @@ function renderElevenPicker(){
     : (VM_PICK_MODE.kind==='series_rematch' ? `⚔️ Revanche vs ${vmEsc(VM_PICK_MODE.opponentName||'')}`
     : (VM_PICK_MODE.kind==='tourney' ? `🏆 Tournoi · ton match vs ${vmEsc(VM_PICK_MODE.opponentName||'')}`
     : (VM_PICK_MODE.kind==='tourney_next' ? `🏆 Tournoi · manche vs ${vmEsc(VM_PICK_MODE.opponentName||'')}`
-    : `Relever le défi de ${vmEsc(VM_PICK_MODE.opponentName||'')}`)))))));
+    : (VM_PICK_MODE.kind==='ambush' ? `🥷 Embuscade · duel vs ${vmEsc(VM_PICK_MODE.opponentName||'')}`
+    : `Relever le défi de ${vmEsc(VM_PICK_MODE.opponentName||'')}`))))))));
   const fopts = TACTIC_FORMATIONS.map(f=>`<option value="${f}"${f===VM_PICK_MODE.form?' selected':''}>${f}</option>`).join('');
   // Récap des lignes (nombre requis par la formation) — rempli selon les
   // LIGNES ASSIGNÉES, postes réels libres.
@@ -13081,7 +13085,7 @@ function renderElevenPicker(){
       </div>
       <div style="font-size:.72rem;color:var(--muted);margin-top:4px">${VM_MIND_DESC[VM_PICK_MODE.mind]}</div>
     </div>
-    <button id="vmPickGo" ${canGo?'':'disabled'} class="btn" style="width:100%;background:${canGo?'var(--transfer)':'var(--pitch)'};color:${canGo?'#1a1a1a':'var(--muted)'};border:1px solid ${canGo?'var(--transfer)':'var(--line)'};border-radius:9px;padding:11px;font-weight:800;cursor:${canGo?'pointer':'default'}">${VM_PICK_MODE.kind==='create'?'Envoyer le défi':(VM_PICK_MODE.kind==='league'?'Enregistrer mon onze':((VM_PICK_MODE.kind==='series'||VM_PICK_MODE.kind==='series_next'||VM_PICK_MODE.kind==='series_rematch')?'Continuer →':'Jouer le match'))}</button>`;
+    <button id="vmPickGo" ${canGo?'':'disabled'} class="btn" style="width:100%;background:${canGo?'var(--transfer)':'var(--pitch)'};color:${canGo?'#1a1a1a':'var(--muted)'};border:1px solid ${canGo?'var(--transfer)':'var(--line)'};border-radius:9px;padding:11px;font-weight:800;cursor:${canGo?'pointer':'default'}">${VM_PICK_MODE.kind==='create'?'Envoyer le défi':(VM_PICK_MODE.kind==='league'?'Enregistrer mon onze':((VM_PICK_MODE.kind==='series'||VM_PICK_MODE.kind==='series_next'||VM_PICK_MODE.kind==='series_rematch'||VM_PICK_MODE.kind==='tourney'||VM_PICK_MODE.kind==='tourney_next'||VM_PICK_MODE.kind==='ambush')?'Continuer →':'Jouer le match'))}</button>`;
   modal.querySelectorAll('[data-vmtoggle]').forEach(b=>b.onclick=()=>{
     const id=b.dataset.vmtoggle, p=VM_SQUAD.find(x=>x.id===id);
     if(VM_PICK.has(id)){ VM_PICK.delete(id); delete VM_ALIGN[id]; }
@@ -13161,7 +13165,8 @@ async function submitEleven(){
   // Les tournois gardent le flux direct (pas de mind game pour l'instant).
   if(VM_PICK_MODE.kind==='create' || VM_PICK_MODE.kind==='accept' || VM_PICK_MODE.kind==='rematch'
      || VM_PICK_MODE.kind==='series' || VM_PICK_MODE.kind==='series_next' || VM_PICK_MODE.kind==='series_rematch'
-     || VM_PICK_MODE.kind==='tourney' || VM_PICK_MODE.kind==='tourney_next'){
+     || VM_PICK_MODE.kind==='tourney' || VM_PICK_MODE.kind==='tourney_next'
+     || VM_PICK_MODE.kind==='ambush'){
     openMindGameStep(eleven, mind, form);
     return;
   }
@@ -13208,7 +13213,7 @@ async function openMindGameStep(eleven, mind, form){
                matchId: VM_PICK_MODE.matchId, opponentId: VM_PICK_MODE.opponentId,
                originalId: VM_PICK_MODE.originalId,
                seriesId: VM_PICK_MODE.seriesId, bestOf: VM_PICK_MODE.bestOf,
-               tourneyId: VM_PICK_MODE.tourneyId,
+               tourneyId: VM_PICK_MODE.tourneyId, ambushId: VM_PICK_MODE.ambushId,
                kind: VM_PICK_MODE.kind, prep:null };
   const ov = $('vmMindOverlay'), modal = $('vmMindModal');
   modal.innerHTML = '<div class="empty" style="padding:30px">Préparation du duel…</div>';
@@ -13291,7 +13296,7 @@ function renderMindGame(){
     <div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin:14px 0 6px">Cartes ruse <span style="font-weight:500;text-transform:none;color:var(--muted)">(facultatif)</span></div>
     <div style="display:flex;flex-direction:column;gap:6px">${cards}</div>
     <div style="font-size:.7rem;color:var(--muted);margin-top:6px">${handNote}</div>
-    <button id="mgGo" class="bid-btn" style="width:100%;margin-top:16px">${st.kind==='create'?'Lancer le défi ⚔️':st.kind==='rematch'?'Demander le retour ⚔️':(st.kind==='series'||st.kind==='series_rematch')?'Lancer la série 🏅':(st.kind==='series_next'||st.kind==='tourney_next')?'Jouer la manche ⚔️':st.kind==='tourney'?'Lancer ce tour 🏆':'Jouer le match ⚔️'}</button>
+    <button id="mgGo" class="bid-btn" style="width:100%;margin-top:16px">${st.kind==='create'?'Lancer le défi ⚔️':st.kind==='rematch'?'Demander le retour ⚔️':(st.kind==='series'||st.kind==='series_rematch')?'Lancer la série 🏅':(st.kind==='series_next'||st.kind==='tourney_next')?'Jouer la manche ⚔️':st.kind==='tourney'?'Lancer ce tour 🏆':st.kind==='ambush'?'Relever ce duel 🥷':'Jouer le match ⚔️'}</button>
   `;
 
   modal.querySelectorAll('[data-mgplan]').forEach(b=>b.onclick=()=>{ st.plan = b.dataset.mgplan || null; renderMindGame(); });
@@ -13365,6 +13370,13 @@ async function submitMindGame(){
     $('vmMindOverlay').style.display='none';
     $('vmPickerOverlay').style.display='none';
     try { await showSeriesSheet(st.seriesId, st.tourneyId); } catch(e){ renderVmatch(); }
+  } else if(st.kind==='ambush'){
+    // Un des 3 duels de l'embuscade qui me vise.
+    const res = await api.ambushPlay(st.ambushId, st.eleven, st.mind, st.form, mg);
+    if(res&&res.__error){ alert(res.__error); if(go){go.disabled=false;go.textContent='Relever ce duel 🥷';} return; }
+    $('vmMindOverlay').style.display='none';
+    $('vmPickerOverlay').style.display='none';
+    try { await showAmbushSheet(st.ambushId); } catch(e){ renderVmatch(); }
   } else {
     const res = await api.vmatchAcceptMind(st.matchId, st.eleven, st.mind, st.form, mg);
     if(res&&res.__error){ alert(res.__error); if(go){go.disabled=false;go.textContent='Jouer le match ⚔️';} return; }
@@ -13735,6 +13747,186 @@ async function showSeriesSheet(seriesId, tourneyId){
   };
   const rm=$('serieRematch'); if(rm) rm.onclick=()=>{ ov.style.display='none'; openSeriesRematchCompose(seriesId, s.opponent); };
   const tt=$('serieToTourney'); if(tt) tt.onclick=()=>{ ov.style.display='none'; showTourneySheet(tourneyId); };
+}
+
+// =====================================================================
+// RUSE — L'EMBUSCADE (défi surprise 24 h) (371).
+// =====================================================================
+function openAmbushCompose(ambushId, ambusherName){
+  openElevenPicker({ kind:'ambush', ambushId, opponentName:ambusherName });
+}
+
+// Feuille de l'embuscade qui me vise : 3 duels, survie/échec, prochain duel.
+async function showAmbushSheet(ambushId){
+  const ov = $('vmSheetOverlay'), modal = $('vmSheetModal');
+  if(!ov||!modal) return;
+  modal.innerHTML = '<div class="empty" style="padding:30px">Chargement…</div>';
+  ov.style.display='flex';
+  const a = await api.ambushState(ambushId);
+  if(!a || a.__error){ modal.innerHTML=`<div class="empty" style="padding:20px">${(a&&a.__error)||'Embuscade introuvable.'}</div>`; return; }
+
+  const done = (a.status==='done');
+  const survived = done && a.survived;
+  const duels = Array.isArray(a.duels)?a.duels:[];
+  const played = a.played|0;
+  // Pastilles : victoires nécessaires pour survivre.
+  const dots = Array.from({length:a.required},(_,i)=>{
+    const d = duels[i];
+    let col='var(--pitch)', mk='';
+    if(d){ const w=(d.ga|0)>(d.gb|0), l=(d.gb|0)>(d.ga|0); col=w?'#4ade80':(l?'var(--live,#e0574a)':'var(--muted)'); mk=w?'✓':(l?'✗':'='); }
+    return `<span style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;margin:0 3px;background:${col};color:#1a1a1a;font-weight:800;font-size:.8rem;border:1px solid var(--line)">${mk||(i+1)}</span>`;
+  }).join('');
+
+  const duelRows = duels.map((d,i)=>{
+    const a2=d.ga|0,b=d.gb|0; const res=a2>b?'✅ Gagné':(a2<b?'❌ Perdu':'➖ Nul');
+    return `<button data-ambleg="${d.match_id}" style="display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;background:var(--pitch);border:1px solid var(--line);border-radius:9px;padding:9px 12px;margin-bottom:6px;cursor:pointer;color:var(--chalk)">
+      <span style="font-size:.82rem">Duel ${i+1} · ${res}</span>
+      <span style="font-weight:800">${a2} – ${b}</span></button>`;
+  }).join('') || '<div class="empty" style="padding:10px">Aucun duel joué pour l’instant.</div>';
+
+  const mins = Math.max(0, Math.floor((a.seconds_left||0)/60));
+  const hLeft = Math.floor(mins/60), mLeft = mins%60;
+
+  let action='';
+  if(done){
+    action = `<div class="card" style="background:${survived?'rgba(74,222,128,.12)':'rgba(224,87,74,.12)'};border:1px solid ${survived?'#4ade80':'var(--live,#e0574a)'};border-radius:12px;padding:14px;margin-top:10px;text-align:center">
+      <div style="font-weight:900;font-size:1.1rem">${survived?`🛡️ Tu as survécu à l’embuscade ! (${a.wins}–${a.losses})`:`🥷 Embuscade réussie contre toi (${a.wins}–${a.losses})`}</div>
+      <div style="font-size:.84rem;color:var(--muted);margin-top:4px">${survived?`+${a.reward_target} 🪙 pour toi`:`${vmEsc(a.ambusher)} empoche +${a.reward_ambusher} 🪙`}</div>
+    </div>`;
+  } else if(a.i_am_target){
+    action = `<button id="ambPlay" class="btn" style="width:100%;background:var(--transfer);color:#1a1a1a;border:none;border-radius:9px;padding:12px;font-weight:800;cursor:pointer;margin-top:8px">🥷 Relever le duel ${played+1} / ${a.required}</button>`;
+  }
+
+  modal.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--live,#e0574a);font-weight:800">🥷 Embuscade</div>
+      <button id="ambClose" style="background:transparent;border:none;color:var(--muted);font-size:1.4rem;cursor:pointer;line-height:1">×</button>
+    </div>
+    <div style="text-align:center;margin-bottom:12px">
+      <div style="font-size:.85rem;color:var(--muted)">Tendue par <b style="color:var(--chalk)">${vmEsc(a.ambusher||'')}</b></div>
+      <div style="font-size:.8rem;color:var(--muted);margin-top:3px">Survis en gagnant <b style="color:var(--chalk)">${a.need_wins}</b> des <b>${a.required}</b> duels</div>
+      <div style="margin:12px 0">${dots}</div>
+      ${!done?`<div style="font-size:.78rem;color:${hLeft<2?'var(--live,#e0574a)':'var(--muted)'}">⏳ ${hLeft}h ${mLeft}min restantes</div>`:''}
+    </div>
+    <div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin-bottom:6px">Duels</div>
+    ${duelRows}
+    ${action}
+  `;
+  $('ambClose').onclick=()=>{ ov.style.display='none'; renderVmatch(); };
+  modal.querySelectorAll('[data-ambleg]').forEach(b=>b.onclick=()=>showMatchSheet(b.dataset.ambleg,false));
+  const pb=$('ambPlay'); if(pb) pb.onclick=()=>{ ov.style.display='none'; openAmbushCompose(ambushId, a.ambusher); };
+}
+
+// Panneau « Embuscade » dans l'écran matchs virtuels.
+async function renderAmbushPanel(winOpen){
+  const box = $('vmAmbushPanel'); if(!box) return;
+  let data=null; try { data = await api.ambushMine(); } catch(e){ return; }
+  if(!data || data.__error){ box.innerHTML=''; return; }
+  const active = data.active;         // embuscade qui ME vise (en cours)
+  const laid = Array.isArray(data.laid)?data.laid:[];
+  const recent = Array.isArray(data.recent)?data.recent:[];
+  const meId = (window.ME && ME.id) || null;
+  const myLaidOpen = laid.find(x=>x && x.status==='open');
+
+  let html = `<div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin-bottom:8px">🥷 Embuscade · défi surprise 24 h</div>`;
+
+  // 1) Une embuscade me vise : priorité absolue.
+  if(active){
+    const mins=Math.max(0,Math.floor((active.seconds_left||0)/60)), h=Math.floor(mins/60), m=mins%60;
+    html += `<div class="card" style="background:linear-gradient(135deg,rgba(224,87,74,.16),rgba(245,197,66,.06));border:1px solid var(--live,#e0574a);border-radius:12px;padding:13px 15px;margin-bottom:10px">
+      <div style="font-weight:800">🥷 ${vmEsc(active.ambusher||'')} t’a tendu une embuscade !</div>
+      <div style="font-size:.8rem;color:var(--muted);margin:3px 0 8px">${active.played|0}/${active.required} duels joués · ${h}h ${m}min restantes · survie à ${active.need_wins} victoires</div>
+      <button id="ambResume" class="btn" style="background:var(--transfer);color:#1a1a1a;border:none;border-radius:8px;padding:9px 15px;font-weight:800;cursor:pointer">Relever l’embuscade →</button>
+    </div>`;
+  }
+
+  // 2) Tendre une embuscade (si fenêtre ouverte et pas déjà une tendue).
+  if(winOpen){
+    if(myLaidOpen){
+      html += `<div class="card" style="background:var(--pitch);border:1px solid var(--line);border-radius:12px;padding:11px 14px;margin-bottom:10px">
+        <div style="font-size:.82rem">Ton embuscade contre <b>${vmEsc(myLaidOpen.target||'')}</b> est en cours (${myLaidOpen.played|0}/${myLaidOpen.required} duels joués par la cible).</div></div>`;
+    } else {
+      html += `<div class="card" style="background:var(--pitch);border:1px solid var(--line);border-radius:12px;padding:13px 15px;margin-bottom:10px">
+        <div style="font-size:.8rem;color:var(--muted);margin-bottom:8px">Prends un manager en embuscade : il devra relever <b>3 duels en 24 h</b> contre toi. S’il échoue (moins de 2 victoires), tu empoches <b style="color:var(--transfer)">+50 🪙</b>.</div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <select id="ambTarget" style="flex:1;min-width:150px;padding:9px"></select>
+          <button id="ambLay" class="btn" style="background:var(--live,#e0574a);color:#fff;border:none;border-radius:8px;padding:9px 15px;font-weight:700;cursor:pointer">Tendre l’embuscade 🥷</button>
+        </div>
+      </div>`;
+    }
+  }
+
+  // 3) Historique récent (embuscades subies réglées).
+  if(recent.length){
+    html += `<div style="font-size:.68rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700;margin:10px 0 6px">Embuscades récentes</div>`;
+    html += recent.map(r=>{
+      const ok=r.survived;
+      return `<button data-ambopen="${r.id}" style="display:flex;justify-content:space-between;align-items:center;width:100%;text-align:left;background:var(--pitch);border:1px solid var(--line);border-radius:9px;padding:9px 12px;margin-bottom:6px;cursor:pointer;color:var(--chalk)">
+        <span style="font-size:.82rem">vs <b>${vmEsc(r.ambusher||'')}</b></span>
+        <span style="font-weight:800;color:${ok?'#4ade80':'var(--live,#e0574a)'}">${ok?'🛡️ Survécu':'🥷 Tombé'} ${r.wins}–${r.losses}</span></button>`;
+    }).join('');
+  }
+
+  box.innerHTML = html;
+  const rb=$('ambResume'); if(rb&&active) rb.onclick=()=>showAmbushSheet(active.id);
+  box.querySelectorAll('[data-ambopen]').forEach(b=>b.onclick=()=>showAmbushSheet(parseInt(b.dataset.ambopen,10)));
+
+  // Sélecteur de cible.
+  if(winOpen && !myLaidOpen){
+    let tg=[]; try { tg = await api.ambushTargets(); } catch(e){}
+    const sel=$('ambTarget');
+    if(sel){
+      if(!tg || !tg.length){
+        sel.innerHTML = `<option>Aucune cible disponible</option>`;
+        const lb=$('ambLay'); if(lb){ lb.disabled=true; lb.style.opacity=.5; lb.style.cursor='not-allowed'; }
+      } else {
+        sel.innerHTML = tg.map(t=>`<option value="${t.id}">${vmEsc(t.team_name)}</option>`).join('');
+      }
+    }
+    const lay=$('ambLay'); if(lay) lay.onclick=async ()=>{
+      const tid=$('ambTarget')&&$('ambTarget').value;
+      if(!tid){ return; }
+      if(!confirm('Tendre une embuscade à ce manager ? Il sera prévenu par surprise et aura 24 h pour relever 3 duels.')) return;
+      lay.disabled=true; lay.textContent='…';
+      const r = await api.ambushLay(tid);
+      if(r&&r.__error){ alert(r.__error); lay.disabled=false; lay.textContent='Tendre l’embuscade 🥷'; return; }
+      alert('🥷 Embuscade tendue ! La cible va recevoir la surprise à sa prochaine ouverture.');
+      renderVmatch();
+    };
+  }
+}
+
+// Notification + pop-up SURPRISE quand une embuscade vient de me viser.
+// Suit le motif de checkVmatchNews : remplit AMBUSH_NOTIF (agrégé dans NOTIFS)
+// et montre un pop-up une seule fois (is_new, côté serveur).
+async function checkAmbushAlert(){
+  AMBUSH_NOTIF = [];
+  if(!ME) return;
+  if(ME.is_admin || (ME.is_coach && ME.coach_of)) return;  // pas pour l'admin/coach
+  let data=null;
+  try { data = await api.ambushMine(); } catch(e){ return; }
+  if(!data || data.__error) return;
+  const a = data.active;
+  if(!a) return;
+
+  // Entrée cloche permanente tant que l'embuscade est active.
+  AMBUSH_NOTIF.push({
+    kind:'ambush', ref:'ambush_'+a.id,
+    title:'🥷 Embuscade en cours',
+    detail:`<b>${vmEsc(a.ambusher||'Un manager')}</b> t’a pris en embuscade : ${a.played|0}/${a.required} duels joués. Survis à ${a.need_wins} victoires pour empocher +${a.reward_target} 🪙.`,
+    created_at:(a.ends_at || new Date().toISOString()) });
+
+  // Pop-up surprise, uniquement au tout premier affichage (is_new, serveur).
+  if(data.is_new && document.visibilityState==='visible'){
+    const ov = document.getElementById('uxOverlay');
+    if(!(ov && ov.classList.contains('show'))){
+      try {
+        showSeasonPopup('🥷', 'Tu es pris en embuscade !',
+          `<b>${vmEsc(a.ambusher||'Un manager')}</b> t’a tendu une embuscade.<br><br>Tu as <b>24 heures</b> pour relever <b>${a.required} duels</b> contre lui. Gagnes-en au moins <b>${a.need_wins}</b> pour survivre et empocher <b>+${a.reward_target} 🪙</b>.<br><br>Si tu échoues, il rafle <b>${a.reward_ambusher} 🪙</b>. À toi de jouer !`,
+          'Relever le défi 🥷', '__ambush__', ()=>{ try{ showAmbushSheet(a.id); }catch(e){} });
+      } catch(err){}
+    }
+  }
 }
 
 // Feuille complète d'un match de LIGUE (même rendu que les matchs virtuels).
@@ -15188,6 +15380,7 @@ let CONVERT_NOTIF = [];
 let VM_NEWS_NOTIF = [];
 // ---- Ouverture d'une VRAIE journée : pop-up + entrée cloche (tous managers) ----
 let MATCHDAY_NOTIF = [];   // notif(s) locale(s) d'ouverture de journée
+let AMBUSH_NOTIF = [];     // notif(s) locale(s) d'embuscade en cours
 function mdOpenSeenSet(){
   try { return new Set(JSON.parse(localStorage.getItem('us_md_open_seen')||'[]')); } catch(e){ return new Set(); }
 }
@@ -15649,8 +15842,9 @@ async function loadNotifications(){
   try { await checkKoraNews(); } catch(e){}
   try { await checkBudgetConvertReveal(); } catch(e){}
   try { await checkVmatchNews(); } catch(e){}
-  // On place les signalements locaux (demandes d'ami, DM, chat, enchères, journée, Koras, matchs virtuels) en tête.
-  NOTIFS = [...MATCHDAY_NOTIF, ...KORA_NOTIF, ...CONVERT_NOTIF, ...VM_NEWS_NOTIF, ...FRIEND_NOTIF, ...DM_NOTIF, ...CHAT_NOTIF, ...WATCH_NOTIFS, ...server];
+  try { await checkAmbushAlert(); } catch(e){}
+  // On place les signalements locaux (demandes d'ami, DM, chat, enchères, journée, Koras, matchs virtuels, embuscade) en tête.
+  NOTIFS = [...AMBUSH_NOTIF, ...MATCHDAY_NOTIF, ...KORA_NOTIF, ...CONVERT_NOTIF, ...VM_NEWS_NOTIF, ...FRIEND_NOTIF, ...DM_NOTIF, ...CHAT_NOTIF, ...WATCH_NOTIFS, ...server];
   updateNotifBadge();
   maybeSystemNotify(NOTIFS);
   // Si le panneau est ouvert, on le rafraîchit en direct.

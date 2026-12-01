@@ -2563,6 +2563,42 @@ export async function tourneyMine() {
   return data ?? { open: null, recent: [] };
 }
 // =====================================================================
+// Ruse — L'EMBUSCADE (défi surprise 24 h) (371)
+// =====================================================================
+export async function ambushTargets() {
+  const { data, error } = await sb.rpc('qm_ambush_targets');
+  if (error) return { __error: error.message };
+  return data ?? [];
+}
+export async function ambushLay(targetId) {
+  const { data, error } = await sb.rpc('qm_ambush_lay', { p_target: targetId });
+  if (error) return { __error: error.message };
+  return data;   // {ok, id, target, ends_at}
+}
+export async function ambushMine() {
+  const { data, error } = await sb.rpc('qm_ambush_mine');
+  if (error) return { __error: error.message };
+  return data ?? { active: null, is_new: false, recent: [], laid: [] };
+}
+export async function ambushState(ambushId) {
+  const { data, error } = await sb.rpc('qm_ambush_state', { p_ambush: ambushId });
+  if (error) return { __error: error.message };
+  return data;
+}
+// Joue un des 3 duels de l'embuscade qui me vise. mg = {plan, claim, cards}.
+export async function ambushPlay(ambushId, eleven, mind = 'bal', form = '4-4-2', mg = {}) {
+  const { data, error } = await sb.rpc('qm_ambush_play', {
+    p_ambush: ambushId, p_eleven: eleven, p_mind: mind, p_form: form,
+    p_plan: mg.plan ?? null, p_claim: mg.claim ?? null, p_cards: mg.cards || [] });
+  if (error) return { __error: error.message };
+  return data;   // état de l'embuscade
+}
+export async function ambushAutosettle() {
+  const { data, error } = await sb.rpc('qm_ambush_autosettle_all');
+  if (error) return { __error: error.message };
+  return data;
+}
+// =====================================================================
 // Ligue hebdomadaire automatique (318)
 // =====================================================================
 export async function leagueState() {
