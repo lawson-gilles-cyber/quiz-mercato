@@ -2622,6 +2622,22 @@ export async function ransomAutosettle() {
   if (error) return { __error: error.message };
   return data;
 }
+// Rétention du duo perdant (374).
+export async function ransomDetentionMine() {
+  const { data, error } = await sb.rpc('qm_ransom_detention_mine');
+  if (error) return { __error: error.message };
+  return data ?? { detained:false, until:null, seconds_left:0, can_detain:[] };
+}
+export async function ransomDetain(ransomId, captiveId, days = 3) {
+  const { data, error } = await sb.rpc('qm_ransom_detain', { p_ransom: ransomId, p_captive: captiveId, p_days: days });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function ransomRelease(captiveId) {
+  const { data, error } = await sb.rpc('qm_ransom_release', { p_captive: captiveId });
+  if (error) return { __error: error.message };
+  return data;
+}
 // =====================================================================
 // Ligue hebdomadaire automatique (318)
 // =====================================================================

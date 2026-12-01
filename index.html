@@ -12349,6 +12349,8 @@ async function renderVmatch(){
   html += `<div id="vmAmbushPanel" style="margin:16px 0 0"></div>`;
   // --- Ruse : LE RACHAT (rendu asynchrone) ---
   html += `<div id="vmRansomPanel" style="margin:16px 0 0"></div>`;
+  // --- Rétention du duo perdant (rendu asynchrone) ---
+  html += `<div id="vmDetentionPanel" style="margin:16px 0 0"></div>`;
 
   // --- Défis envoyés (en attente) ---
   if(outgoing.length){
@@ -12465,6 +12467,7 @@ async function renderVmatch(){
   try { renderTourneyPanel(winOpen); } catch(e){}
   try { renderAmbushPanel(winOpen); } catch(e){}
   try { renderRansomPanel(); } catch(e){}
+  try { renderDetentionPanel(); } catch(e){}
 
   // Bindings
   const nb = $('vmNewBtn');
@@ -13998,6 +14001,71 @@ async function renderRansomPanel(){
   };
 }
 
+// Panneau RÉTENTION du duo perdant (374) : bandeau « tu es retenu » (captif) +
+// boutons « Retenir / Libérer » (adversaire vainqueur d'un Rachat perdu).
+async function renderDetentionPanel(){
+  const box = $('vmDetentionPanel'); if(!box) return;
+  let d=null; try { d = await api.ransomDetentionMine(); } catch(e){ box.innerHTML=''; return; }
+  if(!d || d.__error){ box.innerHTML=''; return; }
+
+  let html = '';
+
+  // 1) Je suis RETENU : bandeau + compte à rebours.
+  if(d.detained){
+    const mins=Math.max(0,Math.floor((d.seconds_left||0)/60)), dd=Math.floor(mins/1440), hh=Math.floor((mins%1440)/60), mm=mins%60;
+    const reste = dd>0 ? `${dd}j ${hh}h` : (hh>0 ? `${hh}h ${mm}min` : `${mm}min`);
+    html += `<div class="card" style="background:rgba(224,87,74,.14);border:1px solid var(--live,#e0574a);border-radius:12px;padding:13px 15px;margin-bottom:10px">
+      <div style="font-weight:800">⛓️ Tu es retenu en otage</div>
+      <div style="font-size:.82rem;color:var(--muted);margin-top:4px">Ton duo a perdu le Rachat. Tu ne peux plus jouer de duels (match, série, tournoi, embuscade) pendant encore <b style="color:var(--chalk)">${reste}</b>.</div>
+    </div>`;
+  }
+
+  // 2) Je peux RETENIR le duo perdant (adversaire vainqueur).
+  const canList = Array.isArray(d.can_detain) ? d.can_detain : [];
+  canList.forEach(r=>{
+    [r.ally1, r.ally2].forEach(a=>{
+      if(!a || !a.id) return;
+      if(a.held){
+        html += `<div class="card" style="background:var(--pitch);border:1px solid var(--line);border-radius:10px;padding:10px 13px;margin-bottom:7px">
+          <div style="font-size:.82rem">⛓️ <b>${vmEsc(a.name)}</b> est retenu — <button data-release="${a.id}" style="background:transparent;border:none;color:var(--transfer);font-weight:700;cursor:pointer;text-decoration:underline">libérer</button></div>
+        </div>`;
+      } else {
+        html += `<div class="card" style="background:linear-gradient(135deg,rgba(224,87,74,.1),var(--pitch));border:1px solid var(--line);border-radius:10px;padding:11px 13px;margin-bottom:7px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <div style="font-size:.84rem">🏆 Tu as gagné : retenir <b>${vmEsc(a.name)}</b> ?</div>
+            <div style="display:flex;gap:5px;align-items:center">
+              <select id="detdays_${a.id}" style="padding:7px">
+                <option value="1">1 jour</option><option value="2">2 jours</option><option value="3" selected>3 jours</option>
+              </select>
+              <button data-detain="${a.id}" data-ransom="${r.ransom_id}" class="btn" style="background:var(--live,#e0574a);color:#fff;border:none;border-radius:7px;padding:7px 12px;font-weight:700;cursor:pointer">⛓️ Retenir</button>
+            </div>
+          </div>
+        </div>`;
+      }
+    });
+  });
+
+  if(!html){ box.innerHTML=''; return; }
+  box.innerHTML = `<div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin-bottom:8px">⛓️ Rétention · Rachat</div>` + html;
+
+  box.querySelectorAll('[data-detain]').forEach(b=>b.onclick=async ()=>{
+    const cid=b.dataset.detain, rid=parseInt(b.dataset.ransom,10);
+    const days=parseInt(($('detdays_'+cid)&&$('detdays_'+cid).value)||'3',10);
+    if(!confirm(`Retenir ce manager pendant ${days} jour${days>1?'s':''} ? Il ne pourra plus jouer de duels.`)) return;
+    b.disabled=true; b.textContent='…';
+    const res=await api.ransomDetain(rid, cid, days);
+    if(res&&res.__error){ alert(res.__error); b.disabled=false; b.textContent='⛓️ Retenir'; return; }
+    alert('⛓️ Manager retenu.');
+    renderVmatch();
+  });
+  box.querySelectorAll('[data-release]').forEach(b=>b.onclick=async ()=>{
+    if(!confirm('Libérer ce manager par clémence ?')) return;
+    const res=await api.ransomRelease(b.dataset.release);
+    if(res&&res.__error){ alert(res.__error); return; }
+    renderVmatch();
+  });
+}
+
 // Pop-up + bandeau pour l'OTAGE au gel (et suivi). Alimente RANSOM_NOTIF.
 async function checkRansomAlert(){
   RANSOM_NOTIF = [];
@@ -14091,6 +14159,28 @@ async function checkRansomAlert(){
             'Voir le Rachat', '__ransom__', ()=>{ try{ goView && goView('vmatch'); }catch(e){} });
         }
         localStorage.setItem(key,'1');
+      }
+    }
+  } catch(e){}
+
+  // Rétention : si je suis retenu (duo perdant), entrée cloche + pop-up 1x.
+  try {
+    const d = await api.ransomDetentionMine();
+    if(d && !d.__error && d.detained){
+      const mins=Math.max(0,Math.floor((d.seconds_left||0)/60)), dd=Math.floor(mins/1440), hh=Math.floor((mins%1440)/60);
+      const reste = dd>0?`${dd}j ${hh}h`:`${hh}h`;
+      RANSOM_NOTIF.push({ kind:'ransom', ref:'detained_'+(d.until||''),
+        title:'⛓️ Tu es retenu en otage', detail:`Ton duo a perdu le Rachat. Tes duels sont gelés encore ${reste}.`,
+        created_at:(d.until||new Date().toISOString()) });
+      const dkey='us_detained_seen_'+(d.until||'');
+      if(!localStorage.getItem(dkey) && document.visibilityState==='visible'){
+        const ov=document.getElementById('uxOverlay');
+        if(!(ov && ov.classList.contains('show'))){
+          showSeasonPopup('⛓️','Tu es retenu en otage',
+            `Ton duo a perdu le Rachat. Tes adversaires te retiennent : tu ne peux plus jouer de duels (match, série, tournoi, embuscade) pendant encore <b>${reste}</b>.`,
+            'Compris','__ransom__');
+          localStorage.setItem(dkey,'1');
+        }
       }
     }
   } catch(e){}
