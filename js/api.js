@@ -2397,6 +2397,12 @@ export async function bountySettleMe() {
   if (error) return { __error: error.message };
   return data;
 }
+// Règlement automatique de tous les éligibles (plus de bouton manuel).
+export async function bountyAutosettle() {
+  const { data, error } = await sb.rpc('qm_bounty_autosettle_all');
+  if (error) return { __error: error.message };
+  return data;
+}
 export async function bountyStart(target) {
   const { data, error } = await sb.rpc('qm_bounty_start', { p_target: target });
   if (error) return { __error: error.message };
