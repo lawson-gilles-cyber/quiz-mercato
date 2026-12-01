@@ -14015,6 +14015,61 @@ async function checkRansomAlert(){
     RANSOM_NOTIF.push({ kind:'ransom', ref:'ransom_'+r.id, title, detail, created_at:(r.ends_at||new Date().toISOString()) });
   }
 
+  // --- ALERTES D'URGENCE qui montent en pression (otage + duo libérateur) ---
+  // Paliers pilotés par le temps restant réel (serveur). Chaque palier ne se
+  // déclenche qu'une fois franchi, et une seule fois par palier/manager/rachat.
+  if(r.status==='active' && (role==='hostage' || role==='ally')){
+    const secs = r.seconds_left||0, hoursLeft = secs/3600;
+    const duelsLeft = Math.max(0, 10 - (r.played|0));
+    const score = `${r.goals_allies|0}-${r.goals_foes|0}`;
+    const leading = (r.goals_allies|0) > (r.goals_foes|0);
+    // Paliers du plus large au plus serré ; on prend le plus urgent franchi.
+    const TIERS = [
+      { k:'12h', hrs:12, emo:'⏳', urg:'Plus que 12 h' },
+      { k:'6h',  hrs:6,  emo:'⏰', urg:'Plus que 6 h' },
+      { k:'2h',  hrs:2,  emo:'🚨', urg:'Plus que 2 h' },
+      { k:'1h',  hrs:1,  emo:'🔥', urg:'Dernière heure' },
+    ];
+    let tier=null;
+    for(const t of TIERS){ if(hoursLeft <= t.hrs) tier=t; }  // le dernier vrai = le plus serré
+    if(tier){
+      try {
+        const akey = 'us_ransom_urg_'+r.id+'_'+role+'_'+tier.k;
+        const already = localStorage.getItem(akey);
+        const hLeftTxt = hoursLeft>=1 ? `${Math.floor(hoursLeft)} h ${Math.round((hoursLeft%1)*60)} min` : `${Math.max(1,Math.round(secs/60))} min`;
+        let aTitle, aDetail;
+        if(role==='hostage'){
+          aTitle = `${tier.emo} Rachat — ${tier.urg} pour te libérer`;
+          aDetail = duelsLeft>0
+            ? `${hLeftTxt} restantes. Il reste <b>${duelsLeft} duel${duelsLeft>1?'s':''}</b> à jouer (score du camp ${score}). Relance <b>${vmEsc(r.ally1)}</b> et <b>${vmEsc(r.ally2)}</b> !`
+            : `${hLeftTxt} restantes. Les 10 duels sont joués — le dénouement arrive (camp ${score}).`;
+        } else { // ally
+          aTitle = `${tier.emo} Rachat — ${tier.urg} !`;
+          aDetail = duelsLeft>0
+            ? `Il reste <b>${duelsLeft} duel${duelsLeft>1?'s':''}</b> pour libérer <b>${vmEsc(r.hostage)}</b> (score ${score}, ${leading?'vous menez':'vous êtes menés'}). Joue tes défis vite — ${hLeftTxt} restantes.`
+            : `Les 10 duels sont joués (score ${score}). ${hLeftTxt} avant le dénouement.`;
+        }
+        // Notif cloche d'urgence (toujours remise à jour).
+        RANSOM_NOTIF.push({ kind:'ransom_urgent', ref:'ransom_urg_'+r.id+'_'+tier.k,
+          title:aTitle, detail:aDetail, created_at:(r.ends_at||new Date().toISOString()) });
+        // Pop-up une seule fois par palier, et seulement si des duels restent.
+        if(!already && duelsLeft>0 && document.visibilityState==='visible'){
+          const ov=document.getElementById('uxOverlay');
+          if(!(ov && ov.classList.contains('show'))){
+            showSeasonPopup(tier.emo, aTitle, aDetail,
+              role==='ally'?'Jouer un défi →':'Voir le Rachat', '__ransom__',
+              ()=>{ try{ goView && goView('vmatch'); }catch(e){} });
+            localStorage.setItem(akey,'1');
+          }
+        } else if(!already){
+          // Pop-up non montré (app en arrière-plan ou plus de duels) : on pose
+          // quand même le flag pour ne pas spammer au prochain chargement.
+          localStorage.setItem(akey,'1');
+        }
+      } catch(e){}
+    }
+  }
+
   // Pop-up surprise une seule fois par rachat (clé locale).
   try {
     const key='us_ransom_seen_'+r.id;
