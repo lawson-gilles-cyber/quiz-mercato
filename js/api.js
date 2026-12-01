@@ -2336,6 +2336,34 @@ export async function vmatchPending() {
   const { data } = await sb.rpc('qm_vmatch_pending');
   return data ?? [];
 }
+// Ligue virtuelle ELO (cotation + divisions).
+export async function vmatchEloBoard(limit = 30) {
+  const { data, error } = await sb.rpc('qm_vmatch_elo_board', { p_limit: limit });
+  if (error) return [];
+  return data ?? [];
+}
+export async function vmatchMyElo() {
+  const { data, error } = await sb.rpc('qm_vmatch_my_elo');
+  if (error) return null;
+  return data ?? null;
+}
+export async function vmatchRecomputeElo() {
+  const { data, error } = await sb.rpc('qm_vmatch_recompute_elo');
+  if (error) return { __error: error.message };
+  return data;
+}
+// Sync incrémental : n'applique que les nouveaux matchs (léger).
+export async function vmatchEloSync() {
+  const { data, error } = await sb.rpc('qm_vmatch_elo_sync');
+  if (error) return { __error: error.message };
+  return data;
+}
+// Titre « Roi des matchs virtuels » du mois (meilleur ELO).
+export async function vmatchEloMonthTitle() {
+  const { data, error } = await sb.rpc('qm_vmatch_elo_month_title');
+  if (error) return null;
+  return data ?? null;
+}
 // Momentum / forme (informatif, lecture seule).
 export async function formFor(managerId) {
   const { data, error } = await sb.rpc('qm_form_for', { p_manager: managerId });

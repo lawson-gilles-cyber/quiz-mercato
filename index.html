@@ -12227,10 +12227,10 @@ async function renderVmatch(){
   body.innerHTML = '<div class="empty">Chargement…</div>';
   // Cible « tête mise à prix » active (pour l'auto-résolution des défis la visant).
   try { const bs = await api.bountyState(); window.BOUNTY_TARGET_ID = (bs && bs.active) ? bs.target_id : null; } catch(e){}
-  // Ligue virtuelle ELO : on recalcule la cotation (idempotent) avant de lire.
-  try { await api.vmatchRecomputeElo(); } catch(e){}
-  let myElo=null, eloBoard=[];
-  try { [myElo, eloBoard] = await Promise.all([api.vmatchMyElo(), api.vmatchEloBoard(20)]); } catch(e){}
+  // Ligue virtuelle ELO : sync incrémental (ne traite que les nouveaux matchs).
+  try { await api.vmatchEloSync(); } catch(e){}
+  let myElo=null, eloBoard=[], eloTitle=null;
+  try { [myElo, eloBoard, eloTitle] = await Promise.all([api.vmatchMyElo(), api.vmatchEloBoard(20), api.vmatchEloMonthTitle()]); } catch(e){}
   let pending=[], history=[], opponents=[], today=0, leaderboard=[], badges=[], win={open:true}, quota=null;
   try {
     [pending, history, opponents, today, leaderboard, badges, win, quota] = await Promise.all([
@@ -12392,6 +12392,13 @@ async function renderVmatch(){
     const myDiv = myElo.division || 'Bronze';
     const myCol = divColor[myDiv] || 'var(--transfer)';
     html += `<div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin:18px 0 8px">💎 Ligue virtuelle — cotation ELO</div>`;
+    // Titre « Roi des matchs virtuels » du mois (meilleur ELO).
+    if(eloTitle && eloTitle.team){
+      html += `<div style="display:flex;align-items:center;gap:8px;background:linear-gradient(90deg,rgba(245,197,66,.15),transparent);border-left:3px solid var(--transfer);border-radius:8px;padding:8px 12px;margin-bottom:10px">
+        <span style="font-size:1.1rem">👑</span>
+        <span style="font-size:.84rem">Roi des matchs virtuels <span style="color:var(--muted)">(${vmEsc(eloTitle.month||'')})</span> : <b style="color:var(--transfer)">${vmEsc(eloTitle.team)}</b> <span style="color:var(--muted)">· ${eloTitle.rating} ELO</span></span>
+      </div>`;
+    }
     // Carte perso.
     html += `<div class="card" style="background:linear-gradient(135deg,${myCol}22,var(--pitch-2));border:1px solid ${myCol}66;border-radius:14px;padding:14px 16px;margin-bottom:10px">
       <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
