@@ -2599,6 +2599,30 @@ export async function ambushAutosettle() {
   return data;
 }
 // =====================================================================
+// Ruse — LE RACHAT (otage gelé, duo qui le libère) (372)
+// Déclenchement par script SQL (admin) ; le front gère acceptation + suivi.
+// =====================================================================
+export async function ransomMine() {
+  const { data, error } = await sb.rpc('qm_ransom_mine');
+  if (error) return { __error: error.message };
+  return data;   // état du rachat qui me concerne, ou null
+}
+export async function ransomState(ransomId) {
+  const { data, error } = await sb.rpc('qm_ransom_state', { p_ransom: ransomId });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function ransomAccept(ransomId) {
+  const { data, error } = await sb.rpc('qm_ransom_accept', { p_ransom: ransomId });
+  if (error) return { __error: error.message };
+  return data;   // état mis à jour
+}
+export async function ransomAutosettle() {
+  const { data, error } = await sb.rpc('qm_ransom_autosettle_all');
+  if (error) return { __error: error.message };
+  return data;
+}
+// =====================================================================
 // Ligue hebdomadaire automatique (318)
 // =====================================================================
 export async function leagueState() {
