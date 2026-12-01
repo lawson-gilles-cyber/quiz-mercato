@@ -9720,9 +9720,10 @@ async function showDidYouKnow(opts){
       <button class="ux-cancel" data-another>Un autre</button>
       <button class="ux-ok" data-close>J'ai compris</button>
     </div>`;
+  ov.style.display = '';            // par sécurité : efface un display inline résiduel
   ov.classList.add('show');
   return new Promise(resolve=>{
-    const close = ()=>{ ov.classList.remove('show'); resolve(); };
+    const close = ()=>{ ov.classList.remove('show'); ov.onclick=null; resolve(); };
     md.querySelector('[data-close]').onclick = close;
     md.querySelector('[data-another]').onclick = ()=>{ showDidYouKnow(); };  // re-tire (aléatoire)
     ov.onclick = (e)=>{ if(e.target===ov) close(); };
@@ -15029,8 +15030,14 @@ function showSeasonPopup(emoji, title, bodyHTML, ctaText, view, onGo){
         <button id="seasonPopGo" class="bid-btn" style="flex:1;margin:0">${vmEsc(ctaText||'OK')}</button>
       </div>
     </div>`;
-  ov.style.display='flex';
-  const close=()=>{ ov.style.display='none'; };
+  // Ouverture via la classe .show (cohérent avec tous les autres pop-up qui
+  // partagent #uxOverlay). On n'utilise PLUS de display inline : il « collait »
+  // sur l'overlay et empêchait les pop-up suivants (ex. « J'ai compris ») de se
+  // fermer via classList.remove('show').
+  ov.style.display='';
+  ov.classList.add('show');
+  const close=()=>{ ov.classList.remove('show'); ov.onclick=null; };
+  ov.onclick=(e)=>{ if(e.target===ov) close(); };
   const later=document.getElementById('seasonPopLater'), go=document.getElementById('seasonPopGo');
   if(later) later.onclick=close;
   if(go) go.onclick=()=>{ close(); try { if(typeof onGo==='function') onGo(); } catch(e){}
