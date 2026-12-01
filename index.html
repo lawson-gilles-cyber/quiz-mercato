@@ -7840,6 +7840,13 @@ let LINEUP_FORM = new Map(); // id joueur -> forme/impact VM (api.playersForm)
 function renderLineupAlert(md, selectedCount, ownedCount){
   const I=(typeof ic==='function')?ic:(()=>'');
   const box = $('lineupAlert'); if(!box) return;
+  // Comptes d'organisation (admin) et coachs ne composent pas d'équipe de
+  // compétition → jamais d'alerte « il te manque des joueurs » pour eux.
+  if(ME && (ME.is_admin || (ME.is_coach && ME.coach_of))){
+    box.style.display='none'; box.innerHTML=''; box.className='lineup-alert';
+    document.querySelectorAll('[data-v="lineup"]').forEach(b=>b.classList.remove('live-pulse'));
+    return;
+  }
   // Pas d'alerte si pas de journée ouverte, ou compo déjà complète.
   if(!md || md.status!=='open' || selectedCount>=11){
     box.style.display='none'; box.innerHTML=''; box.className='lineup-alert';
@@ -14759,6 +14766,8 @@ function lsSet(key, val){ try { localStorage.setItem(key, JSON.stringify(val)); 
 // 100 % client, aucune dépendance au schéma serveur des notifications.
 async function checkMatchdayOpen(){   // (nom conservé pour les appels existants)
   if(!ME) return;
+  // Comptes d'organisation (admin) et coachs : pas de rappels de compo.
+  if(ME.is_admin || (ME.is_coach && ME.coach_of)) return;
   let mds = [], managers = [];
   try { mds = await api.listMatchdays(); } catch(e){ return; }
   try { managers = await api.rankingFull(); } catch(e){ managers = []; }
