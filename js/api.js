@@ -2617,6 +2617,12 @@ export async function ransomAccept(ransomId) {
   if (error) return { __error: error.message };
   return data;   // état mis à jour
 }
+// Refus explicite d'un adversaire → il devient otage 3 jours (375).
+export async function ransomDecline(ransomId) {
+  const { data, error } = await sb.rpc('qm_ransom_decline', { p_ransom: ransomId });
+  if (error) return { __error: error.message };
+  return data;
+}
 export async function ransomAutosettle() {
   const { data, error } = await sb.rpc('qm_ransom_autosettle_all');
   if (error) return { __error: error.message };
