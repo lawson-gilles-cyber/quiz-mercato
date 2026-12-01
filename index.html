@@ -9049,6 +9049,10 @@ async function renderHomeGamePhase(managers){
   // --- Activité de la ligue : temps forts collectifs de la saison ----------
   try { await renderHomeLeagueFeed(managers); } catch(e){ const b=$('homeLeagueFeed'); if(b){ b.style.display='none'; } }
 
+  // Mémorise le rang pour l'anneau (sert aussi de repli quand la compo est
+  // verrouillée : on affiche le classement plutôt qu'un disque « clôturée »).
+  HOME_RANK_INFO = (idx>=0) ? { rank: idx+1, total } : { rank: null, total };
+
   if(openMd && needLineup && openMd.lineup_deadline){
     // Cercle = compte à rebours de la prochaine compo.
     HOME_RING_MODE = 'matchday';
@@ -9058,11 +9062,7 @@ async function renderHomeGamePhase(managers){
   } else {
     // Sinon : cercle = ma place au classement (anneau rempli selon le rang).
     HOME_RING_MODE = 'rank';
-    const rank = idx>=0 ? idx+1 : total;
-    const frac = total>1 ? (total-rank+1)/total : 1;   // 1er = anneau plein
-    if($('homeNextClock')) $('homeNextClock').innerHTML = idx>=0 ? `${rank}<span style="font-size:.5em;vertical-align:.4em">${rank===1?'er':'e'}</span>` : '—';
-    if($('homeNextLabel')) $('homeNextLabel').textContent = idx>=0 ? `sur ${total} managers` : 'classement';
-    setCountdownRing(frac, false);
+    renderHomeRankRing();
   }
 }
 
@@ -9201,8 +9201,8 @@ async function renderHome(){
     setTxt('homePillar2T','Ligue de la semaine'); setTxt('homePillar2D','Tous contre tous — primes Koras à la clé');
     setTxt('homePillar3T','Prêt pour la reprise'); setTxt('homePillar3D','Peaufine ta compo avant le coup d\'envoi');
   } else {
-    setHTML('homeHeroTitle','La <em style="color:var(--transfer)">saison</em> est lancée.<br>Chaque journée compte.');
-    setTxt('homeHeroText','Le mercato est clos, ton effectif est en place. Dépose ta compo avant la deadline, suis tes points en direct, grimpe au classement et règle tes comptes en matchs virtuels.');
+    setHTML('homeHeroTitle','La <em style="color:var(--transfer)">saison</em> est lancée.');
+    setTxt('homeHeroText','Dépose ta compo, suis tes points en direct et grimpe au classement.');
     // Piliers « jeu »
     setTxt('homePillar1T','Compo de la journée'); setTxt('homePillar1D','Aligne ton onze + ton banc avant la deadline');
     setTxt('homePillar2T','Classement en direct'); setTxt('homePillar2D','Les vraies perfs de tes joueurs te font grimper');
@@ -10674,6 +10674,28 @@ async function renderChallenges(){
 let HOME_NEXT_END = null, HOME_NEXT_START = null;
 // Phase de jeu : mode du cercle d'accueil ('auction' | 'matchday' | 'rank').
 let HOME_RING_MODE = 'auction', HOME_MD_DEADLINE = null, HOME_MD_START = null;
+let HOME_RANK_INFO = { rank:null, total:0 };
+
+// Affiche ma place au classement dans l'anneau (anneau plus rempli = meilleur
+// rang). Sert de mode « rank » ET de repli quand la compo est verrouillée.
+function renderHomeRankRing(){
+  const info = HOME_RANK_INFO || { rank:null, total:0 };
+  const total = info.total || 0;
+  const rank = info.rank;
+  const clk = $('homeNextClock'), lbl = $('homeNextLabel'), prog = $('cdProgress'), ring = document.querySelector('.cd-ring');
+  // Couleur de l'anneau selon le podium (or/argent/bronze), sinon doré neutre.
+  const podium = { 1:'#ffd54a', 2:'#cfd8e3', 3:'#e0a46b' };
+  const col = rank ? (podium[rank] || 'var(--transfer)') : 'var(--transfer)';
+  const medal = rank===1?'🥇':rank===2?'🥈':rank===3?'🥉':'';
+  if(clk) clk.innerHTML = rank
+    ? `<span style="color:${col};text-shadow:0 0 10px ${rank<=3?col:'rgba(245,197,66,.5)'}">${rank}<span style="font-size:.5em;vertical-align:.45em">${rank===1?'er':'e'}</span></span>`
+    : '—';
+  if(lbl) lbl.innerHTML = rank ? `${medal?medal+' ':''}sur ${total} manager${total>1?'s':''}` : 'classement';
+  if(prog) prog.style.stroke = col;
+  if(ring) ring.classList.remove('urgent');
+  const frac = (rank && total>1) ? (total-rank+1)/total : 1;
+  setCountdownRing(frac, false);
+}
 const CD_R = 54, CD_CIRC = 2 * Math.PI * CD_R;  // circonférence de l'anneau
 
 // Positionne l'anneau : frac = part de temps RESTANTE (1 = plein, 0 = vide).
@@ -10693,7 +10715,10 @@ function updateHomeClock(){
   // ou la place au classement — géré ici selon HOME_RING_MODE.
   if(HOME_RING_MODE==='matchday' && HOME_MD_DEADLINE){
     const left = new Date(HOME_MD_DEADLINE) - new Date();
-    if(left<=0){ $('homeNextClock').textContent='clôturée'; $('homeNextLabel').textContent='compo verrouillée'; setCountdownRing(0,true); return; }
+    // Compo verrouillée : plutôt qu'un disque « clôturée » inutile, on bascule
+    // l'anneau sur ma place au classement (info vivante et utile).
+    if(left<=0){ HOME_RING_MODE='rank'; renderHomeRankRing(); return; }
+    const _pg=$('cdProgress'); if(_pg) _pg.style.stroke='';   // réinitialise la couleur podium
     $('homeNextClock').textContent = fmtClock(left);
     $('homeNextLabel').textContent = 'compo à rendre';
     const total = HOME_MD_START ? (new Date(HOME_MD_DEADLINE)-new Date(HOME_MD_START)) : (5*24*3600*1000);
