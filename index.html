@@ -14038,11 +14038,12 @@ async function checkRansomAlert(){
         const already = localStorage.getItem(akey);
         const hLeftTxt = hoursLeft>=1 ? `${Math.floor(hoursLeft)} h ${Math.round((hoursLeft%1)*60)} min` : `${Math.max(1,Math.round(secs/60))} min`;
         let aTitle, aDetail;
+        const VERSET = `<br><br><i style="color:var(--muted)">« Veillez donc, car vous ne savez ni le jour ni l’heure. » — Matthieu 25:13</i>`;
         if(role==='hostage'){
           aTitle = `${tier.emo} Rachat — ${tier.urg} pour te libérer`;
-          aDetail = duelsLeft>0
+          aDetail = (duelsLeft>0
             ? `${hLeftTxt} restantes. Il reste <b>${duelsLeft} duel${duelsLeft>1?'s':''}</b> à jouer (score du camp ${score}). Relance <b>${vmEsc(r.ally1)}</b> et <b>${vmEsc(r.ally2)}</b> !`
-            : `${hLeftTxt} restantes. Les 10 duels sont joués — le dénouement arrive (camp ${score}).`;
+            : `${hLeftTxt} restantes. Les 10 duels sont joués — le dénouement arrive (camp ${score}).`) + VERSET;
         } else { // ally
           aTitle = `${tier.emo} Rachat — ${tier.urg} !`;
           aDetail = duelsLeft>0
@@ -14078,7 +14079,7 @@ async function checkRansomAlert(){
       if(!(ov && ov.classList.contains('show'))){
         if(role==='hostage'){
           showSeasonPopup('🔒','Tu es pris en otage !',
-            `Tes <b>Koras</b> et tes <b>matchs virtuels</b> sont gelés.<br><br>Pour être libéré, ton camp — <b>${vmEsc(r.ally1)}</b> et <b>${vmEsc(r.ally2)}</b> — doit battre <b>${vmEsc(r.foe1)}</b> et <b>${vmEsc(r.foe2)}</b> sur <b>10 duels</b> (cumul des buts) en 24 h.<br><br>S’ils gagnent, tu <b>doubles tes Koras</b>. S’ils perdent, tu <b>perds tout</b>.`,
+            `Tes <b>Koras</b> et tes <b>matchs virtuels</b> sont gelés.<br><br>Pour être libéré, ton camp — <b>${vmEsc(r.ally1)}</b> et <b>${vmEsc(r.ally2)}</b> — doit battre <b>${vmEsc(r.foe1)}</b> et <b>${vmEsc(r.foe2)}</b> sur <b>10 duels</b> (cumul des buts) en 24 h.<br><br>S’ils gagnent, tu <b>doubles tes Koras</b>. S’ils perdent, tu <b>perds tout</b>.<br><br><i style="color:var(--muted)">« Veillez donc, car vous ne savez ni le jour ni l’heure. » — Matthieu 25:13</i>`,
             'Compris', '__ransom__');
         } else if(role==='ally'){
           showSeasonPopup('🤝','Mission : libérer l’otage',
