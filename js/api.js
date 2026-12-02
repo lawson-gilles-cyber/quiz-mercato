@@ -2657,8 +2657,8 @@ export async function titheTargets() {
   if (error) return { __error: error.message };
   return data ?? [];
 }
-export async function titheLay(preyId) {
-  const { data, error } = await sb.rpc('qm_tithe_lay', { p_prey: preyId });
+export async function titheLay(preyId, secret = false) {
+  const { data, error } = await sb.rpc('qm_tithe_lay', { p_prey: preyId, p_secret: secret });
   if (error) return { __error: error.message };
   return data;
 }
@@ -2666,6 +2666,27 @@ export async function titheLift(titheId) {
   const { data, error } = await sb.rpc('qm_tithe_lift', { p_tithe: titheId });
   if (error) return { __error: error.message };
   return data;
+}
+// Améliorations (377) : rachat express, contre-dîme, events, tableau.
+export async function titheBuyout(titheId) {
+  const { data, error } = await sb.rpc('qm_tithe_buyout', { p_tithe: titheId });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function titheCounter(titheId, secret = false) {
+  const { data, error } = await sb.rpc('qm_tithe_counter', { p_tithe: titheId, p_secret: secret });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function titheEventsMine() {
+  const { data, error } = await sb.rpc('qm_tithe_events_mine');
+  if (error) return { __error: error.message };
+  return data ?? [];
+}
+export async function titheBoard() {
+  const { data, error } = await sb.rpc('qm_tithe_board');
+  if (error) return { __error: error.message };
+  return data ?? { vampires:[], bled:[] };
 }
 // =====================================================================
 // Ligue hebdomadaire automatique (318)
