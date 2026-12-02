@@ -12351,6 +12351,8 @@ async function renderVmatch(){
   html += `<div id="vmRansomPanel" style="margin:16px 0 0"></div>`;
   // --- Rétention du duo perdant (rendu asynchrone) ---
   html += `<div id="vmDetentionPanel" style="margin:16px 0 0"></div>`;
+  // --- Plan machiavélique : La Dîme du Sang (rendu asynchrone) ---
+  html += `<div id="vmTithePanel" style="margin:16px 0 0"></div>`;
 
   // --- Défis envoyés (en attente) ---
   if(outgoing.length){
@@ -12468,6 +12470,7 @@ async function renderVmatch(){
   try { renderAmbushPanel(winOpen); } catch(e){}
   try { renderRansomPanel(); } catch(e){}
   try { renderDetentionPanel(); } catch(e){}
+  try { renderTithePanel(); } catch(e){}
 
   // Bindings
   const nb = $('vmNewBtn');
@@ -14074,6 +14077,108 @@ async function renderDetentionPanel(){
   });
 }
 
+// =====================================================================
+// PLAN MACHIAVÉLIQUE — LA DÎME DU SANG (376).
+// Prélèvement 20% sur les gains de la proie, levée en battant le comploteur 3×.
+// =====================================================================
+async function renderTithePanel(){
+  const box = $('vmTithePanel'); if(!box) return;
+  let d=null; try { d = await api.titheMine(); } catch(e){ box.innerHTML=''; return; }
+  if(!d || d.__error){ box.innerHTML=''; return; }
+  const prey = d.as_prey;   // dîme qui me frappe (ou null)
+  const mine = Array.isArray(d.as_schemer) ? d.as_schemer : [];
+  const myActive = mine.find(t=>t.status==='active');
+
+  let html = `<div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin-bottom:8px">🩸 La Dîme du Sang</div>`;
+
+  // 1) Je SUIS taxé.
+  if(prey){
+    const pct = Math.round((prey.rate||0.2)*100);
+    const w = prey.wins_so_far|0, need = prey.wins_needed|3;
+    const dots = Array.from({length:need},(_,i)=>`<span style="display:inline-block;width:12px;height:12px;border-radius:50%;margin:0 2px;background:${i<w?'#4ade80':'var(--pitch)'};border:1px solid ${i<w?'#4ade80':'var(--line)'}"></span>`).join('');
+    html += `<div class="card" style="background:rgba(224,87,74,.14);border:1px solid var(--live,#e0574a);border-radius:12px;padding:13px 15px;margin-bottom:10px">
+      <div style="font-weight:800">🩸 Tu paies la dîme à ${vmEsc(prey.schemer||'?')}</div>
+      <div style="font-size:.82rem;color:var(--muted);margin:4px 0 8px"><b style="color:var(--chalk)">${pct}%</b> de chacun de tes gains Kora lui est prélevé (déjà <b style="color:var(--chalk)">${prey.collected|0} 🪙</b> ponctionnés). Pour t'en libérer, bats-le <b>${need} fois</b> en match virtuel.</div>
+      <div style="display:flex;align-items:center;gap:10px">
+        <span>${dots}</span><span style="font-size:.8rem;color:var(--muted)">${w}/${need} victoires</span>
+      </div>
+    </div>`;
+  }
+
+  // 2) Poser une dîme (si je n'en ai pas déjà une active).
+  if(myActive){
+    html += `<div class="card" style="background:var(--pitch);border:1px solid var(--line);border-radius:12px;padding:11px 14px;margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <div style="font-size:.82rem">🩸 Tu saignes <b>${vmEsc(myActive.prey||'')}</b> · récolté <b style="color:var(--transfer)">${myActive.collected|0} 🪙</b> (${myActive.wins_so_far|0}/${myActive.wins_needed|3} victoires encaissées par la proie)</div>
+        <button data-tithelift="${myActive.id}" style="background:transparent;border:1px solid var(--line);border-radius:7px;padding:6px 11px;color:var(--muted);font-weight:600;cursor:pointer">Lever</button>
+      </div>
+    </div>`;
+  } else {
+    html += `<div class="card" style="background:linear-gradient(135deg,rgba(224,87,74,.1),var(--pitch));border:1px solid var(--line);border-radius:12px;padding:13px 15px;margin-bottom:10px">
+      <div style="font-size:.8rem;color:var(--muted);margin-bottom:8px">Pose une dîme sur une proie : <b>20%</b> de chacun de ses gains Kora te revient, en silence, jusqu'à ce qu'elle te batte <b>3 fois</b> en duel.</div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <select id="titheTarget" style="flex:1;min-width:150px;padding:9px"></select>
+        <button id="titheLay" class="btn" style="background:var(--live,#e0574a);color:#fff;border:none;border-radius:8px;padding:9px 15px;font-weight:700;cursor:pointer">🩸 Saigner</button>
+      </div>
+    </div>`;
+  }
+
+  // 3) Historique récent (dîmes que j'ai posées, terminées).
+  const past = mine.filter(t=>t.status!=='active');
+  if(past.length){
+    html += `<div style="font-size:.68rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700;margin:10px 0 6px">Dîmes passées</div>`;
+    html += past.map(t=>`<div style="display:flex;justify-content:space-between;align-items:center;background:var(--pitch);border:1px solid var(--line);border-radius:9px;padding:8px 12px;margin-bottom:6px">
+      <span style="font-size:.8rem">${vmEsc(t.prey||'')}</span>
+      <span style="font-size:.78rem;color:var(--muted)">${t.status==='broken'?'brisée':'levée'} · ${t.collected|0} 🪙 récoltés</span></div>`).join('');
+  }
+
+  box.innerHTML = html;
+
+  const lb=$('titheLay'); if(lb) lb.onclick=async ()=>{
+    const sel=$('titheTarget'); const tid=sel&&sel.value;
+    if(!tid){ return; }
+    if(!confirm('Poser une dîme sur ce manager ? 20% de ses gains te reviendront jusqu’à ce qu’il te batte 3 fois.')) return;
+    lb.disabled=true; lb.textContent='…';
+    const r=await api.titheLay(tid);
+    if(r&&r.__error){ alert(r.__error); lb.disabled=false; lb.textContent='🩸 Saigner'; return; }
+    alert('🩸 Dîme posée. La saignée commence.');
+    renderVmatch();
+  };
+  box.querySelectorAll('[data-tithelift]').forEach(b=>b.onclick=async ()=>{
+    if(!confirm('Lever ta dîme (renoncer au prélèvement) ?')) return;
+    const r=await api.titheLift(parseInt(b.dataset.tithelift,10));
+    if(r&&r.__error){ alert(r.__error); return; }
+    renderVmatch();
+  });
+
+  // Sélecteur de proie.
+  if(!myActive){
+    let tg=[]; try { tg = await api.titheTargets(); } catch(e){}
+    const sel=$('titheTarget');
+    if(sel){
+      if(!tg || !tg.length){
+        sel.innerHTML='<option>Aucune proie disponible</option>';
+        const lb2=$('titheLay'); if(lb2){ lb2.disabled=true; lb2.style.opacity=.5; lb2.style.cursor='not-allowed'; }
+      } else {
+        sel.innerHTML = tg.map(t=>`<option value="${t.id}">${vmEsc(t.team_name)}</option>`).join('');
+      }
+    }
+  }
+}
+
+// Notification « tu es taxé » (cloche). Alimente TITHE_NOTIF.
+async function checkTitheAlert(){
+  TITHE_NOTIF = [];
+  if(!ME) return;
+  let d=null; try { d = await api.titheMine(); } catch(e){ return; }
+  if(!d || d.__error || !d.as_prey) return;
+  const p = d.as_prey; const pct=Math.round((p.rate||0.2)*100);
+  TITHE_NOTIF.push({ kind:'tithe', ref:'tithe_'+p.id,
+    title:'🩸 Tu paies une dîme',
+    detail:`${vmEsc(p.schemer||'Un manager')} prélève ${pct}% de tes gains Kora. Bats-le ${p.wins_needed|3} fois pour t'en libérer (${p.wins_so_far|0}/${p.wins_needed|3}).`,
+    created_at:new Date().toISOString() });
+}
+
 // Pop-up + bandeau pour l'OTAGE au gel (et suivi). Alimente RANSOM_NOTIF.
 async function checkRansomAlert(){
   RANSOM_NOTIF = [];
@@ -15647,6 +15752,7 @@ let VM_NEWS_NOTIF = [];
 let MATCHDAY_NOTIF = [];   // notif(s) locale(s) d'ouverture de journée
 let AMBUSH_NOTIF = [];     // notif(s) locale(s) d'embuscade en cours
 let RANSOM_NOTIF = [];     // notif(s) locale(s) de Rachat (otage) en cours
+let TITHE_NOTIF = [];      // notif(s) locale(s) de Dîme du Sang (proie taxée)
 function mdOpenSeenSet(){
   try { return new Set(JSON.parse(localStorage.getItem('us_md_open_seen')||'[]')); } catch(e){ return new Set(); }
 }
@@ -16110,8 +16216,9 @@ async function loadNotifications(){
   try { await checkVmatchNews(); } catch(e){}
   try { await checkAmbushAlert(); } catch(e){}
   try { await checkRansomAlert(); } catch(e){}
-  // On place les signalements locaux (demandes d'ami, DM, chat, enchères, journée, Koras, matchs virtuels, embuscade, Rachat) en tête.
-  NOTIFS = [...RANSOM_NOTIF, ...AMBUSH_NOTIF, ...MATCHDAY_NOTIF, ...KORA_NOTIF, ...CONVERT_NOTIF, ...VM_NEWS_NOTIF, ...FRIEND_NOTIF, ...DM_NOTIF, ...CHAT_NOTIF, ...WATCH_NOTIFS, ...server];
+  try { await checkTitheAlert(); } catch(e){}
+  // On place les signalements locaux (demandes d'ami, DM, chat, enchères, journée, Koras, matchs virtuels, embuscade, Rachat, dîme) en tête.
+  NOTIFS = [...RANSOM_NOTIF, ...TITHE_NOTIF, ...AMBUSH_NOTIF, ...MATCHDAY_NOTIF, ...KORA_NOTIF, ...CONVERT_NOTIF, ...VM_NEWS_NOTIF, ...FRIEND_NOTIF, ...DM_NOTIF, ...CHAT_NOTIF, ...WATCH_NOTIFS, ...server];
   updateNotifBadge();
   maybeSystemNotify(NOTIFS);
   // Si le panneau est ouvert, on le rafraîchit en direct.

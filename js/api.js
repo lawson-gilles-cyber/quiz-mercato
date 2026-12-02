@@ -2645,6 +2645,29 @@ export async function ransomRelease(captiveId) {
   return data;
 }
 // =====================================================================
+// Plan machiavélique — LA DÎME DU SANG (impôt forcé sur les gains) (376)
+// =====================================================================
+export async function titheMine() {
+  const { data, error } = await sb.rpc('qm_tithe_mine');
+  if (error) return { __error: error.message };
+  return data ?? { as_prey:null, as_schemer:[] };
+}
+export async function titheTargets() {
+  const { data, error } = await sb.rpc('qm_tithe_targets');
+  if (error) return { __error: error.message };
+  return data ?? [];
+}
+export async function titheLay(preyId) {
+  const { data, error } = await sb.rpc('qm_tithe_lay', { p_prey: preyId });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function titheLift(titheId) {
+  const { data, error } = await sb.rpc('qm_tithe_lift', { p_tithe: titheId });
+  if (error) return { __error: error.message };
+  return data;
+}
+// =====================================================================
 // Ligue hebdomadaire automatique (318)
 // =====================================================================
 export async function leagueState() {
