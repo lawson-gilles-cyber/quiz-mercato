@@ -2628,6 +2628,22 @@ export async function ransomAutosettle() {
   if (error) return { __error: error.message };
   return data;
 }
+// Rachat ouvert à tous (379) : lancer, cibles, recruter son duo.
+export async function ransomLay(hostageId, foe2Id, cost = 50) {
+  const { data, error } = await sb.rpc('qm_ransom_lay', { p_hostage: hostageId, p_foe2: foe2Id, p_cost: cost });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function ransomTargets() {
+  const { data, error } = await sb.rpc('qm_ransom_targets');
+  if (error) return { __error: error.message };
+  return data ?? [];
+}
+export async function ransomRecruit(ransomId, ally1Id, ally2Id) {
+  const { data, error } = await sb.rpc('qm_ransom_recruit', { p_ransom: ransomId, p_ally1: ally1Id, p_ally2: ally2Id });
+  if (error) return { __error: error.message };
+  return data;
+}
 // Rétention du duo perdant (374).
 export async function ransomDetentionMine() {
   const { data, error } = await sb.rpc('qm_ransom_detention_mine');

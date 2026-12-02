@@ -13957,7 +13957,10 @@ function ransomIAccepted(r){
 async function renderRansomPanel(){
   const box = $('vmRansomPanel'); if(!box) return;
   let r=null; try { r = await api.ransomMine(); } catch(e){ box.innerHTML=''; return; }
-  if(!r || r.__error){ box.innerHTML=''; return; }
+  if(r && r.__error){ box.innerHTML=''; return; }
+
+  // Aucun Rachat me concernant : proposer d'en LANCER un sur un rival (379).
+  if(!r){ await renderRansomLauncher(box); return; }
 
   const role = r.my_role;
   const mins = Math.max(0, Math.floor((r.seconds_left||0)/60)), h=Math.floor(mins/60), m=mins%60;
@@ -13975,7 +13978,21 @@ async function renderRansomPanel(){
       Objectif : <b>10 duels</b>, le camp au plus grand nombre de <b>buts cumulés</b> l’emporte.
     </div>`;
 
-  if(r.status==='pending'){
+  if(r.status==='recruiting'){
+    if(role==='hostage'){
+      html += `<div style="margin-top:10px;padding:10px 12px;background:rgba(224,87,74,.1);border:1px solid var(--live,#e0574a);border-radius:9px;font-size:.82rem">
+        <div style="font-weight:700;margin-bottom:6px">🆘 Choisis tes 2 libérateurs</div>
+        <div style="color:var(--muted);margin-bottom:8px">Tu es gelé ! Recrute 2 alliés qui affronteront ${foes} sur 10 duels. S'ils gagnent, tu <b>doubles tes Koras</b> ; sinon tu <b>perds tout</b>.</div>
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <select id="recruit1" style="padding:9px"></select>
+          <select id="recruit2" style="padding:9px"></select>
+          <button id="recruitGo" class="btn" style="background:var(--transfer);color:#1a1a1a;border:none;border-radius:8px;padding:10px;font-weight:800;cursor:pointer">🤝 Recruter ce duo</button>
+        </div>
+      </div>`;
+    } else {
+      html += `<div style="margin-top:10px;padding:9px 11px;background:var(--pitch);border:1px solid var(--line);border-radius:9px;font-size:.8rem;color:var(--muted)">En attente que <b>${vmEsc(r.hostage)}</b> choisisse ses 2 libérateurs…</div>`;
+    }
+  } else if(r.status==='pending'){
     html += `<div style="margin-top:10px;padding:9px 11px;background:var(--pitch);border:1px solid var(--line);border-radius:9px;font-size:.8rem">
       En attente des acceptations : <b>${accCount}/4</b> participants ont accepté.
       ${role && role!=='hostage' ? `<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><button id="ransomAccept" class="btn" style="background:var(--transfer);color:#1a1a1a;border:none;border-radius:8px;padding:9px 15px;font-weight:800;cursor:pointer">✅ J’accepte le duel</button>${role==='foe' ? `<button id="ransomDecline" class="btn" style="background:transparent;color:var(--live,#e0574a);border:1px solid var(--live,#e0574a);border-radius:8px;padding:9px 15px;font-weight:700;cursor:pointer">✋ Refuser</button>` : ''}</div>${role==='foe' ? `<div style="margin-top:6px;font-size:.74rem;color:var(--live,#e0574a)">⚠️ Refuser = tu deviens otage à ton tour (Koras + duels gelés 3 jours).</div>` : ''}` : `<div style="margin-top:6px;color:var(--muted)">Tu ne peux rien faire tant que les 4 n’ont pas accepté.</div>`}
@@ -14008,6 +14025,65 @@ async function renderRansomPanel(){
     const res = await api.ransomDecline(r.id);
     if(res&&res.__error){ alert(res.__error); db.disabled=false; db.textContent='✋ Refuser'; return; }
     alert('✋ Tu as refusé le Rachat. Tu es désormais otage pour 3 jours.');
+    renderVmatch();
+  };
+
+  // Recrutement du duo libérateur (otage, statut recruiting).
+  if(r.status==='recruiting' && role==='hostage'){
+    // Liste des managers actifs (ransomTargets exclut déjà gelés/immunisés/soi).
+    let list=[]; try { list = await api.ransomTargets(); } catch(e){ list=[]; }
+    const opts = (list||[]).filter(c=>c && c.team_name)
+      .map(c=>`<option value="${c.id}">${vmEsc(c.team_name)}</option>`).join('');
+    const s1=$('recruit1'), s2=$('recruit2');
+    if(s1&&s2){
+      if(!list || list.length<2){
+        const warn='<option>Pas assez de managers disponibles</option>';
+        s1.innerHTML=warn; s2.innerHTML=warn;
+        const g=$('recruitGo'); if(g){ g.disabled=true; g.style.opacity=.5; }
+      } else {
+        s1.innerHTML=opts; s2.innerHTML=opts;
+        if(s2.options.length>1) s2.selectedIndex=1;
+      }
+    }
+    const rg=$('recruitGo'); if(rg) rg.onclick=async ()=>{
+      const a1=s1&&s1.value, a2=s2&&s2.value;
+      if(!a1||!a2||a1===a2){ alert('Choisis 2 alliés différents.'); return; }
+      rg.disabled=true; rg.textContent='…';
+      const res=await api.ransomRecruit(r.id, a1, a2);
+      if(res&&res.__error){ alert(res.__error); rg.disabled=false; rg.textContent='🤝 Recruter ce duo'; return; }
+      alert('🤝 Duo recruté ! En attente des 4 acceptations.');
+      renderVmatch();
+    };
+  }
+}
+
+// Carte « Prendre un rival en otage » (379) — quand je ne suis dans aucun Rachat.
+async function renderRansomLauncher(box){
+  if(!box) return;
+  let targets=[]; try { targets = await api.ransomTargets(); } catch(e){ box.innerHTML=''; return; }
+  if(!targets || targets.length<2){ box.innerHTML=''; return; }  // besoin otage + complice
+  const opts = targets.map(t=>`<option value="${t.id}">${vmEsc(t.team_name)}</option>`).join('');
+  box.innerHTML = `
+    <div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin-bottom:8px">🔒 Prendre un rival en otage</div>
+    <div class="card" style="background:linear-gradient(135deg,rgba(168,85,247,.12),rgba(224,87,74,.08));border:1px solid var(--transfer);border-radius:12px;padding:13px 15px">
+      <div style="font-size:.8rem;color:var(--muted);margin-bottom:8px">Gèle un rival (Koras + matchs bloqués). Avec un complice, barre la route à son duo sur <b>10 duels</b>. Coût : <b>50 🪙</b>.</div>
+      <label style="font-size:.74rem;color:var(--muted);display:block;margin-bottom:2px">🎯 Otage</label>
+      <select id="ransomLayHostage" style="width:100%;padding:9px;margin-bottom:8px">${opts}</select>
+      <label style="font-size:.74rem;color:var(--muted);display:block;margin-bottom:2px">🤝 Ton complice (2ᵉ adversaire)</label>
+      <select id="ransomLayComplice" style="width:100%;padding:9px;margin-bottom:10px">${opts}</select>
+      <button id="ransomLayGo" class="btn" style="width:100%;background:var(--live,#e0574a);color:#fff;border:none;border-radius:9px;padding:11px;font-weight:800;cursor:pointer">🔒 Prendre en otage (−50 🪙)</button>
+    </div>`;
+  const h=$('ransomLayHostage'), c=$('ransomLayComplice');
+  if(c&&c.options.length>1) c.selectedIndex=1;
+  const go=$('ransomLayGo'); if(go) go.onclick=async ()=>{
+    const hid=h&&h.value, cid=c&&c.value;
+    if(!hid||!cid||hid===cid){ alert('Otage et complice doivent être différents.'); return; }
+    const hn=h.selectedOptions[0]?.textContent||'';
+    if(!confirm(`Prendre ${hn} en otage pour 50 Koras ? Il sera gelé immédiatement et devra monter un duo pour se libérer.`)) return;
+    go.disabled=true; go.textContent='…';
+    const res=await api.ransomLay(hid, cid, 50);
+    if(res&&res.__error){ alert(res.__error); go.disabled=false; go.textContent='🔒 Prendre en otage (−50 🪙)'; return; }
+    alert(`🔒 ${hn} est pris en otage ! Il va devoir recruter son duo pour se libérer.`);
     renderVmatch();
   };
 }
