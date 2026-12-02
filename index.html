@@ -11976,6 +11976,49 @@ function bmoji(name, size){
       <circle cx="32" cy="32" r="22" fill="${GOLD}" stroke="${DARK}" stroke-width="2"/>
       <circle cx="32" cy="32" r="16" fill="none" stroke="${DARK}" stroke-width="1.5" opacity=".5"/>
       <text x="32" y="41" font-size="22" font-weight="900" text-anchor="middle" fill="${DARK}">K</text>`);
+    // Otage : tête + cadenas sur la bouche + maillons de chaîne.
+    case 'hostage': return wrap(`
+      <circle cx="32" cy="27" r="13" fill="${SKIN}"/>
+      <path d="M19 26 Q19 13 32 13 Q45 13 45 26 L45 21 Q39 16 32 16 Q25 16 19 21 Z" fill="${DARK}"/>
+      <circle cx="27" cy="27" r="2" fill="${DARK}"/><circle cx="37" cy="27" r="2" fill="${DARK}"/>
+      <path d="M26 34 h12" stroke="${DARK}" stroke-width="2.4" stroke-linecap="round"/>
+      <rect x="25" y="44" width="14" height="11" rx="2.5" fill="${GOLD}" stroke="${DARK}" stroke-width="1.5"/>
+      <path d="M28 44 v-3 a4 4 0 0 1 8 0 v3" fill="none" stroke="${DARK}" stroke-width="1.8"/>
+      <circle cx="32" cy="49" r="1.8" fill="${DARK}"/>`);
+    // Allié : deux mains qui se serrent (entraide).
+    case 'ally': return wrap(`
+      <circle cx="22" cy="24" r="10" fill="${SKIN}"/><circle cx="42" cy="24" r="10" fill="${SKIN2}"/>
+      <path d="M12 23 Q12 13 22 13 Q32 13 32 23 L32 19 Q27 15 22 15 Q17 15 12 19 Z" fill="${DARK}"/>
+      <path d="M32 23 Q32 13 42 13 Q52 13 52 23 L52 19 Q47 15 42 15 Q37 15 32 19 Z" fill="${DARK}"/>
+      <circle cx="19" cy="24" r="1.6" fill="${DARK}"/><circle cx="25" cy="24" r="1.6" fill="${DARK}"/>
+      <circle cx="39" cy="24" r="1.6" fill="${DARK}"/><circle cx="45" cy="24" r="1.6" fill="${DARK}"/>
+      <path d="M20 44 L32 40 L44 44 L44 50 L32 47 L20 50 Z" fill="${SKIN}" stroke="${DARK}" stroke-width="1.4" stroke-linejoin="round"/>
+      <path d="M32 40 v7" stroke="${DARK}" stroke-width="1.2"/>`);
+    // Vampire : tête pâle + crocs (la Dîme du Sang).
+    case 'vampire': return wrap(`
+      <circle cx="32" cy="30" r="14" fill="#efe6dd"/>
+      <path d="M18 30 L24 18 L28 26 L32 16 L36 26 L40 18 L46 30 Q46 20 32 20 Q18 20 18 30 Z" fill="${DARK}"/>
+      <circle cx="27" cy="30" r="2.2" fill="${RED}"/><circle cx="37" cy="30" r="2.2" fill="${RED}"/>
+      <path d="M26 38 h12 L36 42 L34 39 L32 42 L30 39 L28 42 Z" fill="#fff" stroke="${DARK}" stroke-width=".8"/>
+      <path d="M31 42 L30 46 M33 42 L34 46" stroke="${RED}" stroke-width="2" stroke-linecap="round"/>`);
+    // Goutte de sang (la Dîme — accent).
+    case 'blood': return wrap(`
+      <path d="M32 10 Q46 34 46 44 A14 14 0 0 1 18 44 Q18 34 32 10 Z" fill="${RED}" stroke="${DARK}" stroke-width="1.6" stroke-linejoin="round"/>
+      <ellipse cx="27" cy="42" rx="4" ry="6" fill="#fff" opacity=".35"/>`);
+    // Ninja : tête masquée (l'Embuscade).
+    case 'ninja': return wrap(`
+      <circle cx="32" cy="32" r="18" fill="${DARK}"/>
+      <path d="M14 30 Q14 30 50 30 Q50 38 46 38 L18 38 Q14 38 14 30 Z" fill="${SKIN}"/>
+      <rect x="14" y="30" width="36" height="8" fill="${SKIN}"/>
+      <path d="M14 30 h36 v2 h-36 Z M14 38 h36 v-2 h-36 Z" fill="${DARK}" opacity=".15"/>
+      <circle cx="25" cy="34" r="2.2" fill="${DARK}"/><circle cx="39" cy="34" r="2.2" fill="${DARK}"/>
+      <path d="M48 20 L60 16 L52 24 Z" fill="${RED}"/>`);
+    // Série : médaille à ruban (best-of).
+    case 'series': return wrap(`
+      <path d="M24 10 L30 32 L22 32 Z" fill="${RED}"/><path d="M40 10 L42 32 L34 32 Z" fill="${GREEN}"/>
+      <circle cx="32" cy="42" r="16" fill="${GOLD}" stroke="${DARK}" stroke-width="2"/>
+      <circle cx="32" cy="42" r="11" fill="none" stroke="${DARK}" stroke-width="1.2" opacity=".5"/>
+      <path d="M32 34 l2.3 4.7 5.2 .8 -3.8 3.7 .9 5.2 -4.6 -2.4 -4.6 2.4 .9 -5.2 -3.8 -3.7 5.2 -.8 Z" fill="${DARK}"/>`);
     default: return '';
   }
 }
@@ -13447,7 +13490,7 @@ async function renderSeriesPanel(opponents, winOpen){
   const recent = Array.isArray(data.recent) ? data.recent : [];
   const meId = (window.ME && ME.id) || null;
 
-  let html = `<div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin-bottom:8px">🏅 Séries · Best-of</div>`;
+  let html = `<div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin-bottom:8px">${bmoji('series',18)} Séries · Best-of</div>`;
 
   if(open){
     const iAm = open.challenger_id===meId;
@@ -13586,7 +13629,7 @@ async function showTourneySheet(tourneyId){
 
   modal.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-      <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--transfer);font-weight:800">🏆 Tournoi express · BO3</div>
+      <div style="font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--transfer);font-weight:800">${bmoji('trophy',18)} Tournoi express · BO3</div>
       <button id="tourneyClose" style="background:transparent;border:none;color:var(--muted);font-size:1.4rem;cursor:pointer;line-height:1">×</button>
     </div>
     <div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin-bottom:6px">Demi-finales</div>
@@ -13611,7 +13654,7 @@ async function renderTourneyPanel(winOpen){
   const recent = Array.isArray(data.recent) ? data.recent : [];
   const meId = (window.ME && ME.id) || null;
 
-  let html = `<div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin-bottom:8px">🏆 Tournoi express · bracket à 4</div>`;
+  let html = `<div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin-bottom:8px">${bmoji('trophy',18)} Tournoi express · bracket à 4</div>`;
 
   if(open){
     html += `<div class="card" style="background:linear-gradient(135deg,rgba(245,197,66,.14),rgba(168,85,247,.06));border:1px solid var(--transfer);border-radius:12px;padding:13px 15px;margin-bottom:10px">
@@ -13837,7 +13880,7 @@ async function renderAmbushPanel(winOpen){
   const meId = (window.ME && ME.id) || null;
   const myLaidOpen = laid.find(x=>x && x.status==='open');
 
-  let html = `<div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin-bottom:8px">🥷 Embuscade · défi surprise 24 h</div>`;
+  let html = `<div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin-bottom:8px">${bmoji('ninja',18)} Embuscade · défi surprise 24 h</div>`;
 
   // 1) Une embuscade me vise : priorité absolue.
   if(active){
@@ -13930,7 +13973,7 @@ async function checkAmbushAlert(){
     const ov = document.getElementById('uxOverlay');
     if(!(ov && ov.classList.contains('show'))){
       try {
-        showSeasonPopup('🥷', 'Tu es pris en embuscade !',
+        showSeasonPopup(bmoji('ninja',64), 'Tu es pris en embuscade !',
           `<b>${vmEsc(a.ambusher||'Un manager')}</b> t’a tendu une embuscade.<br><br>Tu as <b>24 heures</b> pour relever <b>${a.required} duels</b> contre lui. Gagnes-en au moins <b>${a.need_wins}</b> pour survivre et empocher <b>+${a.reward_target} 🪙</b>.<br><br>Si tu échoues, il rafle <b>${a.reward_ambusher} 🪙</b>. À toi de jouer !`,
           'Relever le défi 🥷', '__ambush__', ()=>{ try{ showAmbushSheet(a.id); }catch(e){} });
       } catch(err){}
@@ -13969,7 +14012,7 @@ async function renderRansomPanel(){
   const camp = `<b>${vmEsc(r.ally1)}</b> + <b>${vmEsc(r.ally2)}</b>`;
   const foes = `<b>${vmEsc(r.foe1)}</b> + <b>${vmEsc(r.foe2)}</b>`;
 
-  let html = `<div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin-bottom:8px">🔒 Le Rachat · libère l’otage</div>`;
+  let html = `<div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin-bottom:8px">${bmoji('hostage',18)} Le Rachat · libère l’otage</div>`;
   html += `<div class="card" style="background:linear-gradient(135deg,rgba(168,85,247,.14),rgba(224,87,74,.08));border:1px solid var(--transfer);border-radius:12px;padding:13px 15px">
     <div style="font-size:.78rem;color:var(--muted);margin-bottom:4px">Ton rôle : <b style="color:var(--chalk)">${ransomRoleLabel(role)}</b></div>
     <div style="font-weight:800;margin-bottom:6px">🔒 ${vmEsc(r.hostage)} est pris en otage</div>
@@ -14064,7 +14107,7 @@ async function renderRansomLauncher(box){
   if(!targets || targets.length<2){ box.innerHTML=''; return; }  // besoin otage + complice
   const opts = targets.map(t=>`<option value="${t.id}">${vmEsc(t.team_name)}</option>`).join('');
   box.innerHTML = `
-    <div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin-bottom:8px">🔒 Prendre un rival en otage</div>
+    <div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin-bottom:8px">${bmoji('hostage',18)} Prendre un rival en otage</div>
     <div class="card" style="background:linear-gradient(135deg,rgba(168,85,247,.12),rgba(224,87,74,.08));border:1px solid var(--transfer);border-radius:12px;padding:13px 15px">
       <div style="font-size:.8rem;color:var(--muted);margin-bottom:8px">Gèle un rival (Koras + matchs bloqués). Avec un complice, barre la route à son duo sur <b>10 duels</b>. Coût : <b>50 🪙</b>.</div>
       <label style="font-size:.74rem;color:var(--muted);display:block;margin-bottom:2px">🎯 Otage</label>
@@ -14167,7 +14210,7 @@ async function renderTithePanel(){
   const canCounter = Array.isArray(d.can_counter) ? d.can_counter : [];
   const immuneUntil = d.immune_until;
 
-  let html = `<div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin-bottom:8px">🩸 La Dîme du Sang</div>`;
+  let html = `<div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin-bottom:8px">${bmoji('blood',18)} La Dîme du Sang</div>`;
 
   // Badge immunité.
   if(immuneUntil){
@@ -14296,7 +14339,7 @@ async function renderTithePanel(){
         return `<div style="flex:1;min-width:140px"><div style="font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:800;margin-bottom:4px">${emo} ${title}</div>${rows}</div>`;
       };
       if((bd.vampires&&bd.vampires.length)||(bd.bled&&bd.bled.length)){
-        bbox.innerHTML=`<div style="background:var(--pitch);border:1px solid var(--line);border-radius:12px;padding:12px 15px;display:flex;gap:18px;flex-wrap:wrap">${col('Vampires',bd.vampires,'🧛')}${col('Saignés',bd.bled,'🩸')}</div>`;
+        bbox.innerHTML=`<div style="background:var(--pitch);border:1px solid var(--line);border-radius:12px;padding:12px 15px;display:flex;gap:18px;flex-wrap:wrap">${col('Vampires',bd.vampires,bmoji('vampire',16))}${col('Saignés',bd.bled,bmoji('blood',16))}</div>`;
       }
     }
   } catch(e){}
@@ -14411,15 +14454,15 @@ async function checkRansomAlert(){
       const ov=document.getElementById('uxOverlay');
       if(!(ov && ov.classList.contains('show'))){
         if(role==='hostage'){
-          showSeasonPopup('🔒','Tu es pris en otage !',
+          showSeasonPopup(bmoji('hostage',64),'Tu es pris en otage !',
             `Tes <b>Koras</b> et tes <b>matchs virtuels</b> sont gelés.<br><br>Pour être libéré, ton camp — <b>${vmEsc(r.ally1)}</b> et <b>${vmEsc(r.ally2)}</b> — doit battre <b>${vmEsc(r.foe1)}</b> et <b>${vmEsc(r.foe2)}</b> sur <b>10 duels</b> (cumul des buts) en 24 h.<br><br>S’ils gagnent, tu <b>doubles tes Koras</b>. S’ils perdent, tu <b>perds tout</b>.<br><br><i style="color:var(--muted)">« Veillez donc, car vous ne savez ni le jour ni l’heure. » — Matthieu 25:13</i>`,
             'Compris', '__ransom__');
         } else if(role==='ally'){
-          showSeasonPopup('🤝','Mission : libérer l’otage',
+          showSeasonPopup(bmoji('ally',64),'Mission : libérer l’otage',
             `<b>${vmEsc(r.hostage)}</b> t’a choisi pour le libérer.<br><br>Avec ton coéquipier, battez <b>${vmEsc(r.foe1)}</b> et <b>${vmEsc(r.foe2)}</b> sur <b>10 duels</b>. Victoire → tu <b>doubles tes Koras</b>. Défaite → tu <b>perds tout</b>. Accepte-tu le pari ?`,
             'Voir le Rachat', '__ransom__', ()=>{ try{ goView && goView('vmatch'); }catch(e){} });
         } else if(role==='foe'){
-          showSeasonPopup('⚔️','Tu es sur la route du Rachat',
+          showSeasonPopup(bmoji('shield',64),'Tu es sur la route du Rachat',
             `Le camp de <b>${vmEsc(r.hostage)}</b> veut le libérer. À toi de faire barrage sur <b>10 duels</b>.<br><br>Si ton camp gagne, tu empoches un <b>bonus Kora</b> — sans rien risquer.`,
             'Voir le Rachat', '__ransom__', ()=>{ try{ goView && goView('vmatch'); }catch(e){} });
         }
@@ -14441,7 +14484,7 @@ async function checkRansomAlert(){
       if(!localStorage.getItem(dkey) && document.visibilityState==='visible'){
         const ov=document.getElementById('uxOverlay');
         if(!(ov && ov.classList.contains('show'))){
-          showSeasonPopup('⛓️','Tu es retenu en otage',
+          showSeasonPopup(bmoji('hostage',64),'Tu es retenu en otage',
             `Ton duo a perdu le Rachat. Tes adversaires te retiennent : tu ne peux plus jouer de duels (match, série, tournoi, embuscade) pendant encore <b>${reste}</b>.`,
             'Compris','__ransom__');
           localStorage.setItem(dkey,'1');
