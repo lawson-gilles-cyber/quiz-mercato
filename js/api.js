@@ -2644,6 +2644,27 @@ export async function ransomRecruit(ransomId, ally1Id, ally2Id) {
   if (error) return { __error: error.message };
   return data;
 }
+// Rachat extras (380/381) : rançon directe, trahison, mur public.
+export async function ransomPayRansom(ransomId) {
+  const { data, error } = await sb.rpc('qm_ransom_pay_ransom', { p_ransom: ransomId });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function ransomRansomCost(ransomId) {
+  const { data, error } = await sb.rpc('qm_ransom_ransom_cost', { p_ransom: ransomId });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function ransomBetray(ransomId) {
+  const { data, error } = await sb.rpc('qm_ransom_betray', { p_ransom: ransomId });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function ransomBoard() {
+  const { data, error } = await sb.rpc('qm_ransom_board');
+  if (error) return { __error: error.message };
+  return data ?? { jailers:[], escapees:[], ransomed:[] };
+}
 // Rétention du duo perdant (374).
 export async function ransomDetentionMine() {
   const { data, error } = await sb.rpc('qm_ransom_detention_mine');
@@ -2703,6 +2724,27 @@ export async function titheBoard() {
   const { data, error } = await sb.rpc('qm_tithe_board');
   if (error) return { __error: error.message };
   return data ?? { vampires:[], bled:[] };
+}
+// Dîme extras (382/383) : chasseur de primes, meute.
+export async function titheTakeover(titheId) {
+  const { data, error } = await sb.rpc('qm_tithe_takeover', { p_tithe: titheId });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function titheLayPack(preyId, secret = false) {
+  const { data, error } = await sb.rpc('qm_tithe_lay_pack', { p_prey: preyId, p_secret: secret });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function titheJoin(titheId) {
+  const { data, error } = await sb.rpc('qm_tithe_join', { p_tithe: titheId });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function tithePacksOpen() {
+  const { data, error } = await sb.rpc('qm_tithe_packs_open');
+  if (error) return { __error: error.message };
+  return data ?? [];
 }
 // =====================================================================
 // Ligue hebdomadaire automatique (318)

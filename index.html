@@ -14051,9 +14051,19 @@ async function renderRansomPanel(){
       </div>
       <div style="font-size:.78rem;color:${h<2?'var(--live,#e0574a)':'var(--muted)'}">⏳ ${h}h ${m}min pour livrer les 10 duels</div>
       ${role==='ally'||role==='foe' ? `<div style="margin-top:8px;font-size:.8rem;color:var(--muted)">Joue tes duels via le bouton <b>« Lancer un défi »</b> ci-dessus, contre ${role==='ally'?'les adversaires désignés':'les alliés de l’otage'}. Ils sont comptés automatiquement.</div>`:''}
+      ${role==='ally' ? `<button id="ransomBetray" class="btn" style="margin-top:10px;background:transparent;color:#a855f7;border:1px solid #a855f7;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer">🎭 Trahir (passer à l’ennemi +prime)</button><div style="font-size:.72rem;color:var(--muted);margin-top:4px">⚠️ Risqué : si le camp gagne malgré ta trahison, tu es démasqué (otage 3 j, prime reprise).</div>`:''}
     </div>`;
   }
   html += `</div>`;
+
+  // Rançon directe (otage) — tant que le Rachat est en cours.
+  if(role==='hostage' && (r.status==='recruiting'||r.status==='pending'||r.status==='active')){
+    let rc=0; try { rc = await api.ransomRansomCost(r.id); } catch(e){}
+    html += `<div class="card" style="background:var(--pitch);border:1px solid var(--line);border-radius:10px;padding:11px 14px;margin-top:8px">
+      <div style="font-size:.8rem;color:var(--muted);margin-bottom:6px">💰 Payer ta rançon te libère immédiatement, sans attendre ton duo.</div>
+      <button id="ransomPay" class="btn" style="width:100%;background:var(--transfer);color:#1a1a1a;border:none;border-radius:8px;padding:9px;font-weight:800;cursor:pointer">💰 Payer ma rançon (${rc||'…'} 🪙)</button>
+    </div>`;
+  }
 
   box.innerHTML = html;
   const ab=$('ransomAccept'); if(ab) ab.onclick=async ()=>{
@@ -14068,6 +14078,22 @@ async function renderRansomPanel(){
     const res = await api.ransomDecline(r.id);
     if(res&&res.__error){ alert(res.__error); db.disabled=false; db.textContent='✋ Refuser'; return; }
     alert('✋ Tu as refusé le Rachat. Tu es désormais otage pour 3 jours.');
+    renderVmatch();
+  };
+  const pr=$('ransomPay'); if(pr) pr.onclick=async ()=>{
+    if(!confirm('Payer ta rançon pour te libérer immédiatement ?')) return;
+    pr.disabled=true; pr.textContent='…';
+    const res=await api.ransomPayRansom(r.id);
+    if(res&&res.__error){ alert(res.__error); pr.disabled=false; pr.textContent='💰 Payer ma rançon'; return; }
+    alert(`💰 Rançon payée (${res.paid} 🪙). Tu es libre et immunisé 3 jours.`);
+    renderVmatch();
+  };
+  const bt=$('ransomBetray'); if(bt) bt.onclick=async ()=>{
+    if(!confirm('🎭 Trahir ton camp ? Tes buts basculeront côté ennemi. Tu touches une prime, mais si le camp de l’otage gagne quand même, tu es démasqué (otage 3 jours).')) return;
+    bt.disabled=true; bt.textContent='…';
+    const res=await api.ransomBetray(r.id);
+    if(res&&res.__error){ alert(res.__error); bt.disabled=false; bt.textContent='🎭 Trahir'; return; }
+    alert(`🎭 Trahison ! Tu empoches ${res.bonus} 🪙 et tu joues désormais pour l’ennemi.`);
     renderVmatch();
   };
 
@@ -14115,7 +14141,23 @@ async function renderRansomLauncher(box){
       <label style="font-size:.74rem;color:var(--muted);display:block;margin-bottom:2px">🤝 Ton complice (2ᵉ adversaire)</label>
       <select id="ransomLayComplice" style="width:100%;padding:9px;margin-bottom:10px">${opts}</select>
       <button id="ransomLayGo" class="btn" style="width:100%;background:var(--live,#e0574a);color:#fff;border:none;border-radius:9px;padding:11px;font-weight:800;cursor:pointer">🔒 Prendre en otage (−50 🪙)</button>
-    </div>`;
+    </div>
+    <div id="ransomWall" style="margin-top:12px"></div>`;
+  // Mur des Rançons (classement public).
+  try {
+    const bd = await api.ransomBoard();
+    const wall=$('ransomWall');
+    if(wall && bd && !bd.__error && ((bd.jailers&&bd.jailers.length)||(bd.escapees&&bd.escapees.length)||(bd.ransomed&&bd.ransomed.length))){
+      const col=(title,arr,emo,unit)=>{
+        const rows=(arr||[]).slice(0,5).map((r,i)=>`<div style="display:flex;justify-content:space-between;font-size:.76rem;padding:2px 0"><span>${i+1}. ${vmEsc(r.name||'')}</span><span style="font-weight:700">${r.score|0}${unit||''}</span></div>`).join('')||'<div style="font-size:.74rem;color:var(--muted)">—</div>';
+        return `<div style="flex:1;min-width:120px"><div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:800;margin-bottom:3px">${emo} ${title}</div>${rows}</div>`;
+      };
+      wall.innerHTML=`<div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin-bottom:6px">⛓️ Mur des Rançons</div>
+        <div style="background:var(--pitch);border:1px solid var(--line);border-radius:12px;padding:12px 15px;display:flex;gap:14px;flex-wrap:wrap">
+          ${col('Geôliers',bd.jailers,'🔒','')}${col('Évadés',bd.escapees,'🛡️','')}${col('Rançonnés',bd.ransomed,'💰',' 🪙')}
+        </div>`;
+    }
+  } catch(e){}
   const h=$('ransomLayHostage'), c=$('ransomLayComplice');
   if(c&&c.options.length>1) c.selectedIndex=1;
   const go=$('ransomLayGo'); if(go) go.onclick=async ()=>{
@@ -14221,13 +14263,15 @@ async function renderTithePanel(){
   // 1) Je SUIS taxé.
   if(prey){
     const pct = Math.round((prey.rate||0.2)*100);
+    const effPct = Math.round((prey.eff_rate||prey.rate||0.2)*100);
+    const aggr = effPct > pct;   // saignée aggravée (#8)
     const w = prey.wins_so_far|0, need = prey.wins_needed|3;
     const cap = prey.cap|0, coll = prey.collected|0;
     const dots = Array.from({length:need},(_,i)=>`<span style="display:inline-block;width:12px;height:12px;border-radius:50%;margin:0 2px;background:${i<w?'#4ade80':'var(--pitch)'};border:1px solid ${i<w?'#4ade80':'var(--line)'}"></span>`).join('');
     const capPct = cap>0 ? Math.min(100, Math.round(coll/cap*100)) : 0;
     html += `<div class="card" style="background:rgba(224,87,74,.14);border:1px solid var(--live,#e0574a);border-radius:12px;padding:13px 15px;margin-bottom:10px">
       <div style="font-weight:800">🩸 Tu paies la dîme à ${vmEsc(prey.schemer||'?')}${prey.secret&&!prey.revealed?' <span style="font-size:.7rem;color:var(--muted)">(identité cachée — bats-le une fois pour la révéler)</span>':''}</div>
-      <div style="font-size:.82rem;color:var(--muted);margin:4px 0 8px"><b style="color:var(--chalk)">${pct}%</b> de chacun de tes gains Kora lui est prélevé. Libère-toi en le battant <b>${need} fois</b>, ou rachète ta liberté.</div>
+      <div style="font-size:.82rem;color:var(--muted);margin:4px 0 8px"><b style="color:${aggr?'var(--live,#e0574a)':'var(--chalk)'}">${effPct}%</b>${aggr?` <span style="color:var(--live,#e0574a);font-size:.72rem">(aggravé — bouge-toi !)</span>`:''} de chacun de tes gains Kora lui est prélevé. Libère-toi en le battant <b>${need} fois</b>, ou rachète ta liberté.</div>
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
         <span>${dots}</span><span style="font-size:.8rem;color:var(--muted)">${w}/${need} victoires</span>
       </div>
@@ -14265,6 +14309,9 @@ async function renderTithePanel(){
       <label style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:.78rem;color:var(--muted);cursor:pointer">
         <input type="checkbox" id="titheSecret"> 🕵️ Dîme secrète (la proie ignore ton identité jusqu'à sa 1ʳᵉ victoire)
       </label>
+      <label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:.78rem;color:var(--muted);cursor:pointer">
+        <input type="checkbox" id="tithePack"> 🐺 La Meute (d'autres pourront se liguer ; la proie devra battre chacun)
+      </label>
     </div>`;
   }
 
@@ -14277,20 +14324,61 @@ async function renderTithePanel(){
       <span style="font-size:.78rem;color:var(--muted)">${t.status==='broken'?'brisée':'levée'} · ${t.collected|0} 🪙 récoltés</span></div>`).join('');
   }
 
-  // 4) Tableau des saignées (Vampires / Saignés).
+  // 4) Marché des dîmes (chasseur de primes #9) + meutes à rejoindre (#10).
+  html += `<div id="titheMarket"></div><div id="tithePacks"></div>`;
+  // 5) Tableau des saignées (Vampires / Saignés).
   html += `<div id="titheBoard" style="margin-top:12px"></div>`;
 
   box.innerHTML = html;
+
+  // #9 Marché : dîmes rachetables (chasseur de primes).
+  const market = Array.isArray(d.market) ? d.market : [];
+  const mbox=$('titheMarket');
+  if(mbox && market.length){
+    mbox.innerHTML = `<div style="font-size:.68rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700;margin:12px 0 6px">🎯 Marché des dîmes (rachetables)</div>` +
+      market.map(m=>`<div style="display:flex;justify-content:space-between;align-items:center;background:var(--pitch);border:1px solid var(--line);border-radius:9px;padding:8px 12px;margin-bottom:6px">
+        <span style="font-size:.8rem"><b>${vmEsc(m.schemer)}</b> saigne ${vmEsc(m.prey)}</span>
+        <button data-takeover="${m.tithe_id}" style="background:var(--transfer);color:#1a1a1a;border:none;border-radius:7px;padding:6px 11px;font-weight:700;cursor:pointer">Racheter ${m.price|0} 🪙</button>
+      </div>`).join('');
+    mbox.querySelectorAll('[data-takeover]').forEach(b=>b.onclick=async ()=>{
+      if(!confirm('Racheter cette dîme et la reprendre à ton compte ?')) return;
+      const r=await api.titheTakeover(parseInt(b.dataset.takeover,10));
+      if(r&&r.__error){ alert(r.__error); return; }
+      alert(`🎯 Dîme rachetée pour ${r.paid} 🪙 ! Tu es le nouveau comploteur.`);
+      renderVmatch();
+    });
+  }
+
+  // #10 Meutes ouvertes à rejoindre.
+  try {
+    const packs = await api.tithePacksOpen();
+    const pbox=$('tithePacks');
+    if(pbox && Array.isArray(packs) && packs.length){
+      pbox.innerHTML = `<div style="font-size:.68rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700;margin:12px 0 6px">🐺 Meutes à rejoindre</div>` +
+        packs.map(p=>`<div style="display:flex;justify-content:space-between;align-items:center;background:var(--pitch);border:1px solid var(--line);border-radius:9px;padding:8px 12px;margin-bottom:6px">
+          <span style="font-size:.8rem">Meute de <b>${vmEsc(p.founder)}</b> sur ${vmEsc(p.prey)} (${p.members|0}/${p.pack_max|4})</span>
+          <button data-join="${p.tithe_id}" style="background:var(--live,#e0574a);color:#fff;border:none;border-radius:7px;padding:6px 11px;font-weight:700;cursor:pointer">Rejoindre 🐺</button>
+        </div>`).join('');
+      pbox.querySelectorAll('[data-join]').forEach(b=>b.onclick=async ()=>{
+        if(!confirm('Rejoindre cette meute ? Tu partageras le butin, mais la proie devra aussi te battre pour se libérer.')) return;
+        const r=await api.titheJoin(parseInt(b.dataset.join,10));
+        if(r&&r.__error){ alert(r.__error); return; }
+        alert(`🐺 Tu as rejoint la meute (${r.members} membres).`);
+        renderVmatch();
+      });
+    }
+  } catch(e){}
 
   const lb=$('titheLay'); if(lb) lb.onclick=async ()=>{
     const sel=$('titheTarget'); const tid=sel&&sel.value;
     if(!tid){ return; }
     const secret = $('titheSecret') && $('titheSecret').checked;
-    if(!confirm(`Poser une dîme${secret?' SECRÈTE':''} sur ce manager ? 20% de ses gains te reviendront jusqu’à ce qu’il te batte 3 fois.`)) return;
+    const pack = $('tithePack') && $('tithePack').checked;
+    if(!confirm(`Poser une ${pack?'MEUTE':'dîme'}${secret?' secrète':''} sur ce manager ?`)) return;
     lb.disabled=true; lb.textContent='…';
-    const r=await api.titheLay(tid, !!secret);
+    const r = pack ? await api.titheLayPack(tid, !!secret) : await api.titheLay(tid, !!secret);
     if(r&&r.__error){ alert(r.__error); lb.disabled=false; lb.textContent='🩸 Saigner'; return; }
-    alert('🩸 Dîme posée. La saignée commence.');
+    alert(pack?'🐺 Meute fondée. D’autres peuvent te rejoindre.':'🩸 Dîme posée. La saignée commence.');
     renderVmatch();
   };
   const bo=$('titheBuyout'); if(bo) bo.onclick=async ()=>{
