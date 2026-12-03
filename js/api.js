@@ -2665,6 +2665,12 @@ export async function ransomBetray(ransomId) {
   if (error) return { __error: error.message };
   return data;
 }
+// Mode limité (385) : un allié refuse la mission.
+export async function ransomAllyDecline(ransomId) {
+  const { data, error } = await sb.rpc('qm_ransom_ally_decline', { p_ransom: ransomId });
+  if (error) return { __error: error.message };
+  return data;
+}
 export async function ransomBoard() {
   const { data, error } = await sb.rpc('qm_ransom_board');
   if (error) return { __error: error.message };

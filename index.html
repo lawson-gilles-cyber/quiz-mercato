@@ -14038,11 +14038,19 @@ async function renderRansomPanel(){
       Objectif : <b>10 duels</b>, le camp au plus grand nombre de <b>buts cumulés</b> l’emporte.
     </div>`;
 
+  const capped = !!r.capped_mode;
+  const capN = r.cap_per_day|2;
+  // Bandeau peine pour l'otage selon le mode.
+  if(role==='hostage' && (r.status==='recruiting'||r.status==='pending'||r.status==='active')){
+    if(capped){
+      html += `<div style="margin-top:8px;padding:8px 11px;background:rgba(245,197,66,.1);border:1px solid var(--transfer);border-radius:9px;font-size:.8rem">⏳ Tu es pris en otage : <b>limité à ${capN} matchs/jour</b> (${r.hostage_matches_today|0}/${capN} joués aujourd’hui) jusqu’à ta libération. Tes Koras restent utilisables.</div>`;
+    }
+  }
   if(r.status==='recruiting'){
     if(role==='hostage'){
       html += `<div style="margin-top:10px;padding:10px 12px;background:rgba(224,87,74,.1);border:1px solid var(--live,#e0574a);border-radius:9px;font-size:.82rem">
         <div style="font-weight:700;margin-bottom:6px">🆘 Choisis tes 2 libérateurs</div>
-        <div style="color:var(--muted);margin-bottom:8px">Tu es gelé ! Recrute 2 alliés qui affronteront ${foes} sur 10 duels. S'ils gagnent, tu <b>doubles tes Koras</b> ; sinon tu <b>perds tout</b>.</div>
+        <div style="color:var(--muted);margin-bottom:8px">${capped?`Recrute 2 alliés qui affronteront ${foes} sur 10 duels pour te libérer de la limite. Ils peuvent accepter… ou refuser.`:`Tu es gelé ! Recrute 2 alliés qui affronteront ${foes} sur 10 duels. S'ils gagnent, tu <b>doubles tes Koras</b> ; sinon tu <b>perds tout</b>.`}</div>
         <div style="display:flex;flex-direction:column;gap:6px">
           <select id="recruit1" style="padding:9px"></select>
           <select id="recruit2" style="padding:9px"></select>
@@ -14055,7 +14063,7 @@ async function renderRansomPanel(){
   } else if(r.status==='pending'){
     html += `<div style="margin-top:10px;padding:9px 11px;background:var(--pitch);border:1px solid var(--line);border-radius:9px;font-size:.8rem">
       En attente des acceptations : <b>${accCount}/4</b> participants ont accepté.
-      ${role && role!=='hostage' ? `<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><button id="ransomAccept" class="btn" style="background:var(--transfer);color:#1a1a1a;border:none;border-radius:8px;padding:9px 15px;font-weight:800;cursor:pointer">✅ J’accepte le duel</button>${role==='foe' ? `<button id="ransomDecline" class="btn" style="background:transparent;color:var(--live,#e0574a);border:1px solid var(--live,#e0574a);border-radius:8px;padding:9px 15px;font-weight:700;cursor:pointer">✋ Refuser</button>` : ''}</div>${role==='foe' ? `<div style="margin-top:6px;font-size:.74rem;color:var(--live,#e0574a)">⚠️ Refuser = tu deviens otage à ton tour (Koras + duels gelés 3 jours).</div>` : ''}` : `<div style="margin-top:6px;color:var(--muted)">Tu ne peux rien faire tant que les 4 n’ont pas accepté.</div>`}
+      ${role && role!=='hostage' ? `<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><button id="ransomAccept" class="btn" style="background:var(--transfer);color:#1a1a1a;border:none;border-radius:8px;padding:9px 15px;font-weight:800;cursor:pointer">✅ J’accepte le duel</button>${role==='foe' ? `<button id="ransomDecline" class="btn" style="background:transparent;color:var(--live,#e0574a);border:1px solid var(--live,#e0574a);border-radius:8px;padding:9px 15px;font-weight:700;cursor:pointer">✋ Refuser</button>` : ''}${role==='ally' ? `<button id="ransomAllyDecline" class="btn" style="background:transparent;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:9px 15px;font-weight:600;cursor:pointer">✋ Refuser la mission</button>` : ''}</div>${role==='foe' ? `<div style="margin-top:6px;font-size:.74rem;color:var(--live,#e0574a)">⚠️ Refuser = tu deviens otage à ton tour (Koras + duels gelés 3 jours).</div>` : ''}${role==='ally' ? `<div style="margin-top:6px;font-size:.74rem;color:var(--muted)">Refuser la mission renvoie l’otage au recrutement (il pourra solliciter un autre duo).</div>` : ''}` : `<div style="margin-top:6px;color:var(--muted)">Tu ne peux rien faire tant que les 4 n’ont pas accepté.</div>`}
     </div>`;
   } else if(r.status==='active'){
     const alliesLead = (r.goals_allies|0) > (r.goals_foes|0);
@@ -14105,6 +14113,14 @@ async function renderRansomPanel(){
     alert(`💰 Rançon payée (${res.paid} 🪙). Tu es libre et immunisé 3 jours.`);
     renderVmatch();
   };
+  const ad=$('ransomAllyDecline'); if(ad) ad.onclick=async ()=>{
+    if(!confirm('Refuser la mission de libération ? L’otage devra solliciter un autre duo.')) return;
+    ad.disabled=true; ad.textContent='…';
+    const res=await api.ransomAllyDecline(r.id);
+    if(res&&res.__error){ alert(res.__error); ad.disabled=false; ad.textContent='✋ Refuser la mission'; return; }
+    alert('✋ Tu as décliné la mission.');
+    renderVmatch();
+  };
   const bt=$('ransomBetray'); if(bt) bt.onclick=async ()=>{
     if(!confirm('🎭 Trahir ton camp ? Tes buts basculeront côté ennemi. Tu touches une prime, mais si le camp de l’otage gagne quand même, tu es démasqué (otage 3 jours).')) return;
     bt.disabled=true; bt.textContent='…';
@@ -14152,7 +14168,7 @@ async function renderRansomLauncher(box){
   box.innerHTML = `
     <div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin-bottom:8px">${bmoji('hostage',18)} Prendre un rival en otage</div>
     <div class="card" style="background:linear-gradient(135deg,rgba(168,85,247,.12),rgba(224,87,74,.08));border:1px solid var(--transfer);border-radius:12px;padding:13px 15px">
-      <div style="font-size:.8rem;color:var(--muted);margin-bottom:8px">Gèle un rival (Koras + matchs bloqués). Avec un complice, barre la route à son duo sur <b>10 duels</b>. Coût : <b>50 🪙</b>.</div>
+      <div style="font-size:.8rem;color:var(--muted);margin-bottom:8px">Un rival pris en otage est <b>limité à 2 matchs/jour</b> jusqu’à ce que son duo le libère. Avec un complice, barre la route à ce duo sur <b>10 duels</b>. Coût : <b>50 🪙</b>.</div>
       <label style="font-size:.74rem;color:var(--muted);display:block;margin-bottom:2px">🎯 Otage</label>
       <select id="ransomLayHostage" style="width:100%;padding:9px;margin-bottom:8px">${opts}</select>
       <label style="font-size:.74rem;color:var(--muted);display:block;margin-bottom:2px">🤝 Ton complice (2ᵉ adversaire)</label>
@@ -14559,8 +14575,12 @@ async function checkRansomAlert(){
       const ov=document.getElementById('uxOverlay');
       if(!(ov && ov.classList.contains('show'))){
         if(role==='hostage'){
+          const capped = !!r.capped_mode; const capN=r.cap_per_day|2;
           showSeasonPopup(bmoji('hostage',64),'Tu es pris en otage !',
-            `Tes <b>Koras</b> et tes <b>matchs virtuels</b> sont gelés.<br><br>Pour être libéré, ton camp — <b>${vmEsc(r.ally1)}</b> et <b>${vmEsc(r.ally2)}</b> — doit battre <b>${vmEsc(r.foe1)}</b> et <b>${vmEsc(r.foe2)}</b> sur <b>10 duels</b> (cumul des buts) en 24 h.<br><br>S’ils gagnent, tu <b>doubles tes Koras</b>. S’ils perdent, tu <b>perds tout</b>.<br><br><i style="color:var(--muted)">« Veillez donc, car vous ne savez ni le jour ni l’heure. » — Matthieu 25:13</i>`,
+            (capped
+              ? `Tu es <b>limité à ${capN} matchs virtuels par jour</b> jusqu’à ta libération (tes Koras restent utilisables).<br><br>Pour t’en libérer, choisis <b>2 alliés</b> qui devront battre <b>${vmEsc(r.foe1)}</b> et <b>${vmEsc(r.foe2)}</b> sur <b>10 duels</b> (cumul des buts). Ils peuvent accepter… ou refuser. Tu peux aussi <b>payer ta rançon</b> pour sortir tout de suite.`
+              : `Tes <b>Koras</b> et tes <b>matchs virtuels</b> sont gelés.<br><br>Pour être libéré, ton camp — <b>${vmEsc(r.ally1)}</b> et <b>${vmEsc(r.ally2)}</b> — doit battre <b>${vmEsc(r.foe1)}</b> et <b>${vmEsc(r.foe2)}</b> sur <b>10 duels</b>.<br><br>S’ils gagnent, tu <b>doubles tes Koras</b>. S’ils perdent, tu <b>perds tout</b>.`)
+            + `<br><br><i style="color:var(--muted)">« Veillez donc, car vous ne savez ni le jour ni l’heure. » — Matthieu 25:13</i>`,
             'Compris', '__ransom__');
         } else if(role==='ally'){
           showSeasonPopup(bmoji('ally',64),'Mission : libérer l’otage',
