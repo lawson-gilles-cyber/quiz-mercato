@@ -2525,6 +2525,11 @@ export async function seriesMine() {
   if (error) return { __error: error.message };
   return data ?? { open: null, recent: [] };
 }
+export async function seriesAbandon(seriesId) {
+  const { data, error } = await sb.rpc('qm_series_abandon', { p_series: seriesId });
+  if (error) return { __error: error.message };
+  return data;
+}
 // =====================================================================
 // Modes de jeu — TOURNOI EXPRESS (bracket à 4, tours en BO3) (370)
 // =====================================================================

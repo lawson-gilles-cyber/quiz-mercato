@@ -13501,7 +13501,10 @@ async function renderSeriesPanel(opponents, winOpen){
           <div style="font-weight:800">Série BO${open.best_of} en cours · vs ${vmEsc(open.opponent||'')}</div>
           <div style="font-size:.78rem;color:var(--muted)">Score : <b style="color:var(--chalk)">${my}–${op}</b> · premier à ${open.need} · ${open.legs_played|0} manche${(open.legs_played|0)>1?'s':''} jouée${(open.legs_played|0)>1?'s':''}</div>
         </div>
-        <button id="serieResume" class="btn" style="background:var(--transfer);color:#1a1a1a;border:none;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer">Reprendre →</button>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button id="serieResume" class="btn" style="background:var(--transfer);color:#1a1a1a;border:none;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer">Reprendre →</button>
+          <button id="seriePanelAbandon" data-s="${open.id}" class="btn" style="background:transparent;color:var(--live,#e0574a);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-weight:600;cursor:pointer">✕ Abandonner</button>
+        </div>
       </div>
     </div>`;
   } else if(winOpen){
@@ -13542,6 +13545,12 @@ async function renderSeriesPanel(opponents, winOpen){
 
   box.innerHTML = html;
   const rs=$('serieResume'); if(rs&&open) rs.onclick=()=>showSeriesSheet(open.id);
+  const spa=$('seriePanelAbandon'); if(spa) spa.onclick=async ()=>{
+    if(!confirm('Abandonner cette série ? Tu pourras de nouveau défier cet adversaire.')) return;
+    const res=await api.seriesAbandon(parseInt(spa.dataset.s,10));
+    if(res&&res.__error){ alert(res.__error); return; }
+    renderVmatch();
+  };
   const ss=$('serieStart'); if(ss) ss.onclick=()=>{
     const opp=$('serieOpp'); const bo=$('serieBO');
     openSeriesCompose(opp.value, opp.selectedOptions[0]?.textContent, parseInt(bo.value,10));
@@ -13771,7 +13780,8 @@ async function showSeriesSheet(seriesId, tourneyId){
     }
   } else if(iAmChallenger){
     const left = s.best_of - (s.legs_played|0);
-    actionBtn = `<button id="serieNext" class="btn" style="width:100%;background:var(--transfer);color:#1a1a1a;border:none;border-radius:9px;padding:11px;font-weight:800;cursor:pointer">▶️ Jouer la manche ${(s.legs_played|0)+1} <span style="font-weight:500;opacity:.8">(il reste ${left} manche${left>1?'s':''} possible${left>1?'s':''})</span></button>`;
+    actionBtn = `<button id="serieNext" class="btn" style="width:100%;background:var(--transfer);color:#1a1a1a;border:none;border-radius:9px;padding:11px;font-weight:800;cursor:pointer">▶️ Jouer la manche ${(s.legs_played|0)+1} <span style="font-weight:500;opacity:.8">(il reste ${left} manche${left>1?'s':''} possible${left>1?'s':''})</span></button>
+      ${!tourneyId?`<button id="serieAbandon" class="btn" style="width:100%;margin-top:8px;background:transparent;color:var(--live,#e0574a);border:1px solid var(--live,#e0574a);border-radius:9px;padding:9px;font-weight:600;cursor:pointer">✕ Abandonner la série</button>`:''}`;
   } else {
     actionBtn = `<div class="hint" style="font-size:.78rem;text-align:center;margin-top:10px">C'est ${vmEsc(s.opponent||'ton adversaire')} qui mène la série.</div>`;
   }
@@ -13799,6 +13809,13 @@ async function showSeriesSheet(seriesId, tourneyId){
   };
   const rm=$('serieRematch'); if(rm) rm.onclick=()=>{ ov.style.display='none'; openSeriesRematchCompose(seriesId, s.opponent); };
   const tt=$('serieToTourney'); if(tt) tt.onclick=()=>{ ov.style.display='none'; showTourneySheet(tourneyId); };
+  const sa=$('serieAbandon'); if(sa) sa.onclick=async ()=>{
+    if(!confirm('Abandonner cette série ? Elle sera clôturée et tu pourras de nouveau défier cet adversaire.')) return;
+    sa.disabled=true; sa.textContent='…';
+    const res=await api.seriesAbandon(seriesId);
+    if(res&&res.__error){ alert(res.__error); sa.disabled=false; sa.textContent='✕ Abandonner la série'; return; }
+    ov.style.display='none'; renderVmatch();
+  };
 }
 
 // =====================================================================
