@@ -2396,6 +2396,54 @@ export async function koraLoansAutosettle() {
   if (error) return { __error: error.message };
   return data;
 }
+// Caution d'un tiers sur dette (396).
+export async function loanGuaranteePropose(loanId, guarantorId) {
+  const { data, error } = await sb.rpc('qm_loan_guarantee_propose', { p_loan: loanId, p_guarantor: guarantorId });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function loanGuaranteeRespond(loanId, accept) {
+  const { data, error } = await sb.rpc('qm_loan_guarantee_respond', { p_loan: loanId, p_accept: !!accept });
+  if (error) return { __error: error.message };
+  return data;
+}
+// Cagnotte de la Ligue (397, #2).
+export async function leagueBet(amount) {
+  const { data, error } = await sb.rpc('qm_league_bet', { p_amount: amount });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function leaguePotState() {
+  const { data, error } = await sb.rpc('qm_league_pot_state');
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function leaguePotsAutosettle() {
+  const { data, error } = await sb.rpc('qm_league_pots_autosettle_all');
+  if (error) return { __error: error.message };
+  return data;
+}
+// Objectif de don collectif (397, #3).
+export async function fundsOpen() {
+  const { data, error } = await sb.rpc('qm_funds_open');
+  if (error) return { __error: error.message };
+  return data ?? [];
+}
+export async function fundOpen(title, target, beneficiaryId) {
+  const { data, error } = await sb.rpc('qm_fund_open', { p_title: title, p_target: target || null, p_beneficiary: beneficiaryId || null });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function fundContribute(fundId, amount) {
+  const { data, error } = await sb.rpc('qm_fund_contribute', { p_fund: fundId, p_amount: amount });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function fundClose(fundId) {
+  const { data, error } = await sb.rpc('qm_fund_close', { p_fund: fundId });
+  if (error) return { __error: error.message };
+  return data;
+}
 export async function vmatchCreate(opponentId, eleven) {
   // On cible explicitement la version à jour (4 params → plafond 5 + bonus série),
   // car les anciennes surcharges (2/3 params) gardaient le plafond de 3.

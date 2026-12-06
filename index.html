@@ -12335,10 +12335,12 @@ async function renderVmatch(){
         <button id="vmBuyJoker" ${canJoker?'':'disabled'} style="flex:1;min-width:140px;background:${canJoker?'rgba(168,85,247,.18)':'var(--pitch)'};color:${canJoker?'#c99bff':'var(--muted)'};border:1px solid ${canJoker?'#a855f7':'var(--line)'};border-radius:8px;padding:8px 12px;font-weight:700;cursor:${canJoker?'pointer':'not-allowed'};font-size:.82rem">🃏 Joker carte ruse (${jokerCost})</button>
         <button id="vmKoraTransfer" ${kora>0?'':'disabled'} style="flex:1;min-width:140px;background:${kora>0?'rgba(74,222,128,.14)':'var(--pitch)'};color:${kora>0?'#4ade80':'var(--muted)'};border:1px solid ${kora>0?'#4ade80':'var(--line)'};border-radius:8px;padding:8px 12px;font-weight:700;cursor:${kora>0?'pointer':'not-allowed'};font-size:.82rem">💸 Transférer des Koras</button>
         <button id="vmKoraAsk" style="flex:1;min-width:140px;background:rgba(245,197,66,.14);color:var(--transfer);border:1px solid var(--transfer);border-radius:8px;padding:8px 12px;font-weight:700;cursor:pointer;font-size:.82rem">🙏 Demander / Dons</button>
+        <button id="vmKoraPots" style="flex:1;min-width:140px;background:rgba(168,85,247,.14);color:#c99bff;border:1px solid #a855f7;border-radius:8px;padding:8px 12px;font-weight:700;cursor:pointer;font-size:.82rem">🎯 Cagnottes</button>
       </div>
       <div id="vmDebtBox"></div>
       <div id="vmKoraTransferBox"></div>
       <div id="vmKoraAskBox"></div>
+      <div id="vmKoraPotsBox"></div>
       <div id="vmKoraStatementBox"></div>
       <div id="vmKoraRichBox"></div>
     </div>`;
@@ -12559,7 +12561,7 @@ async function renderVmatch(){
     const rows = await api.koraStatement(40);
     if(rows && rows.__error){ box.innerHTML=`<div class="hint" style="padding:8px">${rows.__error}</div>`; return; }
     if(!rows.length){ box.innerHTML='<div class="hint" style="padding:8px">Aucun mouvement pour l\'instant. Gagne un match virtuel pour ta première pièce 🪙</div>'; return; }
-    const lbl = r => r.reason==='win' ? `Victoire${r.other_team?' contre '+vmEsc(r.other_team):''}` : (r.reason==='pass'?'Achat d\'un Pass':(r.reason==='joker'?'Achat d\'un joker':(r.reason==='league'?'🏆 Ligue de la semaine':(r.reason==='transfer_out'?'💸 Transfert envoyé':(r.reason==='transfer_in'?'💸 Transfert reçu':(r.reason==='bet_stake'?'🎲 Mise de pari':(r.reason==='bet_win'?'🎲 Pari gagné':(r.reason==='bet_refund'?'🎲 Pari remboursé':(r.reason==='loan_out'?'📄 Prêt accordé':(r.reason==='loan_in'?'📄 Prêt reçu':(r.reason==='loan_repay'?'📄 Remboursement':(r.reason==='loan_collect'?'📄 Dette récupérée':r.reason))))))))))));
+    const lbl = r => r.reason==='win' ? `Victoire${r.other_team?' contre '+vmEsc(r.other_team):''}` : (r.reason==='pass'?'Achat d\'un Pass':(r.reason==='joker'?'Achat d\'un joker':(r.reason==='league'?'🏆 Ligue de la semaine':(r.reason==='transfer_out'?'💸 Transfert envoyé':(r.reason==='transfer_in'?'💸 Transfert reçu':(r.reason==='bet_stake'?'🎲 Mise de pari':(r.reason==='bet_win'?'🎲 Pari gagné':(r.reason==='bet_refund'?'🎲 Pari remboursé':(r.reason==='loan_out'?'📄 Prêt accordé':(r.reason==='loan_in'?'📄 Prêt reçu':(r.reason==='loan_repay'?'📄 Remboursement':(r.reason==='loan_collect'?'📄 Dette récupérée':(r.reason==='loan_guarantee_pay'?'🤝 Caution versée':(r.reason==='league_pot_in'?'🏆 Mise Ligue':(r.reason==='league_pot_win'?'🏆 Cagnotte Ligue gagnée':(r.reason==='fund_in'?'🤲 Contribution cagnotte':(r.reason==='fund_payout'?'🤲 Cagnotte reçue':r.reason)))))))))))))))));
     box.innerHTML = `<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px;max-height:260px;overflow:auto">${rows.map(r=>{
       const pos = r.delta>0;
       const d = new Date(r.at);
@@ -12684,7 +12686,9 @@ async function renderVmatch(){
         <div style="font-weight:800;font-size:.84rem">${b.overdue?'⛔ Dette en retard':'📄 Dette en cours'} envers ${vmEsc(b.lender)}</div>
         <div style="font-size:.76rem;color:var(--muted);margin:3px 0 8px">Reste dû : <b>${b.outstanding} 🪙</b> · échéance ${due}${b.overdue?' · <b style="color:var(--live)">tes dépenses sont bloquées jusqu\'au paiement</b>':''}</div>
         <button id="vmLoanRepay" data-id="${b.id}" style="background:#4ade80;color:#083;border:none;border-radius:8px;padding:7px 13px;font-weight:800;cursor:pointer;font-size:.8rem">Rembourser (${b.outstanding} 🪙)</button>
+        <button id="vmLoanGuar" data-id="${b.id}" style="background:transparent;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:7px 11px;font-size:.78rem;cursor:pointer;margin-left:6px">🤝 Proposer un garant</button>
         <span id="vmLoanRepayMsg" style="font-size:.76rem;margin-left:8px"></span>
+        <div id="vmLoanGuarBox" style="margin-top:6px"></div>
       </div>`;
     }
     if(Array.isArray(d.as_lender) && d.as_lender.length){
@@ -12699,7 +12703,107 @@ async function renderVmatch(){
       if(msg) msg.innerHTML=`<span style="color:#4ade80">✅ ${r.paid} 🪙 remboursés${r.status==='repaid'?' · dette soldée':` · reste ${r.remaining}`}</span>`;
       setTimeout(()=>renderVmatch(), 1200);
     };
+    const gu=$('vmLoanGuar'); if(gu) gu.onclick=async ()=>{
+      const gbox=$('vmLoanGuarBox'); if(!gbox) return;
+      if(gbox.dataset.open==='1'){ gbox.innerHTML=''; gbox.dataset.open='0'; return; }
+      gbox.dataset.open='1';
+      let info=null; try { info=await api.koraTransferInfo(); } catch(e){}
+      const targets=(info&&Array.isArray(info.targets))?info.targets:[];
+      if(!targets.length){ gbox.innerHTML='<div class="hint" style="font-size:.76rem">Aucun garant possible.</div>'; return; }
+      gbox.innerHTML=`<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+        <select id="guSel" style="flex:1;min-width:130px;padding:7px">${targets.map(t=>`<option value="${t.id}">${vmEsc(t.name)}</option>`).join('')}</select>
+        <button id="guGo" style="background:var(--transfer);color:#1a1a1a;border:none;border-radius:8px;padding:7px 12px;font-weight:800;cursor:pointer;font-size:.78rem">Proposer</button>
+      </div><div id="guMsg" style="font-size:.76rem;margin-top:4px"></div>`;
+      const guGo=$('guGo'); if(guGo) guGo.onclick=async ()=>{
+        const r=await api.loanGuaranteePropose(parseInt(gu.dataset.id,10), $('guSel').value);
+        const m=$('guMsg');
+        if(r&&r.__error){ if(m) m.innerHTML=`<span style="color:var(--live)">${r.__error}</span>`; return; }
+        if(m) m.innerHTML='<span style="color:#4ade80">✅ Garant proposé — il doit accepter.</span>';
+      };
+    };
   })();
+
+  // Cagnottes : pot de la Ligue (#2) + fonds collectifs (#3).
+  const kp = $('vmKoraPots');
+  if(kp) kp.onclick = async ()=>{
+    const box = $('vmKoraPotsBox'); if(!box) return;
+    if(box.dataset.open==='1'){ box.innerHTML=''; box.dataset.open='0'; return; }
+    box.dataset.open='1'; box.innerHTML='<div class="hint" style="padding:8px">Chargement…</div>';
+    try { await api.leaguePotsAutosettle(); } catch(e){}
+    const pot = await api.leaguePotState();
+    const funds = await api.fundsOpen();
+    let h='<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:10px">';
+    // --- Cagnotte de la Ligue ---
+    h += `<div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin-bottom:6px">🏆 Cagnotte de la Ligue</div>`;
+    if(pot && !pot.__error && pot.league_id){
+      if(pot.i_bet){
+        h += `<div style="font-size:.82rem;margin-bottom:8px">Tu as misé <b>${pot.i_bet} 🪙</b>. Pot actuel : <b>${pot.pot_total|0} 🪙</b> (${pot.contributors|0} miseur${(pot.contributors|0)>1?'s':''}). Le vainqueur rafle le pot (−10%).</div>`;
+      } else {
+        h += `<div style="font-size:.82rem;margin-bottom:6px">Pot actuel : <b>${pot.pot_total|0} 🪙</b>. Mise optionnelle — le vainqueur de la Ligue rafle le pot (−10%).</div>
+          <div style="display:flex;gap:6px;align-items:center;margin-bottom:4px">
+            <input id="lbAmt" type="number" min="1" placeholder="Ma mise (🪙)" style="width:120px;padding:8px">
+            <button id="lbGo" style="background:var(--transfer);color:#1a1a1a;border:none;border-radius:8px;padding:8px 13px;font-weight:800;cursor:pointer">Miser</button>
+          </div>`;
+      }
+    } else {
+      h += `<div class="hint" style="font-size:.8rem;margin-bottom:8px">Aucune Ligue ouverte pour miser.</div>`;
+    }
+    // --- Fonds collectifs ---
+    h += `<div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin:12px 0 6px">🤲 Cagnottes communautaires</div>`;
+    if(Array.isArray(funds) && funds.length){
+      h += funds.map(f=>{
+        const pct = (f.pct!=null)?f.pct:null;
+        const bar = pct!=null ? `<div style="height:6px;background:var(--pitch);border-radius:4px;overflow:hidden;margin:4px 0"><div style="height:100%;width:${pct}%;background:#4ade80"></div></div>` : '';
+        return `<div style="padding:7px 0;border-bottom:1px solid rgba(255,255,255,.04)">
+          <div style="font-size:.82rem"><b>${vmEsc(f.title)}</b> · ${f.raised|0}${f.target?'/'+f.target:''} 🪙${f.beneficiary?` → ${vmEsc(f.beneficiary)}`:''}</div>
+          ${bar}
+          <div style="display:flex;gap:5px;align-items:center;margin-top:3px">
+            <input type="number" min="1" data-fundamt="${f.id}" placeholder="🪙" style="width:78px;padding:6px">
+            <button data-fundgive="${f.id}" style="background:#4ade80;color:#083;border:none;border-radius:8px;padding:6px 11px;font-weight:800;cursor:pointer;font-size:.78rem">Contribuer</button>
+            ${f.is_mine?`<button data-fundclose="${f.id}" style="background:transparent;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:.76rem;cursor:pointer">Clôturer</button>`:''}
+          </div></div>`;
+      }).join('');
+    } else {
+      h += `<div class="hint" style="font-size:.8rem">Aucune cagnotte en cours.</div>`;
+    }
+    // Ouvrir une cagnotte.
+    h += `<div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+      <input id="fnTitle" type="text" maxlength="80" placeholder="Titre d'une nouvelle cagnotte" style="flex:1;min-width:150px;padding:8px">
+      <input id="fnTarget" type="number" min="1" placeholder="Objectif (opt.)" style="width:120px;padding:8px">
+      <button id="fnOpen" style="background:rgba(168,85,247,.2);color:#c99bff;border:1px solid #a855f7;border-radius:8px;padding:8px 13px;font-weight:700;cursor:pointer">Créer</button>
+    </div>
+    <div id="potsResult" style="margin-top:8px"></div></div>`;
+    box.innerHTML = h;
+    const lbGo=$('lbGo'); if(lbGo) lbGo.onclick=async()=>{
+      const a=parseInt(($('lbAmt')||{}).value,10)||0; if(a<=0) return;
+      const r=await api.leagueBet(a);
+      if(r&&r.__error){ $('potsResult').innerHTML=`<span style="color:var(--live)">${r.__error}</span>`; return; }
+      kp.onclick(); kp.onclick();
+    };
+    const fnOpen=$('fnOpen'); if(fnOpen) fnOpen.onclick=async()=>{
+      const t=($('fnTitle')||{}).value||'', tg=parseInt(($('fnTarget')||{}).value,10)||null;
+      if(!t.trim()){ $('potsResult').innerHTML='<span style="color:var(--live)">Donne un titre.</span>'; return; }
+      const r=await api.fundOpen(t, tg, null);
+      if(r&&r.__error){ $('potsResult').innerHTML=`<span style="color:var(--live)">${r.__error}</span>`; return; }
+      kp.onclick(); kp.onclick();
+    };
+    box.querySelectorAll('[data-fundgive]').forEach(b=>b.onclick=async()=>{
+      const id=parseInt(b.dataset.fundgive,10);
+      const a=parseInt((box.querySelector(`[data-fundamt="${id}"]`)||{}).value,10)||0;
+      if(a<=0){ $('potsResult').innerHTML='<span style="color:var(--live)">Indique un montant.</span>'; return; }
+      b.disabled=true;
+      const r=await api.fundContribute(id, a);
+      if(r&&r.__error){ $('potsResult').innerHTML=`<span style="color:var(--live)">${r.__error}</span>`; b.disabled=false; return; }
+      $('potsResult').innerHTML=`<span style="color:#4ade80">✅ Contribution enregistrée.</span>`;
+      setTimeout(()=>{ kp.onclick(); kp.onclick(); }, 800);
+    });
+    box.querySelectorAll('[data-fundclose]').forEach(b=>b.onclick=async()=>{
+      if(!confirm('Clôturer cette cagnotte ?')) return;
+      const r=await api.fundClose(parseInt(b.dataset.fundclose,10));
+      if(r&&r.__error){ $('potsResult').innerHTML=`<span style="color:var(--live)">${r.__error}</span>`; return; }
+      kp.onclick(); kp.onclick();
+    });
+  };
 
   // Demande de Koras / tableau des dons (393).
   const ka = $('vmKoraAsk');
