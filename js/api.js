@@ -2310,6 +2310,17 @@ export async function koraRichRanking(limit = 20) {
   if (error) return { __error: error.message };
   return data ?? [];
 }
+// Transfert de Koras (391) : infos (plafond/frais/destinataires) + envoi.
+export async function koraTransferInfo() {
+  const { data, error } = await sb.rpc('qm_kora_transfer_info');
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function koraTransfer(toId, amount) {
+  const { data, error } = await sb.rpc('qm_kora_transfer', { p_to: toId, p_amount: amount });
+  if (error) return { __error: error.message };
+  return data;
+}
 export async function vmatchCreate(opponentId, eleven) {
   // On cible explicitement la version à jour (4 params → plafond 5 + bonus série),
   // car les anciennes surcharges (2/3 params) gardaient le plafond de 3.
