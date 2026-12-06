@@ -2321,6 +2321,54 @@ export async function koraTransfer(toId, amount) {
   if (error) return { __error: error.message };
   return data;
 }
+// Pari en Koras (392).
+export async function betState(matchId) {
+  const { data, error } = await sb.rpc('qm_bet_state', { p_match: matchId });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function betPropose(matchId, amount) {
+  const { data, error } = await sb.rpc('qm_bet_propose', { p_match: matchId, p_amount: amount });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function betAccept(matchId) {
+  const { data, error } = await sb.rpc('qm_bet_accept', { p_match: matchId });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function betDecline(matchId) {
+  const { data, error } = await sb.rpc('qm_bet_decline', { p_match: matchId });
+  if (error) return { __error: error.message };
+  return data;
+}
+// Demande de Koras (393).
+export async function koraRequestsOpen() {
+  const { data, error } = await sb.rpc('qm_kora_requests_open');
+  if (error) return { __error: error.message };
+  return data ?? [];
+}
+export async function koraRequestOpen(amount, note) {
+  const { data, error } = await sb.rpc('qm_kora_request_open', { p_amount: amount || null, p_note: note || null });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function koraRequestClose(id) {
+  const { data, error } = await sb.rpc('qm_kora_request_close', { p_id: id });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function koraRequestFulfill(id, amount) {
+  const { data, error } = await sb.rpc('qm_kora_request_fulfill', { p_id: id, p_amount: amount });
+  if (error) return { __error: error.message };
+  return data;
+}
+// Historique des transferts (393, #3).
+export async function koraTransferHistory(limit = 30) {
+  const { data, error } = await sb.rpc('qm_kora_transfer_history', { p_limit: limit });
+  if (error) return { __error: error.message };
+  return data;
+}
 export async function vmatchCreate(opponentId, eleven) {
   // On cible explicitement la version à jour (4 params → plafond 5 + bonus série),
   // car les anciennes surcharges (2/3 params) gardaient le plafond de 3.

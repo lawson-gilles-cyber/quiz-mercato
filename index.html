@@ -12332,8 +12332,10 @@ async function renderVmatch(){
         <button id="vmBuyPass" ${canPass?'':'disabled'} style="flex:1;min-width:140px;background:${canPass?'var(--transfer)':'var(--pitch)'};color:${canPass?'#1a1a1a':'var(--muted)'};border:1px solid ${canPass?'var(--transfer)':'var(--line)'};border-radius:8px;padding:8px 12px;font-weight:700;cursor:${canPass?'pointer':'not-allowed'};font-size:.82rem">🎟️ Pass +1 invitation (${passCost})</button>
         <button id="vmBuyJoker" ${canJoker?'':'disabled'} style="flex:1;min-width:140px;background:${canJoker?'rgba(168,85,247,.18)':'var(--pitch)'};color:${canJoker?'#c99bff':'var(--muted)'};border:1px solid ${canJoker?'#a855f7':'var(--line)'};border-radius:8px;padding:8px 12px;font-weight:700;cursor:${canJoker?'pointer':'not-allowed'};font-size:.82rem">🃏 Joker carte ruse (${jokerCost})</button>
         <button id="vmKoraTransfer" ${kora>0?'':'disabled'} style="flex:1;min-width:140px;background:${kora>0?'rgba(74,222,128,.14)':'var(--pitch)'};color:${kora>0?'#4ade80':'var(--muted)'};border:1px solid ${kora>0?'#4ade80':'var(--line)'};border-radius:8px;padding:8px 12px;font-weight:700;cursor:${kora>0?'pointer':'not-allowed'};font-size:.82rem">💸 Transférer des Koras</button>
+        <button id="vmKoraAsk" style="flex:1;min-width:140px;background:rgba(245,197,66,.14);color:var(--transfer);border:1px solid var(--transfer);border-radius:8px;padding:8px 12px;font-weight:700;cursor:pointer;font-size:.82rem">🙏 Demander / Dons</button>
       </div>
       <div id="vmKoraTransferBox"></div>
+      <div id="vmKoraAskBox"></div>
       <div id="vmKoraStatementBox"></div>
       <div id="vmKoraRichBox"></div>
     </div>`;
@@ -12351,6 +12353,7 @@ async function renderVmatch(){
             <button data-vmdecline="${p.id}" style="background:transparent;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer">Refuser</button>
           </div>
         </div>
+        <div id="vmbetin-${p.id}" style="margin-top:8px"></div>
       </div>`).join('');
   }
 
@@ -12403,9 +12406,15 @@ async function renderVmatch(){
   if(outgoing.length){
     html += `<div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin:16px 0 8px">Défis envoyés · en attente</div>`;
     html += outgoing.map(p=>`
-      <div class="card" style="background:var(--pitch);border:1px solid var(--line);border-radius:12px;padding:11px 15px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:10px">
-        <div style="color:var(--muted)">En attente de <b style="color:var(--chalk)">${vmEsc(p.other_name)}</b></div>
-        <button data-vmcancel="${p.id}" style="background:transparent;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:6px 11px;cursor:pointer;font-size:.82rem">Annuler</button>
+      <div class="card" style="background:var(--pitch);border:1px solid var(--line);border-radius:12px;padding:11px 15px;margin-bottom:8px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+          <div style="color:var(--muted)">En attente de <b style="color:var(--chalk)">${vmEsc(p.other_name)}</b></div>
+          <div style="display:flex;gap:6px">
+            <button data-vmbet="${p.id}" style="background:rgba(245,197,66,.14);color:var(--transfer);border:1px solid var(--transfer);border-radius:8px;padding:6px 11px;cursor:pointer;font-size:.82rem">🎲 Pari</button>
+            <button data-vmcancel="${p.id}" style="background:transparent;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:6px 11px;cursor:pointer;font-size:.82rem">Annuler</button>
+          </div>
+        </div>
+        <div id="vmbetbox-${p.id}" style="margin-top:8px"></div>
       </div>`).join('');
   }
 
@@ -12547,7 +12556,7 @@ async function renderVmatch(){
     const rows = await api.koraStatement(40);
     if(rows && rows.__error){ box.innerHTML=`<div class="hint" style="padding:8px">${rows.__error}</div>`; return; }
     if(!rows.length){ box.innerHTML='<div class="hint" style="padding:8px">Aucun mouvement pour l\'instant. Gagne un match virtuel pour ta première pièce 🪙</div>'; return; }
-    const lbl = r => r.reason==='win' ? `Victoire${r.other_team?' contre '+vmEsc(r.other_team):''}` : (r.reason==='pass'?'Achat d\'un Pass':(r.reason==='joker'?'Achat d\'un joker':(r.reason==='league'?'🏆 Ligue de la semaine':(r.reason==='transfer_out'?'💸 Transfert envoyé':(r.reason==='transfer_in'?'💸 Transfert reçu':r.reason)))));
+    const lbl = r => r.reason==='win' ? `Victoire${r.other_team?' contre '+vmEsc(r.other_team):''}` : (r.reason==='pass'?'Achat d\'un Pass':(r.reason==='joker'?'Achat d\'un joker':(r.reason==='league'?'🏆 Ligue de la semaine':(r.reason==='transfer_out'?'💸 Transfert envoyé':(r.reason==='transfer_in'?'💸 Transfert reçu':(r.reason==='bet_stake'?'🎲 Mise de pari':(r.reason==='bet_win'?'🎲 Pari gagné':(r.reason==='bet_refund'?'🎲 Pari remboursé':r.reason))))))));
     box.innerHTML = `<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px;max-height:260px;overflow:auto">${rows.map(r=>{
       const pos = r.delta>0;
       const d = new Date(r.at);
@@ -12615,6 +12624,69 @@ async function renderVmatch(){
     };
   };
 
+  // Demande de Koras / tableau des dons (393).
+  const ka = $('vmKoraAsk');
+  if(ka) ka.onclick = async ()=>{
+    const box = $('vmKoraAskBox'); if(!box) return;
+    if(box.dataset.open==='1'){ box.innerHTML=''; box.dataset.open='0'; return; }
+    box.dataset.open='1'; box.innerHTML='<div class="hint" style="padding:8px">Chargement…</div>';
+    const reqs = await api.koraRequestsOpen();
+    if(reqs && reqs.__error){ box.innerHTML=`<div class="hint" style="padding:8px">${reqs.__error}</div>`; return; }
+    const mine = (reqs||[]).find(r=>r.is_me);
+    const others = (reqs||[]).filter(r=>!r.is_me);
+    let h = '<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:10px">';
+    // Ma demande (ouvrir / fermer).
+    if(mine){
+      h += `<div style="background:rgba(245,197,66,.10);border:1px solid var(--transfer);border-radius:10px;padding:10px 12px;margin-bottom:10px">
+        <div style="font-weight:700;font-size:.84rem">Ta demande est en ligne${mine.amount?` · objectif ${mine.amount} 🪙`:''}</div>
+        <div style="font-size:.76rem;color:var(--muted);margin:3px 0 8px">Reçu : <b>${mine.received|0} 🪙</b>${mine.note?` · « ${vmEsc(mine.note)} »`:''}</div>
+        <button id="kaClose" data-id="${mine.id}" style="background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:6px 12px;font-size:.78rem;cursor:pointer">Fermer ma demande</button>
+      </div>`;
+    } else {
+      h += `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+        <input id="kaAmt" type="number" min="1" placeholder="Objectif (option.)" style="width:130px;padding:8px">
+        <input id="kaNote" type="text" maxlength="140" placeholder="Un mot (ex. pour un Pass)" style="flex:1;min-width:150px;padding:8px">
+        <button id="kaOpen" class="btn" style="background:var(--transfer);color:#1a1a1a;border:none;border-radius:8px;padding:8px 14px;font-weight:800;cursor:pointer">Publier ma demande</button>
+      </div>`;
+    }
+    // Demandes des autres (répondre = don).
+    if(others.length){
+      h += `<div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin:6px 0">Demandes de la communauté</div>`;
+      h += others.map(r=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.04)">
+        <div style="font-size:.82rem"><b>${vmEsc(r.manager)}</b>${r.amount?` · ${r.received|0}/${r.amount} 🪙`:` · ${r.received|0} 🪙 reçus`}${r.note?`<div style="font-size:.72rem;color:var(--muted)">« ${vmEsc(r.note)} »</div>`:''}</div>
+        <div style="display:flex;gap:5px;align-items:center">
+          <input type="number" min="1" data-kagive-amt="${r.id}" placeholder="Koras" style="width:78px;padding:6px">
+          <button data-kagive="${r.id}" style="background:#4ade80;color:#083;border:none;border-radius:8px;padding:6px 11px;font-weight:800;cursor:pointer;font-size:.78rem">Donner</button>
+        </div>
+      </div>`).join('');
+    } else if(!mine){
+      h += '<div class="hint" style="padding:6px 0;font-size:.8rem">Aucune demande en cours.</div>';
+    }
+    h += '<div id="kaResult" style="margin-top:8px"></div></div>';
+    box.innerHTML = h;
+    const ko=$('kaOpen'); if(ko) ko.onclick=async ()=>{
+      const amt=parseInt(($('kaAmt')||{}).value,10)||null, note=($('kaNote')||{}).value||'';
+      const r=await api.koraRequestOpen(amt, note);
+      if(r&&r.__error){ $('kaResult').innerHTML=`<span style="color:var(--live)">${r.__error}</span>`; return; }
+      ka.onclick(); ka.onclick(); // referme/réouvre pour rafraîchir
+    };
+    const kc=$('kaClose'); if(kc) kc.onclick=async ()=>{
+      const r=await api.koraRequestClose(parseInt(kc.dataset.id,10));
+      if(r&&r.__error){ $('kaResult').innerHTML=`<span style="color:var(--live)">${r.__error}</span>`; return; }
+      ka.onclick(); ka.onclick();
+    };
+    box.querySelectorAll('[data-kagive]').forEach(b=>b.onclick=async ()=>{
+      const id=parseInt(b.dataset.kagive,10);
+      const amt=parseInt((box.querySelector(`[data-kagive-amt="${id}"]`)||{}).value,10)||0;
+      if(amt<=0){ $('kaResult').innerHTML='<span style="color:var(--live)">Indique un montant.</span>'; return; }
+      b.disabled=true;
+      const r=await api.koraRequestFulfill(id, amt);
+      if(r&&r.__error){ $('kaResult').innerHTML=`<span style="color:var(--live)">${r.__error}</span>`; b.disabled=false; return; }
+      $('kaResult').innerHTML=`<span style="color:#4ade80">✅ Don envoyé (${r.gave_net} 🪙 reçus par le demandeur).</span>`;
+      setTimeout(()=>renderVmatch(), 1200);
+    });
+  };
+
   const osel = $('vmOpponent');
   if(osel){
     const showH2H = async ()=>{
@@ -12639,6 +12711,59 @@ async function renderVmatch(){
     if(!confirm('Annuler ce défi ?')) return;
     const r = await api.vmatchCancel(b.dataset.vmcancel);
     if(r&&r.__error){ alert(r.__error); return; } renderVmatch();
+  });
+  // Pari (392) — côté lanceur : proposer / voir l'état.
+  body.querySelectorAll('[data-vmbet]').forEach(b=>b.onclick=async()=>{
+    const mid=b.dataset.vmbet, box=$('vmbetbox-'+mid); if(!box) return;
+    if(box.dataset.open==='1'){ box.innerHTML=''; box.dataset.open='0'; return; }
+    box.dataset.open='1';
+    const st=await api.betState(mid);
+    if(st && st.status==='proposed'){
+      box.innerHTML=`<div style="font-size:.8rem;color:var(--muted)">Pari proposé : <b>${st.amount} 🪙</b> — en attente de la réponse de ton adversaire.</div>`;
+      return;
+    }
+    if(st && st.status==='locked'){
+      box.innerHTML=`<div style="font-size:.8rem;color:#4ade80">Pari verrouillé : <b>${st.amount} 🪙</b> de chaque côté. Réglé à la fin du match (nul = remboursé).</div>`;
+      return;
+    }
+    box.innerHTML=`<div style="display:flex;gap:6px;align-items:center">
+      <input id="vmbetamt-${mid}" type="number" min="1" placeholder="Mise (🪙)" style="width:110px;padding:7px">
+      <button id="vmbetgo-${mid}" style="background:var(--transfer);color:#1a1a1a;border:none;border-radius:8px;padding:7px 12px;font-weight:800;cursor:pointer;font-size:.8rem">Proposer</button>
+      <span style="font-size:.72rem;color:var(--muted)">débité à l'acceptation · −10% sur le gain</span></div>`;
+    const go=$('vmbetgo-'+mid); if(go) go.onclick=async()=>{
+      const amt=parseInt(($('vmbetamt-'+mid)||{}).value,10)||0;
+      if(amt<=0){ return; }
+      go.disabled=true;
+      const r=await api.betPropose(mid, amt);
+      if(r&&r.__error){ box.innerHTML=`<div style="color:var(--live);font-size:.8rem">${r.__error}</div>`; return; }
+      box.innerHTML=`<div style="font-size:.8rem;color:var(--muted)">Pari proposé : <b>${amt} 🪙</b> — en attente de ton adversaire.</div>`;
+    };
+  });
+  // Pari (392) — côté adversaire : afficher accepter/refuser si un pari est proposé.
+  incoming.forEach(async p=>{
+    const box=$('vmbetin-'+p.id); if(!box) return;
+    const st=await api.betState(p.id);
+    if(!st) return;
+    if(st.status==='proposed' && st.i_accept){
+      box.innerHTML=`<div style="background:rgba(245,197,66,.10);border:1px solid var(--transfer);border-radius:9px;padding:8px 10px">
+        <div style="font-size:.82rem;margin-bottom:6px">🎲 <b>${vmEsc(p.other_name)}</b> te propose un pari de <b>${st.amount} 🪙</b> (vainqueur rafle le double −10% ; nul = remboursé).</div>
+        <div style="display:flex;gap:6px">
+          <button id="vmbetacc-${p.id}" style="background:#4ade80;color:#083;border:none;border-radius:8px;padding:6px 12px;font-weight:800;cursor:pointer;font-size:.8rem">Accepter le pari</button>
+          <button id="vmbetref-${p.id}" style="background:transparent;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer;font-size:.8rem">Refuser le pari</button>
+        </div></div>`;
+      const acc=$('vmbetacc-'+p.id); if(acc) acc.onclick=async()=>{
+        acc.disabled=true; const r=await api.betAccept(p.id);
+        if(r&&r.__error){ alert(r.__error); acc.disabled=false; return; }
+        box.innerHTML=`<div style="font-size:.82rem;color:#4ade80">Pari verrouillé : ${st.amount} 🪙 de chaque côté.</div>`;
+      };
+      const ref=$('vmbetref-'+p.id); if(ref) ref.onclick=async()=>{
+        const r=await api.betDecline(p.id);
+        if(r&&r.__error){ alert(r.__error); return; }
+        box.innerHTML=`<div style="font-size:.78rem;color:var(--muted)">Pari refusé — le défi reste jouable sans mise.</div>`;
+      };
+    } else if(st.status==='locked'){
+      box.innerHTML=`<div style="font-size:.8rem;color:#4ade80">🎲 Pari en jeu : ${st.amount} 🪙 de chaque côté.</div>`;
+    }
   });
   body.querySelectorAll('[data-vmview]').forEach(b=>b.onclick=()=>showMatchSheet(b.dataset.vmview));
   body.querySelectorAll('[data-vmrematch]').forEach(b=>b.onclick=async()=>{
