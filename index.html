@@ -12325,15 +12325,18 @@ async function renderVmatch(){
         </div>
         <div style="display:flex;gap:6px">
           <button id="vmKoraRich" title="Plus riches" style="background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:6px 10px;font-size:.78rem;cursor:pointer">🏆 Plus riches</button>
+          <button id="vmKoraBlack" title="Marché noir" style="background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:6px 10px;font-size:.78rem;cursor:pointer">🕶️ Marché noir</button>
           <button id="vmKoraStatement" title="Relevé" style="background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:6px 10px;font-size:.78rem;cursor:pointer">📜 Relevé</button>
         </div>
       </div>
+      <div id="vmKoraBlackBox"></div>
       <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
         <button id="vmBuyPass" ${canPass?'':'disabled'} style="flex:1;min-width:140px;background:${canPass?'var(--transfer)':'var(--pitch)'};color:${canPass?'#1a1a1a':'var(--muted)'};border:1px solid ${canPass?'var(--transfer)':'var(--line)'};border-radius:8px;padding:8px 12px;font-weight:700;cursor:${canPass?'pointer':'not-allowed'};font-size:.82rem">🎟️ Pass +1 invitation (${passCost})</button>
         <button id="vmBuyJoker" ${canJoker?'':'disabled'} style="flex:1;min-width:140px;background:${canJoker?'rgba(168,85,247,.18)':'var(--pitch)'};color:${canJoker?'#c99bff':'var(--muted)'};border:1px solid ${canJoker?'#a855f7':'var(--line)'};border-radius:8px;padding:8px 12px;font-weight:700;cursor:${canJoker?'pointer':'not-allowed'};font-size:.82rem">🃏 Joker carte ruse (${jokerCost})</button>
         <button id="vmKoraTransfer" ${kora>0?'':'disabled'} style="flex:1;min-width:140px;background:${kora>0?'rgba(74,222,128,.14)':'var(--pitch)'};color:${kora>0?'#4ade80':'var(--muted)'};border:1px solid ${kora>0?'#4ade80':'var(--line)'};border-radius:8px;padding:8px 12px;font-weight:700;cursor:${kora>0?'pointer':'not-allowed'};font-size:.82rem">💸 Transférer des Koras</button>
         <button id="vmKoraAsk" style="flex:1;min-width:140px;background:rgba(245,197,66,.14);color:var(--transfer);border:1px solid var(--transfer);border-radius:8px;padding:8px 12px;font-weight:700;cursor:pointer;font-size:.82rem">🙏 Demander / Dons</button>
       </div>
+      <div id="vmDebtBox"></div>
       <div id="vmKoraTransferBox"></div>
       <div id="vmKoraAskBox"></div>
       <div id="vmKoraStatementBox"></div>
@@ -12556,7 +12559,7 @@ async function renderVmatch(){
     const rows = await api.koraStatement(40);
     if(rows && rows.__error){ box.innerHTML=`<div class="hint" style="padding:8px">${rows.__error}</div>`; return; }
     if(!rows.length){ box.innerHTML='<div class="hint" style="padding:8px">Aucun mouvement pour l\'instant. Gagne un match virtuel pour ta première pièce 🪙</div>'; return; }
-    const lbl = r => r.reason==='win' ? `Victoire${r.other_team?' contre '+vmEsc(r.other_team):''}` : (r.reason==='pass'?'Achat d\'un Pass':(r.reason==='joker'?'Achat d\'un joker':(r.reason==='league'?'🏆 Ligue de la semaine':(r.reason==='transfer_out'?'💸 Transfert envoyé':(r.reason==='transfer_in'?'💸 Transfert reçu':(r.reason==='bet_stake'?'🎲 Mise de pari':(r.reason==='bet_win'?'🎲 Pari gagné':(r.reason==='bet_refund'?'🎲 Pari remboursé':r.reason))))))));
+    const lbl = r => r.reason==='win' ? `Victoire${r.other_team?' contre '+vmEsc(r.other_team):''}` : (r.reason==='pass'?'Achat d\'un Pass':(r.reason==='joker'?'Achat d\'un joker':(r.reason==='league'?'🏆 Ligue de la semaine':(r.reason==='transfer_out'?'💸 Transfert envoyé':(r.reason==='transfer_in'?'💸 Transfert reçu':(r.reason==='bet_stake'?'🎲 Mise de pari':(r.reason==='bet_win'?'🎲 Pari gagné':(r.reason==='bet_refund'?'🎲 Pari remboursé':(r.reason==='loan_out'?'📄 Prêt accordé':(r.reason==='loan_in'?'📄 Prêt reçu':(r.reason==='loan_repay'?'📄 Remboursement':(r.reason==='loan_collect'?'📄 Dette récupérée':r.reason)))))))))));
     box.innerHTML = `<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px;max-height:260px;overflow:auto">${rows.map(r=>{
       const pos = r.delta>0;
       const d = new Date(r.at);
@@ -12605,7 +12608,16 @@ async function renderVmatch(){
         </div>
         <div id="ktPreview" style="font-size:.74rem;color:var(--muted);margin-top:6px"></div>
         <div id="ktResult" style="margin-top:6px"></div>
-      </div>`;
+        <div style="border-top:1px dashed var(--line);margin-top:10px;padding-top:10px">
+          <div style="font-size:.76rem;color:var(--muted);margin-bottom:6px">📄 <b>Prêter</b> (sans commission, à rembourser). Au-delà de l'échéance, les dépenses de l'emprunteur sont bloquées jusqu'au paiement.</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <select id="klTo" style="flex:1;min-width:140px;padding:9px">${targets.map(t=>`<option value="${t.id}">${vmEsc(t.name)}</option>`).join('')}</select>
+            <input id="klAmt" type="number" min="1" placeholder="Koras" style="width:90px;padding:9px">
+            <input id="klDays" type="number" min="1" max="30" value="3" title="jours" style="width:64px;padding:9px">
+            <button id="klGo" style="background:var(--transfer);color:#1a1a1a;border:none;border-radius:8px;padding:9px 14px;font-weight:800;cursor:pointer">Prêter</button>
+          </div>
+          <div id="klResult" style="font-size:.76rem;margin-top:6px"></div>
+        </div>`;
     const amt=$('ktAmt'), prev=$('ktPreview');
     const refresh=()=>{ const a=parseInt(amt.value,10)||0; if(a>0){ const net=a-Math.floor(a*(info.fee_rate||0)); prev.innerHTML=`Le destinataire recevra <b style="color:#4ade80">${net} 🪙</b> (commission ${Math.floor(a*(info.fee_rate||0))}).`; } else prev.innerHTML=''; };
     if(amt) amt.oninput=refresh;
@@ -12622,7 +12634,72 @@ async function renderVmatch(){
       res.innerHTML=`<span style="color:#4ade80">✅ ${r.received} 🪙 envoyés à ${vmEsc(r.to)} (commission ${r.fee}). Nouveau solde : ${r.my_balance} 🪙.</span>`;
       setTimeout(()=>renderVmatch(), 1200);
     };
+    const klGo=$('klGo'); if(klGo) klGo.onclick=async ()=>{
+      const to=$('klTo').value, a=parseInt(($('klAmt')||{}).value,10)||0, days=parseInt(($('klDays')||{}).value,10)||3;
+      const res=$('klResult');
+      if(!to || a<=0){ res.innerHTML='<span style="color:var(--live)">Choisis un emprunteur et un montant.</span>'; return; }
+      const name=$('klTo').selectedOptions[0]?.textContent||'';
+      if(!confirm(`Prêter ${a} Koras à ${name}, à rembourser sous ${days} jour(s) ?`)) return;
+      klGo.disabled=true;
+      const r=await api.koraLoanGrant(to, a, days);
+      if(r&&r.__error){ res.innerHTML=`<span style="color:var(--live)">${r.__error}</span>`; klGo.disabled=false; return; }
+      res.innerHTML=`<span style="color:#4ade80">✅ Prêt de ${r.amount} 🪙 accordé à ${vmEsc(r.borrower)}.</span>`;
+      setTimeout(()=>renderVmatch(), 1200);
+    };
   };
+
+  // Classement marché noir (394).
+  const kb = $('vmKoraBlack');
+  if(kb) kb.onclick = async ()=>{
+    const box = $('vmKoraBlackBox'); if(!box) return;
+    if(box.dataset.open==='1'){ box.innerHTML=''; box.dataset.open='0'; return; }
+    box.dataset.open='1'; box.innerHTML='<div class="hint" style="padding:8px">Chargement…</div>';
+    const d = await api.koraBlackMarket(8);
+    if(!d || d.__error){ box.innerHTML=`<div class="hint" style="padding:8px">${(d&&d.__error)||'Indisponible.'}</div>`; return; }
+    const col=(title,arr,unit)=>{
+      const rows=(arr||[]).slice(0,8).map((r,i)=>`<div style="display:flex;justify-content:space-between;font-size:.76rem;padding:2px 0;${r.is_me?'color:var(--transfer);font-weight:700':''}"><span>${i+1}. ${vmEsc(r.manager||'')}</span><span style="font-weight:700">${r.score|0}${unit||''}</span></div>`).join('')||'<div style="font-size:.74rem;color:var(--muted)">—</div>';
+      return `<div style="flex:1;min-width:150px"><div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:800;margin-bottom:3px">${title}</div>${rows}</div>`;
+    };
+    const bg=d.badges||{};
+    box.innerHTML=`<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:10px">
+      <div style="font-size:.78rem;color:var(--muted);margin-bottom:8px">🏅 ${bg.mecene?`<b>Mécène</b> : ${vmEsc(bg.mecene)}`:''}${bg.flambeur?` · <b>Flambeur</b> : ${vmEsc(bg.flambeur)}`:''}${bg.renard?` · <b>Renard</b> : ${vmEsc(bg.renard)}`:''}</div>
+      <div style="display:flex;gap:14px;flex-wrap:wrap">
+        ${col('🤝 Mécènes (donné)',d.donors,' 🪙')}
+        ${col('🎲 Flambeurs (net paris)',d.bettors,' 🪙')}
+        ${col('🆘 Renfloués (reçu)',d.rescued,' 🪙')}
+      </div></div>`;
+  };
+
+  // Dette / prêts (395) : bandeau + remboursement.
+  (async ()=>{
+    const box = $('vmDebtBox'); if(!box) return;
+    try { await api.koraLoansAutosettle(); } catch(e){}
+    const d = await api.koraLoanMine();
+    if(!d || d.__error) return;
+    let h='';
+    if(d.as_borrower){
+      const b=d.as_borrower;
+      const due=new Date(b.due_at).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'});
+      h += `<div style="margin-top:10px;background:${b.overdue?'rgba(224,87,74,.12)':'rgba(245,197,66,.10)'};border:1px solid ${b.overdue?'var(--live,#e0574a)':'var(--transfer)'};border-radius:10px;padding:10px 12px">
+        <div style="font-weight:800;font-size:.84rem">${b.overdue?'⛔ Dette en retard':'📄 Dette en cours'} envers ${vmEsc(b.lender)}</div>
+        <div style="font-size:.76rem;color:var(--muted);margin:3px 0 8px">Reste dû : <b>${b.outstanding} 🪙</b> · échéance ${due}${b.overdue?' · <b style="color:var(--live)">tes dépenses sont bloquées jusqu\'au paiement</b>':''}</div>
+        <button id="vmLoanRepay" data-id="${b.id}" style="background:#4ade80;color:#083;border:none;border-radius:8px;padding:7px 13px;font-weight:800;cursor:pointer;font-size:.8rem">Rembourser (${b.outstanding} 🪙)</button>
+        <span id="vmLoanRepayMsg" style="font-size:.76rem;margin-left:8px"></span>
+      </div>`;
+    }
+    if(Array.isArray(d.as_lender) && d.as_lender.length){
+      h += `<div style="margin-top:8px;font-size:.76rem;color:var(--muted)">Tu as prêté : ${d.as_lender.map(l=>`<b>${vmEsc(l.borrower)}</b> doit ${l.outstanding} 🪙${l.overdue?' ⏰':''}`).join(' · ')}</div>`;
+    }
+    box.innerHTML = h;
+    const rp=$('vmLoanRepay'); if(rp) rp.onclick=async ()=>{
+      rp.disabled=true;
+      const r=await api.koraLoanRepay(parseInt(rp.dataset.id,10), null);
+      const msg=$('vmLoanRepayMsg');
+      if(r&&r.__error){ if(msg) msg.innerHTML=`<span style="color:var(--live)">${r.__error}</span>`; rp.disabled=false; return; }
+      if(msg) msg.innerHTML=`<span style="color:#4ade80">✅ ${r.paid} 🪙 remboursés${r.status==='repaid'?' · dette soldée':` · reste ${r.remaining}`}</span>`;
+      setTimeout(()=>renderVmatch(), 1200);
+    };
+  })();
 
   // Demande de Koras / tableau des dons (393).
   const ka = $('vmKoraAsk');

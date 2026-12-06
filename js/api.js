@@ -2369,6 +2369,33 @@ export async function koraTransferHistory(limit = 30) {
   if (error) return { __error: error.message };
   return data;
 }
+// Classement marché noir (394).
+export async function koraBlackMarket(limit = 10) {
+  const { data, error } = await sb.rpc('qm_kora_black_market', { p_limit: limit });
+  if (error) return { __error: error.message };
+  return data;
+}
+// Prêt / dette (395).
+export async function koraLoanMine() {
+  const { data, error } = await sb.rpc('qm_kora_loan_mine');
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function koraLoanGrant(borrowerId, amount, days = 3) {
+  const { data, error } = await sb.rpc('qm_kora_loan_grant', { p_borrower: borrowerId, p_amount: amount, p_days: days });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function koraLoanRepay(loanId, amount = null) {
+  const { data, error } = await sb.rpc('qm_kora_loan_repay', { p_loan: loanId, p_amount: amount });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function koraLoansAutosettle() {
+  const { data, error } = await sb.rpc('qm_kora_loans_autosettle_all');
+  if (error) return { __error: error.message };
+  return data;
+}
 export async function vmatchCreate(opponentId, eleven) {
   // On cible explicitement la version à jour (4 params → plafond 5 + bonus série),
   // car les anciennes surcharges (2/3 params) gardaient le plafond de 3.
