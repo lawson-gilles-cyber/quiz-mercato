@@ -2645,6 +2645,12 @@ export async function ransomSetEnabled(on) {
   if (error) return { __error: error.message };
   return data;
 }
+// Admin (389) : dotation (delta>0) ou malus (delta<0) en Koras.
+export async function adminKoraGrant(managerId, delta, reason) {
+  const { data, error } = await sb.rpc('qm_admin_kora_grant', { p_manager: managerId, p_delta: delta, p_reason: reason || null });
+  if (error) return { __error: error.message };
+  return data;
+}
 // Rachat ouvert à tous (379) : lancer, cibles, recruter son duo.
 export async function ransomLay(hostageId, foe2Id, cost = 50) {
   const { data, error } = await sb.rpc('qm_ransom_lay', { p_hostage: hostageId, p_foe2: foe2Id, p_cost: cost });

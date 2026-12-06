@@ -1445,6 +1445,19 @@
       <div id="malusResult" style="margin-top:6px"></div>
     </div>
 
+    <!-- Dotation / malus en KORAS (389) -->
+    <div style="padding-top:16px;border-top:1px solid var(--line)">
+      <label data-ic="coin">🪙 Dotation / malus en Koras</label>
+      <p class="hint" style="margin:4px 0 8px">Créditer ou retirer des <b>Koras</b> à un manager (monnaie des matchs virtuels, distincte du budget M€). Montant <b>positif = dotation</b>, <b>négatif = malus</b>. Un malus ne peut pas descendre le solde sous 0. Tracé dans l'historique des Koras (<code>admin_grant</code> / <code>admin_malus</code>) ; non ponctionné par la Dîme.</p>
+      <div class="row c3" style="margin-top:6px;margin-bottom:6px">
+        <div><select id="kg_manager"><option value="">— manager —</option></select></div>
+        <div><input id="kg_amount" type="number" step="1" placeholder="Koras (+ dotation / − malus)"></div>
+        <div><button class="btn-primary" id="btnKoraGrant" style="width:100%">Appliquer</button></div>
+      </div>
+      <div style="margin-bottom:6px"><input id="kg_reason" type="text" placeholder="Motif (optionnel, ex. récompense tournoi / sanction)" style="width:100%"></div>
+      <div id="koraGrantResult" style="margin-top:6px"></div>
+    </div>
+
     <!-- Exempter de la taxe d'entrée -->
     <div style="padding-top:16px;border-top:1px solid var(--line)">
       <label>Exempter un manager de la taxe d'entrée (3 M€) sur une enchère</label>
@@ -3054,6 +3067,7 @@ async function loadAdminTools(){
   $('ex_manager').innerHTML = mgrOpts;
   $('sb_manager').innerHTML = mgrOpts;
   if($('ml_manager')) $('ml_manager').innerHTML = mgrOpts;
+  if($('kg_manager')) $('kg_manager').innerHTML = mgrOpts;
   if($('asg_manager')) $('asg_manager').innerHTML = mgrOpts;
 
   // Enchères ouvertes (exemption de taxe + annulation).
@@ -3096,6 +3110,24 @@ if($('btnMalus')) $('btnMalus').onclick = async ()=>{
   showMsg($('malusResult'), `Malus de ${m} M€ appliqué à ${label}.`, true);
   $('ml_amount').value=''; $('ml_reason').value='';
   loadBonusTrace(); loadAdminActions();
+};
+
+if($('btnKoraGrant')) $('btnKoraGrant').onclick = async ()=>{
+  const mgr = $('kg_manager').value;
+  const k = parseInt($('kg_amount').value, 10);
+  if(!mgr) return showMsg($('koraGrantResult'),'Choisis un manager.');
+  if(isNaN(k) || k===0) return showMsg($('koraGrantResult'),'Indique un nombre de Koras non nul (+ dotation / − malus).');
+  const reason = $('kg_reason').value.trim() || null;
+  const label = $('kg_manager').selectedOptions[0].textContent;
+  const verbe = k>0 ? `Créditer ${k} Koras à` : `Retirer ${Math.abs(k)} Koras à`;
+  if(!confirm(`${verbe} ${label} ?${reason?'\n\nMotif : '+reason:''}\n\nCette opération est tracée.`)) return;
+  const r = await api.adminKoraGrant(mgr, k, reason);
+  if(r && r.__error) return showMsg($('koraGrantResult'), r.__error);
+  const applied = (r && typeof r.delta==='number') ? r.delta : k;
+  const bal = (r && typeof r.balance==='number') ? ` — nouveau solde : ${r.balance} 🪙` : '';
+  showMsg($('koraGrantResult'), `${applied>0?'+':''}${applied} Koras appliqués à ${label}${bal}.`, true);
+  $('kg_amount').value=''; $('kg_reason').value='';
+  loadAdminActions();
 };
 
 $('btnExemptTax').onclick = async ()=>{
