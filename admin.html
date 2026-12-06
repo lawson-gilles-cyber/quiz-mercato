@@ -1182,6 +1182,18 @@
     </div>
   </div>
 
+  <!-- Prise d'otage : suspension / réactivation (388) -->
+  <h2 data-ic="lock">🔒 Prise d'otage</h2>
+  <div class="card" style="margin-bottom:14px">
+    <p class="hint" style="margin-bottom:12px">Interrupteur global de la <b>prise d'otage</b> (Le Rachat). Quand elle est <b>suspendue</b>, plus aucun manager ne peut en lancer une nouvelle (le bouton est grisé côté app, et le serveur refuse). Les prises d'otage <b>déjà en cours continuent</b> normalement — l'otage peut toujours se libérer.</p>
+    <div id="ransomAdminState" style="margin-bottom:12px;font-family:'Space Mono';font-size:.9rem"></div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <button class="btn-primary btn-sm" id="btnRansomEnable">Réactiver</button>
+      <button class="btn-ghost btn-sm" id="btnRansomSuspend" style="color:var(--live)">Suspendre</button>
+      <span id="ransomAdminMsg" class="hint" style="font-size:.82rem"></span>
+    </div>
+  </div>
+
   <!-- Draft -->
   <h2 data-ic="target">Draft de début de saison</h2>
   <div class="card" style="margin-bottom:14px">
@@ -1849,7 +1861,7 @@ async function refreshGate(){
   $('gate').classList.add('hidden'); $('console').classList.remove('hidden');
   maybeShowWelcome();
   makeSectionsCollapsible();   // replie chaque section (demande d'Audrey)
-  loadPhase(); loadPlayers(); loadProposals(); loadScheduled(); loadTransactions(); loadBonusSettings(); loadBonusTrace(); loadTheme(); loadReleases(); loadMatchdays(); loadTestPhase(); loadResumeDate(); loadCoaches(); loadDelegates(); loadScoringMatchdays(); loadWindows(); loadMarketDates(); loadQuizAdmin(); loadDailyQuizState(); loadAwards(); loadInjuries(); loadAdminTools(); loadRanking(); loadSquadControl(); loadRetired(); loadDirectTest(); loadOverview(); loadFinance(); loadProposalHistory(); loadTradesHistory(); loadSeasons(); loadDivisions(); loadChallenges(); loadBaremes(); loadMuteList(); loadDeleteManagerSelect(); loadPronos(); loadMatchPronos(); loadPlayerNotes(); loadUnavail(); initUnavailPicker(); loadPolls(); loadVtournament(); loadVmwin(); loadAnalytics(); loadDraftAdmin(); renderAdminFaq(); loadAnnonce(); loadHonor(); loadThanks(); loadAdminActions(); loadHealth(); loadConseilAdmin(); loadScoutLock(); loadClosedAuctions();
+  loadPhase(); loadPlayers(); loadProposals(); loadScheduled(); loadTransactions(); loadBonusSettings(); loadBonusTrace(); loadTheme(); loadReleases(); loadMatchdays(); loadTestPhase(); loadResumeDate(); loadCoaches(); loadDelegates(); loadScoringMatchdays(); loadWindows(); loadMarketDates(); loadQuizAdmin(); loadDailyQuizState(); loadAwards(); loadInjuries(); loadAdminTools(); loadRanking(); loadSquadControl(); loadRetired(); loadDirectTest(); loadOverview(); loadFinance(); loadProposalHistory(); loadTradesHistory(); loadSeasons(); loadDivisions(); loadChallenges(); loadBaremes(); loadMuteList(); loadDeleteManagerSelect(); loadPronos(); loadMatchPronos(); loadPlayerNotes(); loadUnavail(); initUnavailPicker(); loadPolls(); loadVtournament(); loadVmwin(); loadRansomAdmin(); loadAnalytics(); loadDraftAdmin(); renderAdminFaq(); loadAnnonce(); loadHonor(); loadThanks(); loadAdminActions(); loadHealth(); loadConseilAdmin(); loadScoutLock(); loadClosedAuctions();
 }
 
 // Organise les sections (<h2> + contenu) en ONGLETS thématiques, pour ne
@@ -1871,7 +1883,7 @@ const ADMIN_TABS = [
       "Supprimer un manager","Suspendre le dénichement","Récompenses de fin de saison"] },
   { id:'jeu', label:'🎮 Jeu & animations', titles:[
       "Journées & Compositions","Notes des joueurs — par journée","Pronostics — matchs","Pronostics",
-      "Défis & objectifs","Sondages de ligue","🏆 Tournoi (coupe éclair)","⏳ Fenêtre des matchs virtuels","Draft"] },
+      "Défis & objectifs","Sondages de ligue","🏆 Tournoi (coupe éclair)","⏳ Fenêtre des matchs virtuels","Prise d'otage","Draft"] },
   { id:'config', label:'🎛️ Config', titles:[
       "Éditeur de barèmes","Barèmes","Bonus & Quiz","Apparence du site","Export","Récap de journée"] },
   { id:'aide', label:'❓ Aide', titles:[
@@ -5380,6 +5392,35 @@ if($('btnVmwinClose')) $('btnVmwinClose').onclick = async ()=>{
   if(r&&r.__error) return showMsg($('vmwinMsg'), r.__error, false);
   showMsg($('vmwinMsg'), 'Matchs virtuels fermés.', true);
   loadVmwin();
+};
+
+// ---------- Prise d'otage : suspension / réactivation (388) ----------
+async function loadRansomAdmin(){
+  const el=$('ransomAdminState'); if(!el) return;
+  let on=true;
+  try { on = await api.appFlag('ransom_enabled', true); }
+  catch(e){ el.innerHTML='<span class="hint">Passe le script 388 pour activer cette section.</span>'; return; }
+  if(on){
+    el.innerHTML = `<span style="color:#4ade80">● ACTIVE</span> — les managers peuvent lancer des prises d'otage.`;
+  } else {
+    el.innerHTML = `<span style="color:var(--live)">● SUSPENDUE</span> — aucun nouveau lancement possible (les prises en cours continuent).`;
+  }
+  const be=$('btnRansomEnable'), bs=$('btnRansomSuspend');
+  if(be) be.disabled = on;      // déjà active → rien à réactiver
+  if(bs) bs.disabled = !on;     // déjà suspendue → rien à suspendre
+}
+if($('btnRansomSuspend')) $('btnRansomSuspend').onclick = async ()=>{
+  if(!confirm('Suspendre la prise d\'otage ? Les managers ne pourront plus en lancer. Les prises en cours continuent.')) return;
+  const r = await api.ransomSetEnabled(false);
+  if(r&&r.__error) return showMsg($('ransomAdminMsg'), r.__error, false);
+  showMsg($('ransomAdminMsg'), 'Prise d\'otage suspendue.', true);
+  loadRansomAdmin();
+};
+if($('btnRansomEnable')) $('btnRansomEnable').onclick = async ()=>{
+  const r = await api.ransomSetEnabled(true);
+  if(r&&r.__error) return showMsg($('ransomAdminMsg'), r.__error, false);
+  showMsg($('ransomAdminMsg'), 'Prise d\'otage réactivée.', true);
+  loadRansomAdmin();
 };
 
 // ---------- Draft (admin) ----------

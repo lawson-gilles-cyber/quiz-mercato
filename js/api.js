@@ -2639,6 +2639,12 @@ export async function appFlag(key, dflt = true) {
   if (error) return dflt;              // en cas d'échec, on retombe sur le défaut
   return data;
 }
+// Admin (388) : suspendre / réactiver la prise d'otage.
+export async function ransomSetEnabled(on) {
+  const { data, error } = await sb.rpc('qm_ransom_set_enabled', { p_on: !!on });
+  if (error) return { __error: error.message };
+  return data;
+}
 // Rachat ouvert à tous (379) : lancer, cibles, recruter son duo.
 export async function ransomLay(hostageId, foe2Id, cost = 50) {
   const { data, error } = await sb.rpc('qm_ransom_lay', { p_hostage: hostageId, p_foe2: foe2Id, p_cost: cost });
