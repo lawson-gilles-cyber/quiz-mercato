@@ -12327,8 +12327,10 @@ async function renderVmatch(){
           <button id="vmKoraRich" title="Plus riches" style="background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:6px 10px;font-size:.78rem;cursor:pointer">🏆 Plus riches</button>
           <button id="vmKoraBlack" title="Marché noir" style="background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:6px 10px;font-size:.78rem;cursor:pointer">🕶️ Marché noir</button>
           <button id="vmKoraStatement" title="Relevé" style="background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:6px 10px;font-size:.78rem;cursor:pointer">📜 Relevé</button>
+          <button id="vmKoraShop" title="Boutique" style="background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:6px 10px;font-size:.78rem;cursor:pointer">🛒 Boutique</button>
         </div>
       </div>
+      <div id="vmKoraShopBox"></div>
       <div id="vmKoraBlackBox"></div>
       <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
         <button id="vmBuyPass" ${canPass?'':'disabled'} style="flex:1;min-width:140px;background:${canPass?'var(--transfer)':'var(--pitch)'};color:${canPass?'#1a1a1a':'var(--muted)'};border:1px solid ${canPass?'var(--transfer)':'var(--line)'};border-radius:8px;padding:8px 12px;font-weight:700;cursor:${canPass?'pointer':'not-allowed'};font-size:.82rem">🎟️ Pass +1 invitation (${passCost})</button>
@@ -12561,7 +12563,7 @@ async function renderVmatch(){
     const rows = await api.koraStatement(40);
     if(rows && rows.__error){ box.innerHTML=`<div class="hint" style="padding:8px">${rows.__error}</div>`; return; }
     if(!rows.length){ box.innerHTML='<div class="hint" style="padding:8px">Aucun mouvement pour l\'instant. Gagne un match virtuel pour ta première pièce 🪙</div>'; return; }
-    const lbl = r => r.reason==='win' ? `Victoire${r.other_team?' contre '+vmEsc(r.other_team):''}` : (r.reason==='pass'?'Achat d\'un Pass':(r.reason==='joker'?'Achat d\'un joker':(r.reason==='league'?'🏆 Ligue de la semaine':(r.reason==='transfer_out'?'💸 Transfert envoyé':(r.reason==='transfer_in'?'💸 Transfert reçu':(r.reason==='bet_stake'?'🎲 Mise de pari':(r.reason==='bet_win'?'🎲 Pari gagné':(r.reason==='bet_refund'?'🎲 Pari remboursé':(r.reason==='loan_out'?'📄 Prêt accordé':(r.reason==='loan_in'?'📄 Prêt reçu':(r.reason==='loan_repay'?'📄 Remboursement':(r.reason==='loan_collect'?'📄 Dette récupérée':(r.reason==='loan_guarantee_pay'?'🤝 Caution versée':(r.reason==='league_pot_in'?'🏆 Mise Ligue':(r.reason==='league_pot_win'?'🏆 Cagnotte Ligue gagnée':(r.reason==='fund_in'?'🤲 Contribution cagnotte':(r.reason==='fund_payout'?'🤲 Cagnotte reçue':r.reason)))))))))))))))));
+    const lbl = r => r.reason==='win' ? `Victoire${r.other_team?' contre '+vmEsc(r.other_team):''}` : (r.reason==='pass'?'Achat d\'un Pass':(r.reason==='joker'?'Achat d\'un joker':(r.reason==='league'?'🏆 Ligue de la semaine':(r.reason==='transfer_out'?'💸 Transfert envoyé':(r.reason==='transfer_in'?'💸 Transfert reçu':(r.reason==='bet_stake'?'🎲 Mise de pari':(r.reason==='bet_win'?'🎲 Pari gagné':(r.reason==='bet_refund'?'🎲 Pari remboursé':(r.reason==='loan_out'?'📄 Prêt accordé':(r.reason==='loan_in'?'📄 Prêt reçu':(r.reason==='loan_repay'?'📄 Remboursement':(r.reason==='loan_collect'?'📄 Dette récupérée':(r.reason==='loan_guarantee_pay'?'🤝 Caution versée':(r.reason==='league_pot_in'?'🏆 Mise Ligue':(r.reason==='league_pot_win'?'🏆 Cagnotte Ligue gagnée':(r.reason==='fund_in'?'🤲 Contribution cagnotte':(r.reason==='fund_payout'?'🤲 Cagnotte reçue':(r.reason==='weekly_grant'?'🎁 Allocation hebdo':(typeof r.reason==='string'&&r.reason.indexOf('shop:')===0?'🛒 Achat boutique':r.reason)))))))))))))))))));
     box.innerHTML = `<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px;max-height:260px;overflow:auto">${rows.map(r=>{
       const pos = r.delta>0;
       const d = new Date(r.at);
@@ -12722,6 +12724,37 @@ async function renderVmatch(){
       };
     };
   })();
+
+  // Boutique unifiée (399).
+  const ksh = $('vmKoraShop');
+  if(ksh) ksh.onclick = async ()=>{
+    const box = $('vmKoraShopBox'); if(!box) return;
+    if(box.dataset.open==='1'){ box.innerHTML=''; box.dataset.open='0'; return; }
+    box.dataset.open='1'; box.innerHTML='<div class="hint" style="padding:8px">Chargement…</div>';
+    const c = await api.shopCatalog();
+    if(!c || c.__error){ box.innerHTML=`<div class="hint" style="padding:8px">${(c&&c.__error)||'Boutique indisponible.'}</div>`; return; }
+    const items=Array.isArray(c.items)?c.items:[];
+    let h=`<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:10px">
+      <div style="font-size:.78rem;color:var(--muted);margin-bottom:8px">Ton solde : <b>${c.balance|0} 🪙</b></div>`;
+    h += items.map(it=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.04)">
+        <div style="font-size:.84rem">${vmEsc(it.label)} · <b>${it.cost} 🪙</b></div>
+        <div style="display:flex;gap:5px;align-items:center">
+          ${it.needs_value?`<input type="text" maxlength="40" data-shopval="${it.code}" placeholder="texte" style="width:110px;padding:6px">`:''}
+          <button data-shopbuy="${it.code}" ${(c.balance|0)<it.cost?'disabled':''} style="background:${(c.balance|0)<it.cost?'var(--pitch)':'var(--transfer)'};color:${(c.balance|0)<it.cost?'var(--muted)':'#1a1a1a'};border:none;border-radius:8px;padding:6px 12px;font-weight:800;cursor:${(c.balance|0)<it.cost?'not-allowed':'pointer'};font-size:.78rem">Acheter</button>
+        </div></div>`).join('');
+    h += '<div id="shopResult" style="margin-top:8px"></div></div>';
+    box.innerHTML = h;
+    box.querySelectorAll('[data-shopbuy]').forEach(b=>b.onclick=async()=>{
+      const code=b.dataset.shopbuy;
+      const vi=box.querySelector(`[data-shopval="${code}"]`);
+      const val=vi?(vi.value||'').trim():null;
+      b.disabled=true;
+      const r=await api.shopBuy(code, val);
+      if(r&&r.__error){ $('shopResult').innerHTML=`<span style="color:var(--live)">${r.__error}</span>`; b.disabled=false; return; }
+      $('shopResult').innerHTML=`<span style="color:#4ade80">✅ Achat effectué. Solde : ${r.balance} 🪙.</span>`;
+      setTimeout(()=>{ ksh.onclick(); ksh.onclick(); }, 900);
+    });
+  };
 
   // Cagnottes : pot de la Ligue (#2) + fonds collectifs (#3).
   const kp = $('vmKoraPots');

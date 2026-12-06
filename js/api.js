@@ -2444,6 +2444,23 @@ export async function fundClose(fundId) {
   if (error) return { __error: error.message };
   return data;
 }
+// Boutique unifiée (399).
+export async function shopCatalog() {
+  const { data, error } = await sb.rpc('qm_shop_catalog');
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function shopBuy(code, value = null) {
+  const { data, error } = await sb.rpc('qm_shop_buy', { p_code: code, p_value: value });
+  if (error) return { __error: error.message };
+  return data;
+}
+// Relevé complet filtrable (399, #1).
+export async function koraLedgerMine(kind = 'all', days = 30, limit = 100) {
+  const { data, error } = await sb.rpc('qm_kora_ledger_mine', { p_kind: kind, p_days: days, p_limit: limit });
+  if (error) return { __error: error.message };
+  return data;
+}
 export async function vmatchCreate(opponentId, eleven) {
   // On cible explicitement la version à jour (4 params → plafond 5 + bonus série),
   // car les anciennes surcharges (2/3 params) gardaient le plafond de 3.
