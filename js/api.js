@@ -2633,6 +2633,12 @@ export async function ransomAutosettle() {
   if (error) return { __error: error.message };
   return data;
 }
+// Flag de configuration applicative (388) : ex. 'ransom_enabled'.
+export async function appFlag(key, dflt = true) {
+  const { data, error } = await sb.rpc('qm_app_flag', { p_key: key, p_default: dflt });
+  if (error) return dflt;              // en cas d'échec, on retombe sur le défaut
+  return data;
+}
 // Rachat ouvert à tous (379) : lancer, cibles, recruter son duo.
 export async function ransomLay(hostageId, foe2Id, cost = 50) {
   const { data, error } = await sb.rpc('qm_ransom_lay', { p_hostage: hostageId, p_foe2: foe2Id, p_cost: cost });

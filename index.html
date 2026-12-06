@@ -14162,6 +14162,18 @@ async function renderRansomPanel(){
 // Carte « Prendre un rival en otage » (379) — quand je ne suis dans aucun Rachat.
 async function renderRansomLauncher(box){
   if(!box) return;
+  // Suspension provisoire (388) : on masque le lancement si le flag est off.
+  let ransomOn=true; try { ransomOn = await api.appFlag('ransom_enabled', true); } catch(e){}
+  if(!ransomOn){
+    box.innerHTML = `
+      <div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin-bottom:8px">${bmoji('hostage',18)} Prendre un rival en otage</div>
+      <div class="card" style="background:var(--pitch);border:1px dashed var(--line);border-radius:12px;padding:14px 15px;text-align:center">
+        <div style="font-size:1.4rem;margin-bottom:4px">⏸️</div>
+        <div style="font-weight:800;margin-bottom:3px">Prise d’otage suspendue</div>
+        <div style="font-size:.8rem;color:var(--muted)">Cette fonctionnalité est provisoirement désactivée. Elle reviendra bientôt.</div>
+      </div>`;
+    return;
+  }
   let targets=[]; try { targets = await api.ransomTargets(); } catch(e){ box.innerHTML=''; return; }
   if(!targets || targets.length<2){ box.innerHTML=''; return; }  // besoin otage + complice
   const opts = targets.map(t=>`<option value="${t.id}">${vmEsc(t.team_name)}</option>`).join('');
