@@ -1188,9 +1188,21 @@
     <p class="hint" style="margin-bottom:12px">Interrupteur global de la <b>prise d'otage</b> (Le Rachat). Quand elle est <b>suspendue</b>, plus aucun manager ne peut en lancer une nouvelle (le bouton est grisé côté app, et le serveur refuse). Les prises d'otage <b>déjà en cours continuent</b> normalement — l'otage peut toujours se libérer.</p>
     <div id="ransomAdminState" style="margin-bottom:12px;font-family:'Space Mono';font-size:.9rem"></div>
     <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-      <button class="btn-primary btn-sm" id="btnRansomEnable">Réactiver</button>
+      <button class="btn-primary btn-sm" id="btnRansomEnable">Réactiver (mode limité)</button>
       <button class="btn-ghost btn-sm" id="btnRansomSuspend" style="color:var(--live)">Suspendre</button>
       <span id="ransomAdminMsg" class="hint" style="font-size:.82rem"></span>
+    </div>
+
+    <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--line)">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
+        <label data-ic="lock" style="margin:0">Managers bloqués par le Rachat</label>
+        <div style="display:flex;gap:8px">
+          <button class="btn-ghost btn-sm" id="btnRansomRefresh">↻ Rafraîchir</button>
+          <button class="btn-ghost btn-sm" id="btnRansomReleaseAll" style="color:var(--live)">Tout libérer</button>
+        </div>
+      </div>
+      <p class="hint" style="margin-bottom:8px;font-size:.8rem">Vue des 3 types de gel liés au Rachat (Koras, duels, Rachat en cours). « Libérer » dégèle tout pour ce manager — sans toucher à ses Koras.</p>
+      <div id="ransomBlockedList" style="font-size:.84rem"></div>
     </div>
   </div>
 
@@ -5440,7 +5452,46 @@ async function loadRansomAdmin(){
   const be=$('btnRansomEnable'), bs=$('btnRansomSuspend');
   if(be) be.disabled = on;      // déjà active → rien à réactiver
   if(bs) bs.disabled = !on;     // déjà suspendue → rien à suspendre
+  loadRansomBlocked();
 }
+async function loadRansomBlocked(){
+  const box=$('ransomBlockedList'); if(!box) return;
+  let list;
+  try { list = await api.ransomBlockedAll(); }
+  catch(e){ box.innerHTML='<span class="hint">Passe le script 400 pour activer le centre de contrôle.</span>'; return; }
+  if(list && list.__error){ box.innerHTML=`<span class="hint">${list.__error}</span>`; return; }
+  if(!Array.isArray(list) || !list.length){
+    box.innerHTML='<span class="hint" style="color:#4ade80">✓ Aucun manager bloqué par le Rachat.</span>';
+    if($('btnRansomReleaseAll')) $('btnRansomReleaseAll').disabled = true;
+    return;
+  }
+  if($('btnRansomReleaseAll')) $('btnRansomReleaseAll').disabled = false;
+  box.innerHTML = list.map(m=>{
+    const tags=[];
+    if(m.koras_geles) tags.push('🪙 Koras gelés');
+    if(m.duels_geles) tags.push('⚔️ Duels gelés');
+    if(m.rachat_actif) tags.push('🔒 Rachat en cours');
+    return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line)">
+      <div><b>${(m.manager||'').replace(/</g,'&lt;')}</b> <span class="hint" style="font-size:.78rem">· ${tags.join(' · ')}</span></div>
+      <button class="btn-ghost btn-sm" data-ransomrelease="${m.id}">Libérer</button>
+    </div>`;
+  }).join('');
+  box.querySelectorAll('[data-ransomrelease]').forEach(b=>b.onclick=async()=>{
+    b.disabled=true;
+    const r=await api.ransomAdminRelease(b.dataset.ransomrelease);
+    if(r&&r.__error){ showMsg($('ransomAdminMsg'), r.__error, false); b.disabled=false; return; }
+    showMsg($('ransomAdminMsg'), 'Manager libéré : '+(r.manager||''), true);
+    loadRansomBlocked();
+  });
+}
+if($('btnRansomRefresh')) $('btnRansomRefresh').onclick = ()=> loadRansomBlocked();
+if($('btnRansomReleaseAll')) $('btnRansomReleaseAll').onclick = async ()=>{
+  if(!confirm('Libérer TOUS les managers bloqués par le Rachat (Koras + duels + Rachats en cours) ? Aucun solde n\'est touché.')) return;
+  const r = await api.ransomReleaseAll();
+  if(r&&r.__error) return showMsg($('ransomAdminMsg'), r.__error, false);
+  showMsg($('ransomAdminMsg'), `Libération totale : ${r.koras_degeles} Koras, ${r.duels_degeles} duels, ${r.rachats_clos} Rachats clos.`, true);
+  loadRansomBlocked();
+};
 if($('btnRansomSuspend')) $('btnRansomSuspend').onclick = async ()=>{
   if(!confirm('Suspendre la prise d\'otage ? Les managers ne pourront plus en lancer. Les prises en cours continuent.')) return;
   const r = await api.ransomSetEnabled(false);
@@ -5449,9 +5500,10 @@ if($('btnRansomSuspend')) $('btnRansomSuspend').onclick = async ()=>{
   loadRansomAdmin();
 };
 if($('btnRansomEnable')) $('btnRansomEnable').onclick = async ()=>{
-  const r = await api.ransomSetEnabled(true);
+  if(!confirm('Réactiver la prise d\'otage en MODE LIMITÉ (2 matchs/jour) ? Les anciens gels orphelins seront purgés au passage.')) return;
+  const r = await api.ransomReactivate();
   if(r&&r.__error) return showMsg($('ransomAdminMsg'), r.__error, false);
-  showMsg($('ransomAdminMsg'), 'Prise d\'otage réactivée.', true);
+  showMsg($('ransomAdminMsg'), 'Prise d\'otage réactivée en mode limité.', true);
   loadRansomAdmin();
 };
 

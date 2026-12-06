@@ -2802,6 +2802,27 @@ export async function adminKoraGrant(managerId, delta, reason) {
   if (error) return { __error: error.message };
   return data;
 }
+// Admin (400) : centre de contrôle Rachat.
+export async function ransomBlockedAll() {
+  const { data, error } = await sb.rpc('qm_ransom_blocked_all');
+  if (error) return { __error: error.message };
+  return data ?? [];
+}
+export async function ransomAdminRelease(managerId) {
+  const { data, error } = await sb.rpc('qm_admin_ransom_release', { p_manager: managerId });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function ransomReleaseAll() {
+  const { data, error } = await sb.rpc('qm_admin_ransom_release_all');
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function ransomReactivate() {
+  const { data, error } = await sb.rpc('qm_admin_ransom_reactivate');
+  if (error) return { __error: error.message };
+  return data;
+}
 // Rachat ouvert à tous (379) : lancer, cibles, recruter son duo.
 export async function ransomLay(hostageId, foe2Id, cost = 50) {
   const { data, error } = await sb.rpc('qm_ransom_lay', { p_hostage: hostageId, p_foe2: foe2Id, p_cost: cost });
