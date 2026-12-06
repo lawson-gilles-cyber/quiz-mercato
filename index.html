@@ -1173,6 +1173,7 @@
     <span id="userInitials" title="" style="display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--transfer),var(--transfer-deep));color:var(--pitch);font-family:'Anton','Saira Condensed';font-size:.85rem;letter-spacing:.5px"></span>
     <span id="userName" style="font-family:'Archivo Narrow';font-weight:700;font-size:.8rem;color:var(--chalk);max-width:120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
   </div>
+  <button id="forceUpdateBtn" title="Forcer la mise à jour (vide le cache et recharge)" aria-label="Forcer la mise à jour" style="font-size:1rem;background:transparent;color:var(--muted);border:1px solid var(--line);width:34px;height:34px;border-radius:8px;cursor:pointer;margin-left:8px;display:inline-flex;align-items:center;justify-content:center">🔄</button>
   <button id="authBtn" style="font-family:'Archivo Narrow';font-weight:700;text-transform:uppercase;letter-spacing:1px;font-size:.78rem;background:var(--transfer);color:var(--pitch);border:none;padding:9px 14px;border-radius:8px;cursor:pointer;margin-left:10px">Connexion</button>
   <div id="notifPanel" style="display:none;position:absolute;top:60px;right:16px;width:320px;max-height:400px;overflow-y:auto;background:var(--pitch-2);border:1px solid var(--line);border-radius:12px;padding:12px;z-index:50;box-shadow:0 8px 24px rgba(0,0,0,.4)"></div>
 </header>
@@ -2935,6 +2936,36 @@ $('authBtn').onclick = ()=>{
     $('authModal').style.display='flex';
   }
 };
+
+// ---------- Forcer la mise à jour (anti-cache têtu, surtout iPhone) ----------
+// Désinscrit le service worker, vide TOUS les caches, puis recharge la page
+// depuis le réseau. Donne aux managers un moyen de se débloquer eux-mêmes
+// quand l'app affiche une vieille version (ex. un gel déjà levé côté serveur).
+async function forceAppUpdate(){
+  const btn = document.getElementById('forceUpdateBtn');
+  if(btn){ btn.disabled = true; btn.textContent = '…'; }
+  try {
+    if ('serviceWorker' in navigator) {
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map(r => r.unregister().catch(()=>{})));
+    }
+    if (window.caches && caches.keys) {
+      const keys = await caches.keys();
+      await Promise.all(keys.map(k => caches.delete(k).catch(()=>{})));
+    }
+  } catch(e){ /* on recharge quand même */ }
+  // Recharge en cassant le cache HTTP (paramètre horodaté).
+  const u = new URL(location.href);
+  u.searchParams.set('_v', Date.now().toString());
+  location.replace(u.toString());
+}
+if(document.getElementById('forceUpdateBtn')){
+  document.getElementById('forceUpdateBtn').onclick = ()=>{
+    if(confirm('Forcer la mise à jour de l\'appli ?\n\nÇa vide le cache et recharge la dernière version. Utile si l\'appli affiche un vieux message (ex. un blocage déjà levé).')){
+      forceAppUpdate();
+    }
+  };
+}
 
 // ---------- Lien d'invitation / parrainage ----------
 // Un manager (ou Audrey) partage un lien ?invite=<pseudo>. À l'ouverture, on
@@ -5464,7 +5495,7 @@ const FAQ_DATA = [
   ]],
   ['Compte & technique', [
     ['L’appli ne se met pas à jour / affiche une vieille version ?',
-     "Recharge en forçant le cache : sur PC, <b>Ctrl+Maj+R</b>. Sur mobile, ferme complètement l’appli puis rouvre-la. La nouvelle version se charge alors."],
+     "Le plus simple : appuie sur le bouton <b>🔄 (en haut à droite, à côté de ton nom)</b> → <b>Forcer la mise à jour</b>. Il vide le cache et recharge la dernière version. C’est la solution quand l’appli affiche un vieux message (par exemple un blocage déjà levé). Sinon, à la main : sur PC <b>Ctrl+Maj+R</b> ; sur mobile, ferme complètement l’appli puis rouvre-la."],
     ['Je reçois des notifications même appli fermée ?',
      "Les rappels et alertes s’affichent surtout quand l’appli est <b>ouverte</b>. Pense à l’ouvrir régulièrement en fin d’enchère pour ne rien manquer."],
     ['Comment inviter d’autres managers ?',
