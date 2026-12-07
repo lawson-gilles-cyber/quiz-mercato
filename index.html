@@ -17487,10 +17487,31 @@ document.addEventListener('click',(e)=>{
 });
 init();
 
-// ---------- PWA : enregistrement + mise à jour AUTOMATIQUE ----------
+// ---------- PWA : enregistrement + bannière de mise à jour ----------
+// Quand une nouvelle version du site est prête, on NE recharge pas de force
+// (ça couperait un manager en pleine compo) : on affiche une bannière avec un
+// bouton « Recharger ». C'est le remède au cache têtu (surtout iPhone) : le
+// manager est poussé vers la dernière version sans avoir à vider quoi que ce soit.
+function showUpdateBanner(waitingWorker){
+  if (document.getElementById('usUpdateBanner')) return;  // déjà affichée
+  const bar = document.createElement('div');
+  bar.id = 'usUpdateBanner';
+  bar.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));z-index:10000;display:flex;align-items:center;gap:12px;max-width:min(94vw,440px);padding:12px 16px;border-radius:12px;background:var(--pitch-2,#1c2230);border:1px solid var(--transfer,#e0a106);box-shadow:0 8px 28px rgba(0,0,0,.5);color:var(--chalk,#f0f2f5);font-size:.9rem;line-height:1.35';
+  bar.innerHTML = '<span style="flex:1">✨ <b>Nouvelle version disponible</b> — recharge pour en profiter.</span>'
+    + '<button id="usUpdateGo" style="background:var(--transfer,#e0a106);color:#1a1a1a;border:none;border-radius:8px;padding:8px 14px;font-weight:800;cursor:pointer;white-space:nowrap">Recharger</button>'
+    + '<button id="usUpdateX" aria-label="Plus tard" style="background:transparent;color:var(--muted,#8a8f98);border:none;font-size:1.3rem;cursor:pointer;line-height:1">×</button>';
+  document.body.appendChild(bar);
+  document.getElementById('usUpdateGo').onclick = () => {
+    // Demande au SW en attente de prendre la main ; controllerchange rechargera.
+    try { if (waitingWorker) waitingWorker.postMessage({ type: 'SKIP_WAITING' }); } catch(e){}
+    // Filet de sécurité : si rien ne se passe en 1,2 s, on recharge nous-mêmes.
+    setTimeout(() => location.reload(), 1200);
+  };
+  document.getElementById('usUpdateX').onclick = () => bar.remove();
+}
+
 if ('serviceWorker' in navigator) {
-  // Quand le nouveau service worker prend le contrôle, on recharge une fois
-  // pour servir immédiatement la dernière version (fini le cache bloqué).
+  // Quand le nouveau SW prend le contrôle (après SKIP_WAITING) → un seul reload.
   let swReloaded = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (swReloaded) return;
@@ -17499,16 +17520,19 @@ if ('serviceWorker' in navigator) {
   });
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('service-worker.js').then(reg => {
+      // Si une version est déjà en attente au chargement → bannière tout de suite.
+      if (reg.waiting && navigator.serviceWorker.controller) showUpdateBanner(reg.waiting);
       // Vérifie les mises à jour au lancement et toutes les 60 s.
       reg.update().catch(()=>{});
       setInterval(() => reg.update().catch(()=>{}), 60000);
-      // Si une nouvelle version est trouvée, on la laisse s'activer (skipWaiting)
+      // Nouvelle version détectée : on attend qu'elle soit installée, puis bannière.
       reg.addEventListener('updatefound', () => {
         const nw = reg.installing;
         if (!nw) return;
         nw.addEventListener('statechange', () => {
-          // installée + un contrôleur existe déjà => c'est une MAJ => elle
-          // s'activera et déclenchera controllerchange (rechargement auto).
+          if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+            showUpdateBanner(nw);   // une MAJ (pas la 1re install) → on propose de recharger
+          }
         });
       });
     }).catch(() => {});

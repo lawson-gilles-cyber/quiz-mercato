@@ -8,7 +8,7 @@
  * incrémenter CACHE_VERSION ci-dessous (v1 -> v2 -> v3...).
  * L'ancien cache est alors supprimé automatiquement.
  */
-const CACHE_VERSION = 'us-v409';
+const CACHE_VERSION = 'us-v410';
 const CACHE_NAME = 'ultimate-squad-' + CACHE_VERSION;
 
 // Coquille minimale mise en cache à l'installation (ouverture rapide hors-ligne).
@@ -18,6 +18,12 @@ const SHELL = [
   './icon-192.png',
   './icon-512.png'
 ];
+
+// Déclenché par la bannière « Recharger » de l'app : la nouvelle version en
+// attente prend la main immédiatement (puis la page se recharge via controllerchange).
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting();
+});
 
 self.addEventListener('install', (event) => {
   // Prend la main tout de suite sur la nouvelle version.
