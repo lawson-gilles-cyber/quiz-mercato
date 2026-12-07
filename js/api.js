@@ -2526,6 +2526,29 @@ export async function formsBulk(ids) {
   if (error) return {};
   return data ?? {};
 }
+// Aperçu d'avant-match (403) : forces estimées + favori.
+export async function vmatchPreview(opponentId) {
+  const { data, error } = await sb.rpc('qm_vmatch_preview', { p_opponent: opponentId });
+  if (error) return { __error: error.message };
+  return data;
+}
+// Centre d'activité (401) : fil personnel (défis en attente + événements Koras).
+export async function activityFeed(limit = 40) {
+  const { data, error } = await sb.rpc('qm_activity_feed', { p_limit: limit });
+  if (error) return { __error: error.message };
+  return data;
+}
+// Récompense de saison (401, admin).
+export async function seasonRewardPreview() {
+  const { data, error } = await sb.rpc('qm_admin_season_reward_preview');
+  if (error) return { __error: error.message };
+  return data ?? [];
+}
+export async function seasonRewardGrant(edition) {
+  const { data, error } = await sb.rpc('qm_admin_season_reward', { p_edition: edition || null });
+  if (error) return { __error: error.message };
+  return data;
+}
 // Rivalités (head-to-head entre managers, lecture seule).
 export async function myRivalries() {
   const { data, error } = await sb.rpc('qm_my_rivalries');

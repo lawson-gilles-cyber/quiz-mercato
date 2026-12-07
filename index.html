@@ -1759,6 +1759,7 @@
     <div class="eyebrow">Mon bilan de performance</div>
     <h1>Mes <em>stats</em></h1>
     <div id="mystatsGate" style="display:none" class="empty">Connecte-toi pour voir tes statistiques.</div>
+    <div id="mystatsActivity" style="margin-bottom:22px"></div>
     <div id="mystatsBody"></div>
     <div id="mystatsRivalries" style="margin-top:22px"></div>
 
@@ -11740,6 +11741,42 @@ async function renderMyRivalries(){
     ${rivs.map(card).join('')}`;
 }
 
+// Centre d'activité (401) : défis reçus en attente + fil d'événements Koras.
+async function renderActivityFeed(){
+  const host = $('mystatsActivity'); if(!host) return;
+  if(!ME){ host.innerHTML=''; return; }
+  let d=null; try { d = await api.activityFeed(30); } catch(e){ host.innerHTML=''; return; }
+  if(!d || d.__error){ host.innerHTML=''; return; }
+  const pend = Array.isArray(d.pending_challenges)?d.pending_challenges:[];
+  const evts = Array.isArray(d.events)?d.events:[];
+  const fmt = iso => { try { return new Date(iso).toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'}); } catch(e){ return ''; } };
+  let h = `<div class="card" style="border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--pitch-2)">
+    <h2 style="margin:0 0 10px;font-family:'Oswald','Saira Condensed',sans-serif;text-transform:uppercase;letter-spacing:1px;font-size:1.1rem">🔔 Mon activité</h2>`;
+  if(pend.length){
+    h += `<div style="background:rgba(224,87,74,.1);border:1px solid var(--live,#e0574a);border-radius:10px;padding:10px 12px;margin-bottom:10px">
+      <div style="font-weight:800;font-size:.85rem;margin-bottom:4px">⚔️ ${pend.length} défi${pend.length>1?'s':''} à relever</div>
+      ${pend.slice(0,5).map(p=>`<div style="font-size:.8rem;color:var(--muted)">De <b style="color:var(--chalk)">${vmEsc(p.from||'')}</b> · ${fmt(p.at)}</div>`).join('')}
+      <div style="margin-top:6px"><button class="btn-sm" onclick="(window.go||go)('vmatch')" style="background:var(--transfer);color:var(--pitch);border:none;border-radius:8px;padding:6px 12px;font-weight:700;cursor:pointer;font-size:.78rem">Aller aux matchs virtuels</button></div>
+    </div>`;
+  }
+  if(evts.length){
+    h += `<div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin-bottom:6px">Derniers mouvements</div>`;
+    h += evts.slice(0,15).map(e=>{
+      const sign = (e.delta>0)?'+':'';
+      const col = (e.delta>0)?'#4ade80':((e.delta<0)?'var(--live,#e0574a)':'var(--muted)');
+      return `<div style="display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.04);font-size:.82rem">
+        <span>${vmEsc(e.label||'')}</span>
+        <span style="white-space:nowrap"><b style="color:${col}">${sign}${e.delta|0} 🪙</b> <span style="color:var(--muted);font-size:.72rem">${fmt(e.at)}</span></span>
+      </div>`;
+    }).join('');
+  }
+  if(!pend.length && !evts.length){
+    h += `<div class="hint" style="font-size:.84rem">Rien de neuf pour l'instant. Joue des matchs, lance des défis, et ton activité apparaîtra ici.</div>`;
+  }
+  h += '</div>';
+  host.innerHTML = h;
+}
+
 async function renderMyStats(){
   const I=(typeof ic==='function')?ic:(()=>'');
   const H=(n)=>`<span style="display:inline-flex;vertical-align:-.12em;margin-right:6px">${I(n,16)}</span>`;
@@ -11748,6 +11785,7 @@ async function renderMyStats(){
   if(gate) gate.style.display='none';
   body.innerHTML = '<div class="empty">Calcul de tes statistiques…</div>';
   try { renderMyRivalries(); } catch(e){ const r=$('mystatsRivalries'); if(r) r.innerHTML=''; }
+  try { renderActivityFeed(); } catch(e){ const a=$('mystatsActivity'); if(a) a.innerHTML=''; }
 
   let teamId=null, mds=[], best=null, rankHist=[];
   try { teamId = await api.myTeamId(); } catch(e){}
@@ -12594,7 +12632,7 @@ async function renderVmatch(){
     const rows = await api.koraStatement(40);
     if(rows && rows.__error){ box.innerHTML=`<div class="hint" style="padding:8px">${rows.__error}</div>`; return; }
     if(!rows.length){ box.innerHTML='<div class="hint" style="padding:8px">Aucun mouvement pour l\'instant. Gagne un match virtuel pour ta première pièce 🪙</div>'; return; }
-    const lbl = r => r.reason==='win' ? `Victoire${r.other_team?' contre '+vmEsc(r.other_team):''}` : (r.reason==='pass'?'Achat d\'un Pass':(r.reason==='joker'?'Achat d\'un joker':(r.reason==='league'?'🏆 Ligue de la semaine':(r.reason==='transfer_out'?'💸 Transfert envoyé':(r.reason==='transfer_in'?'💸 Transfert reçu':(r.reason==='bet_stake'?'🎲 Mise de pari':(r.reason==='bet_win'?'🎲 Pari gagné':(r.reason==='bet_refund'?'🎲 Pari remboursé':(r.reason==='loan_out'?'📄 Prêt accordé':(r.reason==='loan_in'?'📄 Prêt reçu':(r.reason==='loan_repay'?'📄 Remboursement':(r.reason==='loan_collect'?'📄 Dette récupérée':(r.reason==='loan_guarantee_pay'?'🤝 Caution versée':(r.reason==='league_pot_in'?'🏆 Mise Ligue':(r.reason==='league_pot_win'?'🏆 Cagnotte Ligue gagnée':(r.reason==='fund_in'?'🤲 Contribution cagnotte':(r.reason==='fund_payout'?'🤲 Cagnotte reçue':(r.reason==='weekly_grant'?'🎁 Allocation hebdo':(typeof r.reason==='string'&&r.reason.indexOf('shop:')===0?'🛒 Achat boutique':r.reason)))))))))))))))))));
+    const lbl = r => r.reason==='win' ? `Victoire${r.other_team?' contre '+vmEsc(r.other_team):''}` : (r.reason==='pass'?'Achat d\'un Pass':(r.reason==='joker'?'Achat d\'un joker':(r.reason==='league'?'🏆 Ligue de la semaine':(r.reason==='transfer_out'?'💸 Transfert envoyé':(r.reason==='transfer_in'?'💸 Transfert reçu':(r.reason==='bet_stake'?'🎲 Mise de pari':(r.reason==='bet_win'?'🎲 Pari gagné':(r.reason==='bet_refund'?'🎲 Pari remboursé':(r.reason==='loan_out'?'📄 Prêt accordé':(r.reason==='loan_in'?'📄 Prêt reçu':(r.reason==='loan_repay'?'📄 Remboursement':(r.reason==='loan_collect'?'📄 Dette récupérée':(r.reason==='loan_guarantee_pay'?'🤝 Caution versée':(r.reason==='league_pot_in'?'🏆 Mise Ligue':(r.reason==='league_pot_win'?'🏆 Cagnotte Ligue gagnée':(r.reason==='fund_in'?'🤲 Contribution cagnotte':(r.reason==='fund_payout'?'🤲 Cagnotte reçue':(r.reason==='weekly_grant'?'🎁 Allocation hebdo':(r.reason==='season_reward'?'🏆 Récompense de saison':(typeof r.reason==='string'&&r.reason.indexOf('shop:')===0?'🛒 Achat boutique':r.reason))))))))))))))))))));
     box.innerHTML = `<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px;max-height:260px;overflow:auto">${rows.map(r=>{
       const pos = r.delta>0;
       const d = new Date(r.at);
@@ -13442,10 +13480,12 @@ const VM_EVT_LEGEND = `<div style="display:flex;flex-wrap:wrap;gap:6px 11px;font
   <span style="display:inline-flex;align-items:center;gap:4px">${vmEvtSvg('injury',12)} Blessure</span>
   <span style="display:inline-flex;align-items:center;gap:4px">${vmEvtSvg('assist',12)} Passe déc.</span>
 </div>`;
+let VM_PREVIEW_CACHE = null;   // {opponentId, html} — aperçu favori d'avant-match (403)
 async function openElevenPicker(mode){
   if(!mode.mind) mode.mind = 'bal';
   if(!mode.form) mode.form = '4-4-2';
   VM_PICK_MODE = mode; VM_PICK = new Set(); VM_ALIGN = {};
+  VM_PREVIEW_CACHE = null;
   await vmLoadSquad();
   // Compo Ligue : préremplir l'onze dédié existant pour le modifier.
   if(mode.kind==='league' && mode.leagueId){
@@ -13533,6 +13573,7 @@ function renderElevenPicker(){
       <div style="font-family:'Saira Condensed',sans-serif;font-weight:800;font-size:1.15rem">${title}</div>
       <button id="vmPickClose" style="background:transparent;border:none;color:var(--muted);font-size:1.4rem;cursor:pointer;line-height:1">×</button>
     </div>
+    <div id="vmPrematchPreview"></div>
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
       <label style="font-size:.8rem;color:var(--muted)">Formation</label>
       <select id="vmForm" style="flex:1;padding:8px">${fopts}</select>
@@ -13581,6 +13622,25 @@ function renderElevenPicker(){
   $('vmForm').onchange = (e)=>{ VM_PICK_MODE.form = e.target.value; vmRepackAlign(); renderElevenPicker(); };
   modal.querySelectorAll('[data-vmmind]').forEach(b=>b.onclick=()=>{ VM_PICK_MODE.mind=b.dataset.vmmind; renderElevenPicker(); });
   $('vmPickClose').onclick = ()=>{ $('vmPickerOverlay').style.display='none'; };
+
+  // Aperçu du favori d'avant-match (403) — modes avec un adversaire désigné.
+  (function(){
+    const host = $('vmPrematchPreview'); if(!host) return;
+    const oppId = VM_PICK_MODE && VM_PICK_MODE.opponentId;
+    const modesWithOpp = ['create','series','series_next','series_rematch','tourney','tourney_next','ambush','accept'];
+    if(!oppId || !modesWithOpp.includes(VM_PICK_MODE.kind)){ host.innerHTML=''; return; }
+    // Déjà en cache pour cet adversaire ? on réutilise (évite de refetch à chaque clic).
+    if(VM_PREVIEW_CACHE && VM_PREVIEW_CACHE.opponentId===oppId){ host.innerHTML = VM_PREVIEW_CACHE.html; return; }
+    host.innerHTML = '<div style="font-size:.72rem;color:var(--muted);margin:2px 0 8px">Estimation des forces…</div>';
+    api.vmatchPreview(oppId).then(p=>{
+      if(!p || p.__error || !p.me || !p.opponent){ VM_PREVIEW_CACHE={opponentId:oppId,html:''}; const h2=$('vmPrematchPreview'); if(h2) h2.innerHTML=''; return; }
+      let html = '<div style="font-size:.66rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:700;margin:2px 0 3px">Avant-match · forces estimées</div>'
+               + vmFavoriteBlock(p.me, p.opponent, p.me_name||'Toi', p.opponent_name||'Adversaire');
+      if(!p.opponent.eleven_ok){ html += '<div style="font-size:.68rem;color:var(--muted);margin:-6px 0 10px">Effectif adverse incomplet — estimation approximative.</div>'; }
+      VM_PREVIEW_CACHE = {opponentId:oppId, html};
+      const h3=$('vmPrematchPreview'); if(h3) h3.innerHTML = html;
+    }).catch(()=>{ const h4=$('vmPrematchPreview'); if(h4) h4.innerHTML=''; });
+  })();
   const lt = $('vmLoadTactic');
   if(lt) lt.onclick = ()=>openTacticChooser((ids, tactic)=>{
     const squadIds = new Set(VM_SQUAD.map(p=>p.id));
@@ -15296,6 +15356,31 @@ function vmPreOdds(strength, A, B){
       <span style="color:var(--muted)">nul ${dr}%</span>
       <span style="color:#5fa8d0">${wb}% ${vmEsc(B)}</span></div></div>`;
 }
+// Badge Favori + barres att/mid/def comparées (403). sa/sb = {att,mid,def}.
+function vmFavoriteBlock(sa, sb, A, B){
+  if(!sa || !sb) return '';
+  const na = (+sa.att||0)+(+sa.mid||0)+(+sa.def||0);
+  const nb = (+sb.att||0)+(+sb.mid||0)+(+sb.def||0);
+  if(!(na>0 && nb>0)) return '';
+  const favA = na > nb*1.03, favB = nb > na*1.03;
+  const badge = s => s ? ' <span style="background:var(--transfer,#e0a106);color:#1a1a1a;border-radius:6px;padding:1px 6px;font-size:.62rem;font-weight:800;vertical-align:1px">⭐ FAVORI</span>' : '';
+  const line = (label, a, b)=>{
+    const t=(a+b)||1, aw=Math.round(a/t*100), bw=Math.round(b/t*100);
+    return `<div style="margin:6px 0">
+      <div style="display:flex;justify-content:space-between;font-size:.74rem;margin-bottom:2px"><b>${Math.round(a)}</b><span style="color:var(--muted);text-transform:uppercase;letter-spacing:.03em;font-size:.64rem">${label}</span><b>${Math.round(b)}</b></div>
+      <div style="display:flex;height:5px;border-radius:3px;overflow:hidden;background:var(--pitch)"><div style="width:${aw}%;background:var(--transfer)"></div><div style="width:${bw}%;background:#6c8cff"></div></div>
+    </div>`;
+  };
+  return `<div style="margin:4px 0 12px;border:1px solid var(--line);border-radius:10px;padding:10px 12px">
+    <div style="display:flex;justify-content:space-between;font-size:.8rem;font-weight:800;margin-bottom:6px">
+      <span>${vmEsc(A)}${badge(favA)}</span>
+      <span style="text-align:right">${vmEsc(B)}${badge(favB)}</span></div>
+    ${line('Attaque', +sa.att||0, +sb.att||0)}
+    ${line('Milieu',  +sa.mid||0, +sb.mid||0)}
+    ${line('Défense', +sa.def||0, +sb.def||0)}
+    ${(!favA && !favB)?'<div style="text-align:center;font-size:.7rem;color:var(--muted);margin-top:4px">Forces équivalentes — match ouvert</div>':''}
+  </div>`;
+}
 function vmLineupsHTML(lu, A, B){
   if(!lu || lu.__error || (!Array.isArray(lu.a) && !Array.isArray(lu.b))) return '';
   const col = (arr)=> (Array.isArray(arr)?arr:[]).map(p=>`<div style="font-size:.78rem;padding:1px 0"><span style="color:var(--muted);font-size:.64rem;text-transform:uppercase;display:inline-block;width:30px">${POS[p.position]||p.position}</span> ${vmEsc(p.name)}</div>`).join('');
@@ -15369,6 +15454,7 @@ function vmSheetHTML(r, A, B, lineups){
     <div style="display:flex;align-items:center;justify-content:center;gap:5px;text-align:center;font-size:.78rem;color:var(--muted);margin-bottom:12px">${vmEvtSvg('goal',14)}<span>${scorers(r.scorers&&r.scorers.a)} &nbsp;·&nbsp; ${scorers(r.scorers&&r.scorers.b)}</span></div>
     <div style="background:rgba(245,197,66,.10);border:1px solid var(--transfer);border-radius:10px;padding:9px 12px;margin-bottom:12px;text-align:center;font-size:.85rem">⭐ Homme du match&nbsp;: <b>${vmEsc(motm.name||'—')}</b>${motmTeam?` <span style="color:var(--muted)">(${vmEsc(motmTeam)})</span>`:''}</div>
     ${mgDebriefBlock(r.mindgame, A, B)}
+    ${vmFavoriteBlock(r.strength&&r.strength.a, r.strength&&r.strength.b, A, B)}
     ${vmPreOdds(r.strength, A, B)}
     ${timeline}
     ${statRow('Possession', r.possession.a, r.possession.b, true)}
