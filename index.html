@@ -13497,8 +13497,36 @@ async function openElevenPicker(mode){
       }
     } catch(e){}
   }
+  // Pré-remplir avec le DERNIER onze de matchs virtuels mémorisé, pour ne pas
+  // tout reprendre à chaque défi. Modes avec compo adverse uniquement ; la Ligue
+  // garde son propre préremplissage dédié (déjà géré plus haut).
+  const prefillModes = ['create','series','series_next','series_rematch','tourney','tourney_next','ambush','accept','rematch'];
+  if(VM_PICK.size===0 && prefillModes.includes(mode.kind)){
+    try {
+      const saved = JSON.parse(localStorage.getItem('us_last_vm_eleven')||'null');
+      if(saved && Array.isArray(saved.ids)){
+        const owned = new Set(VM_SQUAD.map(p=>p.id));
+        saved.ids.forEach(id=>{ if(owned.has(id)) VM_PICK.add(id); });
+        if(saved.align && typeof saved.align==='object'){
+          Object.keys(saved.align).forEach(id=>{ if(owned.has(id)) VM_ALIGN[id]=saved.align[id]; });
+        }
+        if(saved.form) VM_PICK_MODE.form = saved.form;
+        if(saved.mind && !mode.lockMind) VM_PICK_MODE.mind = saved.mind;
+        if(VM_PICK.size>0) VM_PICK_MODE._prefilled = VM_PICK.size;
+      }
+    } catch(e){}
+  }
   renderElevenPicker();
   $('vmPickerOverlay').style.display = 'flex';
+}
+// Mémorise l'onze de matchs virtuels qu'on vient d'envoyer (pour préremplir).
+function vmSaveLastEleven(st){
+  try {
+    if(!st || !Array.isArray(st.eleven)) return;
+    localStorage.setItem('us_last_vm_eleven', JSON.stringify({
+      ids: st.eleven, align: st.align||{}, form: st.form||'4-4-2', mind: st.mind||'bal'
+    }));
+  } catch(e){}
 }
 // Compte par LIGNE ASSIGNÉE (formation flexible), pas par poste réel.
 function vmCountBy(){
@@ -13580,6 +13608,7 @@ function renderElevenPicker(){
       <button id="vmLoadTactic" style="background:var(--pitch);color:var(--chalk);border:1px solid var(--line);border-radius:7px;padding:7px 10px;font-size:.78rem;cursor:pointer;white-space:nowrap">📋 Fiche</button>
     </div>
     <div style="font-size:.84rem;color:${canGo?'#4ade80':'var(--muted)'};margin-bottom:2px">Sélection&nbsp;: <b>${total}/11</b>${posOk?' · onze complet':` · remplis chaque ligne du <b>${VM_PICK_MODE.form}</b>`}</div>
+    ${VM_PICK_MODE._prefilled?`<div style="font-size:.72rem;color:var(--transfer);margin-bottom:4px">↩️ Ton dernier onze a été rechargé (${VM_PICK_MODE._prefilled} joueur${VM_PICK_MODE._prefilled>1?'s':''}) — ajuste-le ou envoie directement.</div>`:''}
     ${lineSummary}
     <div style="font-size:.72rem;color:var(--muted);margin-bottom:6px">Postes libres : tu peux aligner un joueur <b>hors de son poste</b> (ex. un milieu en défense) via les petits boutons DÉF/MIL/ATT. Hors poste = petit malus d'adaptation.</div>
     <div style="max-height:34vh;overflow-y:auto;margin:8px 0;padding-right:4px">${groups||'<div class="empty">Ton effectif est vide.</div>'}</div>
@@ -13733,7 +13762,7 @@ const MG_CARDS = {
 };
 
 async function openMindGameStep(eleven, mind, form){
-  MG_STATE = { eleven, mind, form, plan:null, claim:null, cards:new Set(),
+  MG_STATE = { eleven, mind, form, align: Object.assign({}, VM_ALIGN), plan:null, claim:null, cards:new Set(),
                matchId: VM_PICK_MODE.matchId, opponentId: VM_PICK_MODE.opponentId,
                originalId: VM_PICK_MODE.originalId,
                seriesId: VM_PICK_MODE.seriesId, bestOf: VM_PICK_MODE.bestOf,
@@ -13858,7 +13887,8 @@ async function submitMindGame(){
       try { showMatchSheet(r.id, true); } catch(e){ renderVmatch(); }
       try { renderHomeBounty(); } catch(e){}
     } else {
-      alert('Défi envoyé ! Ton plan et tes cartes restent secrets jusqu’à ce que l’adversaire pose les siens.');
+      vmSaveLastEleven(st);
+      toast('✅ Ton onze est validé et le défi envoyé ! Ton plan et tes cartes restent secrets jusqu’à ce que l’adversaire pose les siens.','ok',4500);
       renderVmatch();
     }
   } else if(st.kind==='series' || st.kind==='series_rematch'){
@@ -13867,6 +13897,7 @@ async function submitMindGame(){
       ? await api.seriesRematch(st.seriesId, st.eleven, st.mind, st.form, mg)
       : await api.seriesCreate(st.opponentId, st.eleven, st.bestOf||3, st.mind, st.form, mg);
     if(r&&r.__error){ alert(r.__error); if(go){go.disabled=false;go.textContent='Lancer la série 🏅';} return; }
+    vmSaveLastEleven(st); toast('✅ Onze validé — série lancée !','ok',3500);
     $('vmMindOverlay').style.display='none';
     $('vmPickerOverlay').style.display='none';
     try { await showSeriesSheet(r.id); } catch(e){ renderVmatch(); }
@@ -13874,6 +13905,7 @@ async function submitMindGame(){
     // Manche suivante d'une série ouverte.
     const res = await api.seriesPlayNext(st.seriesId, st.eleven, st.mind, st.form, mg);
     if(res&&res.__error){ alert(res.__error); if(go){go.disabled=false;go.textContent='Jouer la manche ⚔️';} return; }
+    vmSaveLastEleven(st); toast('✅ Onze validé — manche jouée !','ok',3500);
     $('vmMindOverlay').style.display='none';
     $('vmPickerOverlay').style.display='none';
     try { await showSeriesSheet(st.seriesId); } catch(e){ renderVmatch(); }
@@ -13898,12 +13930,14 @@ async function submitMindGame(){
     // Un des 3 duels de l'embuscade qui me vise.
     const res = await api.ambushPlay(st.ambushId, st.eleven, st.mind, st.form, mg);
     if(res&&res.__error){ alert(res.__error); if(go){go.disabled=false;go.textContent='Relever ce duel 🥷';} return; }
+    vmSaveLastEleven(st); toast('✅ Onze validé — duel relevé !','ok',3500);
     $('vmMindOverlay').style.display='none';
     $('vmPickerOverlay').style.display='none';
     try { await showAmbushSheet(st.ambushId); } catch(e){ renderVmatch(); }
   } else {
     const res = await api.vmatchAcceptMind(st.matchId, st.eleven, st.mind, st.form, mg);
     if(res&&res.__error){ alert(res.__error); if(go){go.disabled=false;go.textContent='Jouer le match ⚔️';} return; }
+    vmSaveLastEleven(st); toast('✅ Onze validé — défi relevé !','ok',3500);
     $('vmMindOverlay').style.display='none';
     $('vmPickerOverlay').style.display='none';
     showMatchSheet(st.matchId, true);
