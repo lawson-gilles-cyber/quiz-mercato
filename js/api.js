@@ -2538,6 +2538,32 @@ export async function activityFeed(limit = 40) {
   if (error) return { __error: error.message };
   return data;
 }
+// Mini-défi de groupe (404) : mini-championnat 2-3 managers + cagnotte.
+export async function miniCreate(stake, inviteIds) {
+  const { data, error } = await sb.rpc('qm_mini_create', { p_stake: stake, p_invites: inviteIds });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function miniJoin(miniId) {
+  const { data, error } = await sb.rpc('qm_mini_join', { p_mini: miniId });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function miniCancel(miniId) {
+  const { data, error } = await sb.rpc('qm_mini_cancel', { p_mini: miniId });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function miniState(miniId) {
+  const { data, error } = await sb.rpc('qm_mini_state', { p_mini: miniId });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function miniMine() {
+  const { data, error } = await sb.rpc('qm_mini_mine');
+  if (error) return { __error: error.message };
+  return data ?? [];
+}
 // Récompense de saison (401, admin).
 export async function seasonRewardPreview() {
   const { data, error } = await sb.rpc('qm_admin_season_reward_preview');

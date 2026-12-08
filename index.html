@@ -12407,8 +12407,10 @@ async function renderVmatch(){
         <button id="vmKoraTransfer" ${kora>0?'':'disabled'} style="flex:1;min-width:140px;background:${kora>0?'rgba(74,222,128,.14)':'var(--pitch)'};color:${kora>0?'#4ade80':'var(--muted)'};border:1px solid ${kora>0?'#4ade80':'var(--line)'};border-radius:8px;padding:8px 12px;font-weight:700;cursor:${kora>0?'pointer':'not-allowed'};font-size:.82rem">💸 Transférer des Koras</button>
         <button id="vmKoraAsk" style="flex:1;min-width:140px;background:rgba(245,197,66,.14);color:var(--transfer);border:1px solid var(--transfer);border-radius:8px;padding:8px 12px;font-weight:700;cursor:pointer;font-size:.82rem">🙏 Demander / Dons</button>
         <button id="vmKoraPots" style="flex:1;min-width:140px;background:rgba(168,85,247,.14);color:#c99bff;border:1px solid #a855f7;border-radius:8px;padding:8px 12px;font-weight:700;cursor:pointer;font-size:.82rem">🎯 Cagnottes</button>
+        <button id="vmKoraMini" style="flex:1;min-width:140px;background:rgba(224,87,74,.14);color:var(--live,#e0574a);border:1px solid var(--live,#e0574a);border-radius:8px;padding:8px 12px;font-weight:700;cursor:pointer;font-size:.82rem">⚔️ Mini-défi</button>
       </div>
       <div id="vmDebtBox"></div>
+      <div id="vmKoraMiniBox"></div>
       <div id="vmKoraTransferBox"></div>
       <div id="vmKoraAskBox"></div>
       <div id="vmKoraPotsBox"></div>
@@ -12632,7 +12634,7 @@ async function renderVmatch(){
     const rows = await api.koraStatement(40);
     if(rows && rows.__error){ box.innerHTML=`<div class="hint" style="padding:8px">${rows.__error}</div>`; return; }
     if(!rows.length){ box.innerHTML='<div class="hint" style="padding:8px">Aucun mouvement pour l\'instant. Gagne un match virtuel pour ta première pièce 🪙</div>'; return; }
-    const lbl = r => r.reason==='win' ? `Victoire${r.other_team?' contre '+vmEsc(r.other_team):''}` : (r.reason==='pass'?'Achat d\'un Pass':(r.reason==='joker'?'Achat d\'un joker':(r.reason==='league'?'🏆 Ligue de la semaine':(r.reason==='transfer_out'?'💸 Transfert envoyé':(r.reason==='transfer_in'?'💸 Transfert reçu':(r.reason==='bet_stake'?'🎲 Mise de pari':(r.reason==='bet_win'?'🎲 Pari gagné':(r.reason==='bet_refund'?'🎲 Pari remboursé':(r.reason==='loan_out'?'📄 Prêt accordé':(r.reason==='loan_in'?'📄 Prêt reçu':(r.reason==='loan_repay'?'📄 Remboursement':(r.reason==='loan_collect'?'📄 Dette récupérée':(r.reason==='loan_guarantee_pay'?'🤝 Caution versée':(r.reason==='league_pot_in'?'🏆 Mise Ligue':(r.reason==='league_pot_win'?'🏆 Cagnotte Ligue gagnée':(r.reason==='fund_in'?'🤲 Contribution cagnotte':(r.reason==='fund_payout'?'🤲 Cagnotte reçue':(r.reason==='weekly_grant'?'🎁 Allocation hebdo':(r.reason==='season_reward'?'🏆 Récompense de saison':(typeof r.reason==='string'&&r.reason.indexOf('shop:')===0?'🛒 Achat boutique':r.reason))))))))))))))))))));
+    const lbl = r => r.reason==='win' ? `Victoire${r.other_team?' contre '+vmEsc(r.other_team):''}` : (r.reason==='pass'?'Achat d\'un Pass':(r.reason==='joker'?'Achat d\'un joker':(r.reason==='league'?'🏆 Ligue de la semaine':(r.reason==='transfer_out'?'💸 Transfert envoyé':(r.reason==='transfer_in'?'💸 Transfert reçu':(r.reason==='bet_stake'?'🎲 Mise de pari':(r.reason==='bet_win'?'🎲 Pari gagné':(r.reason==='bet_refund'?'🎲 Pari remboursé':(r.reason==='loan_out'?'📄 Prêt accordé':(r.reason==='loan_in'?'📄 Prêt reçu':(r.reason==='loan_repay'?'📄 Remboursement':(r.reason==='loan_collect'?'📄 Dette récupérée':(r.reason==='loan_guarantee_pay'?'🤝 Caution versée':(r.reason==='league_pot_in'?'🏆 Mise Ligue':(r.reason==='league_pot_win'?'🏆 Cagnotte Ligue gagnée':(r.reason==='fund_in'?'🤲 Contribution cagnotte':(r.reason==='fund_payout'?'🤲 Cagnotte reçue':(r.reason==='weekly_grant'?'🎁 Allocation hebdo':(r.reason==='season_reward'?'🏆 Récompense de saison':(r.reason==='mini_stake'?'⚔️ Mise mini-défi':(r.reason==='mini_win'?'⚔️ Mini-défi gagné':(r.reason==='mini_refund'?'⚔️ Mini-défi remboursé':(typeof r.reason==='string'&&r.reason.indexOf('shop:')===0?'🛒 Achat boutique':r.reason)))))))))))))))))))))));
     box.innerHTML = `<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:8px;max-height:260px;overflow:auto">${rows.map(r=>{
       const pos = r.delta>0;
       const d = new Date(r.at);
@@ -12826,6 +12828,86 @@ async function renderVmatch(){
   };
 
   // Cagnottes : pot de la Ligue (#2) + fonds collectifs (#3).
+  // Mini-défi de groupe (404) : créer + suivre mes mini-championnats.
+  const km = $('vmKoraMini');
+  if(km) km.onclick = async ()=>{
+    const box = $('vmKoraMiniBox'); if(!box) return;
+    if(box.dataset.open==='1'){ box.innerHTML=''; box.dataset.open='0'; return; }
+    box.dataset.open='1'; box.innerHTML='<div class="hint" style="padding:8px">Chargement…</div>';
+    let info=null, mine=[];
+    try { info = await api.koraTransferInfo(); } catch(e){}
+    try { mine = await api.miniMine(); } catch(e){}
+    const targets = (info && Array.isArray(info.targets)) ? info.targets : [];
+    let h = '<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:10px">';
+    // --- Mes mini-défis en cours ---
+    if(Array.isArray(mine) && mine.length){
+      h += `<div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin-bottom:6px">Mes mini-défis</div>`;
+      h += mine.map(d=>{
+        const act = d.need_my_action
+          ? `<button data-minijoin="${d.id}" style="background:#4ade80;color:#083;border:none;border-radius:8px;padding:6px 11px;font-weight:800;cursor:pointer;font-size:.76rem">Payer ma mise (${d.stake} 🪙)</button>`
+          : (d.creator_id && d.status==='open' ? `<button data-minicancel="${d.id}" style="background:transparent;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:.74rem;cursor:pointer">Annuler</button>` : '');
+        const st = d.status==='open' ? '⏳ en attente des mises' : (d.status==='running' ? '🟢 en cours' : d.status);
+        return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.04)">
+          <div style="font-size:.82rem">Mini-défi #${d.id} · ${d.size} joueurs · pot <b>${d.pot|0} 🪙</b><div style="font-size:.72rem;color:var(--muted)">${st}</div></div>
+          <div style="display:flex;gap:5px;align-items:center"><button data-miniview="${d.id}" style="background:transparent;color:var(--transfer);border:1px solid var(--transfer);border-radius:8px;padding:6px 10px;font-size:.74rem;cursor:pointer">Voir</button>${act}</div>
+        </div>`;
+      }).join('');
+      h += '<div id="miniViewBox" style="margin:8px 0"></div>';
+    }
+    // --- Créer un mini-défi ---
+    h += `<div style="margin-top:10px;border-top:1px dashed var(--line);padding-top:10px">
+      <div style="font-size:.76rem;color:var(--muted);margin-bottom:6px">⚔️ <b>Lancer un mini-défi</b> (2-3 managers, tous-contre-tous). Chacun mise, le mieux classé rafle le pot (commission 10%).</div>`;
+    if(targets.length < 1){
+      h += `<div class="hint" style="font-size:.8rem">Aucun adversaire disponible.</div>`;
+    } else {
+      h += `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px">
+        <input id="miAmt" type="number" min="1" placeholder="Mise (🪙)" style="width:100px;padding:8px">
+        <select id="miOpp1" style="flex:1;min-width:130px;padding:8px"><option value="">— adversaire 1 —</option>${targets.map(t=>`<option value="${t.id}">${vmEsc(t.name)}</option>`).join('')}</select>
+        <select id="miOpp2" style="flex:1;min-width:130px;padding:8px"><option value="">— adversaire 2 (option.) —</option>${targets.map(t=>`<option value="${t.id}">${vmEsc(t.name)}</option>`).join('')}</select>
+        <button id="miGo" style="background:var(--live,#e0574a);color:#fff;border:none;border-radius:8px;padding:8px 14px;font-weight:800;cursor:pointer">Lancer</button>
+      </div>`;
+    }
+    h += '<div id="miniResult" style="font-size:.78rem;margin-top:6px"></div></div></div>';
+    box.innerHTML = h;
+    // Créer
+    const miGo=$('miGo'); if(miGo) miGo.onclick=async()=>{
+      const amt=parseInt(($('miAmt')||{}).value,10)||0;
+      const o1=($('miOpp1')||{}).value, o2=($('miOpp2')||{}).value;
+      const res=$('miniResult');
+      if(amt<=0){ res.innerHTML='<span style="color:var(--live)">Indique une mise.</span>'; return; }
+      const invites=[o1,o2].filter(x=>x && x.length);
+      if(!invites.length){ res.innerHTML='<span style="color:var(--live)">Choisis au moins un adversaire.</span>'; return; }
+      if(o1 && o2 && o1===o2){ res.innerHTML='<span style="color:var(--live)">Choisis deux adversaires différents.</span>'; return; }
+      miGo.disabled=true;
+      const r=await api.miniCreate(amt, invites);
+      if(r&&r.__error){ res.innerHTML=`<span style="color:var(--live)">${r.__error}</span>`; miGo.disabled=false; return; }
+      res.innerHTML=`<span style="color:#4ade80">✅ Mini-défi lancé — en attente que tes adversaires paient leur mise.</span>`;
+      setTimeout(()=>{ km.onclick(); km.onclick(); }, 1000);
+    };
+    // Rejoindre / annuler / voir
+    box.querySelectorAll('[data-minijoin]').forEach(b=>b.onclick=async()=>{
+      b.disabled=true; const r=await api.miniJoin(parseInt(b.dataset.minijoin,10));
+      if(r&&r.__error){ $('miniResult').innerHTML=`<span style="color:var(--live)">${r.__error}</span>`; b.disabled=false; return; }
+      setTimeout(()=>{ km.onclick(); km.onclick(); }, 700);
+    });
+    box.querySelectorAll('[data-minicancel]').forEach(b=>b.onclick=async()=>{
+      if(!confirm('Annuler ce mini-défi ? Les mises déjà payées sont remboursées.')) return;
+      const r=await api.miniCancel(parseInt(b.dataset.minicancel,10));
+      if(r&&r.__error){ $('miniResult').innerHTML=`<span style="color:var(--live)">${r.__error}</span>`; return; }
+      setTimeout(()=>{ km.onclick(); km.onclick(); }, 700);
+    });
+    box.querySelectorAll('[data-miniview]').forEach(b=>b.onclick=async()=>{
+      const vb=$('miniViewBox'); if(!vb) return;
+      const s=await api.miniState(parseInt(b.dataset.miniview,10));
+      if(!s || s.__error){ vb.innerHTML=''; return; }
+      const mem=(s.members||[]).map((m,i)=>`<div style="display:flex;justify-content:space-between;font-size:.8rem;${m.is_me?'color:var(--transfer);font-weight:700':''}"><span>${i+1}. ${vmEsc(m.manager)} ${m.paid?'':'<span style="color:var(--live);font-size:.7rem">(pas payé)</span>'}</span><span>${m.pts} pts · ${m.gf}-${m.ga}</span></div>`).join('');
+      const mts=(s.matches||[]).map(x=>`<div style="font-size:.76rem;color:var(--muted)">${vmEsc(x.a)} ${x.status==='played'?`<b style="color:var(--chalk)">${x.ga}-${x.gb}</b>`:'vs'} ${vmEsc(x.b)} ${x.status==='played'?'':'· à jouer'}</div>`).join('');
+      vb.innerHTML=`<div style="background:var(--pitch);border:1px solid var(--line);border-radius:10px;padding:10px 12px">
+        <div style="font-weight:800;font-size:.82rem;margin-bottom:5px">Classement · pot ${s.pot|0} 🪙${s.status==='done'&&s.winner_id?` · 🏆 vainqueur payé ${s.payout} 🪙`:''}</div>
+        ${mem}<div style="margin-top:6px;border-top:1px solid rgba(255,255,255,.05);padding-top:5px">${mts}</div></div>`;
+    });
+  };
+
   const kp = $('vmKoraPots');
   if(kp) kp.onclick = async ()=>{
     const box = $('vmKoraPotsBox'); if(!box) return;
