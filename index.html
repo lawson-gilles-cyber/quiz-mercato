@@ -13278,6 +13278,80 @@ async function renderLeagueBanner(){
   const hb=$('leagueHistBtn'); if(hb) hb.onclick=()=>renderLeagueHistory($('leagueHistBox'));
 }
 
+// ---------- Pop-up d'invitation à la Ligue de la semaine (1×/jour) ----------
+// Surgit tant qu'une ligue est ouverte ou en cours, pour pousser TOUS les
+// managers à jouer. Bouton d'action : inscription en un clic si pas inscrit,
+// sinon accès direct au bandeau Ligue (sur l'accueil).
+function leaguePopupDayKey(){
+  const d = new Date();
+  return 'us_league_popup_' + d.getFullYear() + '-' + (d.getMonth()+1) + '-' + d.getDate();
+}
+function scrollToLeagueBanner(){
+  if(typeof goView==='function' && CURRENT_VIEW!=='home') goView('home');
+  setTimeout(()=>{ const lb=$('leagueBanner'); if(lb) lb.scrollIntoView({behavior:'smooth', block:'center'}); }, 250);
+}
+async function maybeShowLeaguePopup(force){
+  const ov = document.getElementById('uxOverlay');
+  const md = document.getElementById('uxModal');
+  if(!ov || !md) return;
+  // Une fois par jour / appareil (sauf ouverture manuelle « force »).
+  if(!force){
+    let seen=false; try { seen = localStorage.getItem(leaguePopupDayKey())==='1'; } catch(e){}
+    if(seen) return;
+  }
+  let st=null; try { st = await api.leagueState(); } catch(e){ return; }
+  if(!st || st.__error || !st.exists) return;
+  // On n'invite que tant que la ligue est ouverte ou en phase de jeu.
+  if(st.status!=='open' && st.status!=='running') return;
+
+  const amIn = st.my_state==='in';
+  const cnt  = st.counts || {in:0};
+  const cd   = st.seconds_left ? (typeof vmFmtDuration==='function'? vmFmtDuration(st.seconds_left):'') : '';
+  // st.theme est un objet {key,name,emoji,rule} (cf. leagueThemeAffiche).
+  const th = st.theme || null;
+  const themeTxt = (th && th.name) ? ((th.emoji?th.emoji+' ':'') + th.name) : '';
+  const titre = st.status==='open' ? 'La Ligue de la semaine est ouverte !' : 'La Ligue de la semaine est lancée !';
+  const sous  = st.status==='open'
+    ? 'Tous les managers s\'affrontent, chacun contre chacun. Inscris-toi pour jouer tes rencontres et viser le podium (Koras à la clé 🪙).'
+    : 'Les rencontres se jouent en ce moment. Rejoins le classement et dispute tes matchs avant dimanche 20h.';
+  const incomplet = (st.status==='open' && amIn && st.my_eleven_ready===false);
+
+  md.innerHTML = `
+    <div style="text-align:center;padding:6px 2px">
+      <div style="font-size:2.3rem;line-height:1">🏆</div>
+      <div style="font-family:'Archivo',sans-serif;font-weight:900;color:var(--transfer);font-size:1.22rem;margin-top:4px">${titre}</div>
+      ${themeTxt?`<div style="font-size:.84rem;color:var(--chalk);font-weight:700;margin-top:4px">Thème : ${vmEsc(themeTxt)}</div>`:''}
+      <p style="color:var(--muted);font-size:.9rem;line-height:1.5;margin:10px 4px 0">${sous}</p>
+      <div style="font-size:.76rem;color:var(--muted);margin-top:8px">${(cnt.in|0)} inscrit${(cnt.in|0)>1?'s':''} pour l'instant${cd?` · clôture dans <b style="color:var(--chalk)">${cd}</b>`:''}</div>
+      ${incomplet?`<div style="background:rgba(224,87,74,.12);border:1px solid var(--live,#e0574a);border-radius:8px;padding:8px 11px;margin-top:10px;font-size:.78rem">⚠️ Ta compo est incomplète — pense à aligner 11 titulaires pour ne pas être écarté du classement.</div>`:''}
+    </div>
+    <div class="ux-actions" style="justify-content:center;flex-wrap:wrap;gap:8px">
+      <button class="ux-ok" data-go style="background:var(--transfer);color:var(--pitch);border:none;font-weight:800">${amIn?'🏆 Voir la ligue':'✅ Rejoindre la ligue'}</button>
+      <button class="ux-cancel" data-later>Plus tard</button>
+    </div>`;
+
+  ov.classList.add('show');
+  const close = ()=>ov.classList.remove('show');
+  // Marque comme vu pour aujourd'hui dès l'affichage auto.
+  if(!force){ try{ localStorage.setItem(leaguePopupDayKey(),'1'); }catch(e){} }
+
+  const later = md.querySelector('[data-later]');
+  if(later) later.onclick = close;
+  ov.onclick = (e)=>{ if(e.target===ov) close(); };
+
+  const go = md.querySelector('[data-go]');
+  if(go) go.onclick = async ()=>{
+    if(!amIn){
+      go.disabled = true; go.textContent = '…';
+      const r = await api.leagueJoin(true);
+      if(r && r.__error){ go.disabled=false; go.textContent='✅ Rejoindre la ligue'; alert(r.__error); return; }
+      try { if(typeof renderLeagueBanner==='function') renderLeagueBanner(); } catch(e){}
+    }
+    close();
+    scrollToLeagueBanner();
+  };
+}
+
 async function renderLeagueStandings(leagueId, host){
   if(!host) return;
   const rows = await api.leagueStandings(leagueId);
@@ -16598,6 +16672,7 @@ async function init(){
   renderHommage();             // hommage / distinction (bandeau accueil)
   renderThanks();              // message de remerciement / fin de test (accueil)
   renderDailyRecap();          // récap quotidien « ce qui s'est passé » (accueil)
+  maybeShowLeaguePopup();      // invitation à la Ligue de la semaine (1×/jour, accueil)
   refreshVmatchMenuState();    // grise « Matchs virtuels / Tournois » si la fenêtre est fermée
   renderHome();
   renderMarket();
