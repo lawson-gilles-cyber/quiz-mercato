@@ -9398,10 +9398,15 @@ async function renderHomeBounty(){
       : `<span style="color:var(--muted)">Bilan réglé — Shaolin a sauvé sa tête (+${r.koras_target} 🪙 pour lui)</span>`;
   } else if(active){
     const left = (st.invites_left!=null) ? st.invites_left : Math.max(0,max-played);
-    const hint = (w+l>0)
-      ? ` · bilan versé <b>automatiquement</b> à la fin ou après tes ${max} matchs`
-      : '';
-    action = `<span style="font-size:.8rem;color:var(--muted)">Défie-le — <b>${left}</b> invitation(s) restante(s)${hint}</span>`;
+    if(left<=0){
+      // Quota de prime épuisé : message explicite (évite la confusion « je n'arrive plus à le défier »).
+      action = `<span style="font-size:.82rem;color:var(--transfer);font-weight:700">✅ Tes ${max} invitations sont utilisées — chasse terminée${(w+l>0)?` · bilan versé automatiquement à la fin`:''}</span>`;
+    } else {
+      const hint = (w+l>0)
+        ? ` · bilan versé <b>automatiquement</b> à la fin ou après tes ${max} matchs`
+        : '';
+      action = `<span style="font-size:.8rem;color:var(--muted)">Défie-le — <b>${left}</b> invitation(s) restante(s)${hint}</span>`;
+    }
   } else {
     action = `<span style="font-size:.8rem;color:var(--muted)">Défi terminé — bilan réglé automatiquement</span>`;
   }
@@ -9416,7 +9421,7 @@ async function renderHomeBounty(){
       <p style="color:var(--chalk);font-size:.84rem;margin:0 0 10px;opacity:.9"><b>${max} invitations dédiées</b> contre lui en 48 h <span style="color:var(--muted)">(en plus de tes défis quotidiens normaux)</span>. Bilan gagnant → <b style="color:#4ade80">+${st.reward_win} Koras</b>. Sinon, il empoche <b>${st.reward_lose} Koras</b>.</p>
       <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px">
         <span style="font-weight:900;font-size:1.05rem;color:${ahead?'#4ade80':(l>w?'var(--live,#e0574a)':'var(--muted)')}">${w}V · ${l}D</span>
-        <span style="font-size:.8rem;color:var(--muted)">${played}/${max} joués</span>
+        <span style="font-size:.8rem;font-weight:800;color:${played>=max?'var(--transfer)':'var(--muted)'}">Prime : ${played}/${max} joués${played>=max?' ✓':''}</span>
         <span style="margin-left:auto">${action}</span>
       </div>
     </div>`;
@@ -14080,7 +14085,13 @@ async function submitMindGame(){
     renderVmatch();
   } else if(st.kind==='create'){
     const r = await api.vmatchCreateMind(st.opponentId, st.eleven, st.mind, st.form, mg);
-    if(r&&r.__error){ alert(r.__error); if(go){go.disabled=false;go.textContent='Lancer le défi ⚔️';} return; }
+    if(r&&r.__error){
+      // Quota de prime épuisé → message clair en toast plutôt qu'une alerte brute.
+      if(/invitation/i.test(r.__error) && /prix|prime/i.test(r.__error)){
+        toast('🏹 '+r.__error+' Tes défis normaux restent possibles contre les autres managers.','info',6000);
+      } else { alert(r.__error); }
+      if(go){go.disabled=false;go.textContent='Lancer le défi ⚔️';} return;
+    }
     $('vmMindOverlay').style.display='none';
     $('vmPickerOverlay').style.display='none';
     // Défi contre la « tête mise à prix » : la cible répond automatiquement et
