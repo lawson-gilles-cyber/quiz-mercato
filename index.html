@@ -1057,8 +1057,9 @@
 <div id="toastWrap"></div>
 <!-- Barre d'onglets du bas (mobile, style appli) — icônes SVG maison -->
 <nav id="tabbar" aria-label="Navigation principale">
-  <button data-v="home" class="active">
+  <button data-v="home" class="active" style="position:relative">
     <span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/><path d="M9.5 20v-5.5h5V20"/></svg></span>
+    <span id="homeLeagueBadge" style="display:none;position:absolute;top:2px;right:calc(50% - 20px);background:var(--live);color:#fff;font-size:.6rem;font-weight:800;min-width:15px;height:15px;line-height:15px;text-align:center;padding:0 3px;border-radius:9px">0</span>
     <span class="tl">Accueil</span></button>
   <button data-v="auctions">
     <span class="ti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m13.5 8.5-6 6"/><rect x="2.4" y="13.2" width="6.5" height="3.4" rx="1" transform="rotate(45 5.65 14.9)"/><path d="m11 4 6 6"/><path d="m14 3.5 3.5 3.5"/><path d="m18.5 8 3.5 3.5"/><path d="M4 21h9"/></svg></span>
@@ -12365,6 +12366,8 @@ async function renderVmatch(){
 
   let html = '';
 
+  // --- Encart d'incitation : rencontres de Ligue à jouer (rempli par updateLeagueTodo) ---
+  html += `<div id="leagueTodoBox"></div>`;
   // --- Ligue hebdomadaire (bandeau en tête) ---
   html += `<div id="leagueBanner" style="margin-bottom:14px"></div>`;
 
@@ -12597,6 +12600,7 @@ async function renderVmatch(){
   VM_RANK_CACHE = {};
   try { renderVmRankCenter(); } catch(e){}
   try { renderLeagueBanner(); } catch(e){}
+  try { updateLeagueTodo(); } catch(e){}
   try { renderSeriesPanel(opponents, winOpen); } catch(e){}
   try { renderTourneyPanel(winOpen); } catch(e){}
   try { renderAmbushPanel(winOpen); } catch(e){}
@@ -13307,26 +13311,40 @@ async function maybeShowLeaguePopup(force){
   const amIn = st.my_state==='in';
   const cnt  = st.counts || {in:0};
   const cd   = st.seconds_left ? (typeof vmFmtDuration==='function'? vmFmtDuration(st.seconds_left):'') : '';
+  const myPending = st.my_pending|0;
   // st.theme est un objet {key,name,emoji,rule} (cf. leagueThemeAffiche).
   const th = st.theme || null;
   const themeTxt = (th && th.name) ? ((th.emoji?th.emoji+' ':'') + th.name) : '';
-  const titre = st.status==='open' ? 'La Ligue de la semaine est ouverte !' : 'La Ligue de la semaine est lancée !';
-  const sous  = st.status==='open'
-    ? 'Tous les managers s\'affrontent, chacun contre chacun. Inscris-toi pour jouer tes rencontres et viser le podium (Koras à la clé 🪙).'
-    : 'Les rencontres se jouent en ce moment. Rejoins le classement et dispute tes matchs avant dimanche 20h.';
+  // Priorité : si je suis inscrit et qu'il me reste des matchs → on pousse à JOUER.
+  const toPlay = (st.status==='running' && amIn && myPending>0);
+
+  let titre, sous, goLabel, goMode;
+  if(toPlay){
+    titre = `Tu as ${myPending} match${myPending>1?'s':''} de Ligue à jouer !`;
+    sous  = 'Tes rencontres ne se jouent pas toutes seules : pour chacune, c\'est à toi (ou à ton adversaire) de cliquer « Jouer ». Dispute-les avant dimanche 20h, sinon elles ne compteront pas.';
+    goLabel = '▶️ Jouer mes matchs';
+    goMode  = 'play';
+  } else {
+    titre = st.status==='open' ? 'La Ligue de la semaine est ouverte !' : 'La Ligue de la semaine est lancée !';
+    sous  = st.status==='open'
+      ? 'Tous les managers s\'affrontent, chacun contre chacun. Inscris-toi pour jouer tes rencontres et viser le podium (Koras à la clé 🪙).'
+      : 'Les rencontres se jouent en ce moment. Rejoins le classement et dispute tes matchs avant dimanche 20h.';
+    goLabel = amIn ? '🏆 Voir la ligue' : '✅ Rejoindre la ligue';
+    goMode  = amIn ? 'view' : 'join';
+  }
   const incomplet = (st.status==='open' && amIn && st.my_eleven_ready===false);
 
   md.innerHTML = `
     <div style="text-align:center;padding:6px 2px">
-      <div style="font-size:2.3rem;line-height:1">🏆</div>
+      <div style="font-size:2.3rem;line-height:1">${toPlay?'⚽':'🏆'}</div>
       <div style="font-family:'Archivo',sans-serif;font-weight:900;color:var(--transfer);font-size:1.22rem;margin-top:4px">${titre}</div>
       ${themeTxt?`<div style="font-size:.84rem;color:var(--chalk);font-weight:700;margin-top:4px">Thème : ${vmEsc(themeTxt)}</div>`:''}
       <p style="color:var(--muted);font-size:.9rem;line-height:1.5;margin:10px 4px 0">${sous}</p>
-      <div style="font-size:.76rem;color:var(--muted);margin-top:8px">${(cnt.in|0)} inscrit${(cnt.in|0)>1?'s':''} pour l'instant${cd?` · clôture dans <b style="color:var(--chalk)">${cd}</b>`:''}</div>
+      <div style="font-size:.76rem;color:var(--muted);margin-top:8px">${(cnt.in|0)} inscrit${(cnt.in|0)>1?'s':''}${cd?` · clôture dans <b style="color:var(--chalk)">${cd}</b>`:''}</div>
       ${incomplet?`<div style="background:rgba(224,87,74,.12);border:1px solid var(--live,#e0574a);border-radius:8px;padding:8px 11px;margin-top:10px;font-size:.78rem">⚠️ Ta compo est incomplète — pense à aligner 11 titulaires pour ne pas être écarté du classement.</div>`:''}
     </div>
     <div class="ux-actions" style="justify-content:center;flex-wrap:wrap;gap:8px">
-      <button class="ux-ok" data-go style="background:var(--transfer);color:var(--pitch);border:none;font-weight:800">${amIn?'🏆 Voir la ligue':'✅ Rejoindre la ligue'}</button>
+      <button class="ux-ok" data-go style="background:var(--transfer);color:var(--pitch);border:none;font-weight:800">${goLabel}</button>
       <button class="ux-cancel" data-later>Plus tard</button>
     </div>`;
 
@@ -13341,15 +13359,43 @@ async function maybeShowLeaguePopup(force){
 
   const go = md.querySelector('[data-go]');
   if(go) go.onclick = async ()=>{
-    if(!amIn){
+    if(goMode==='join'){
       go.disabled = true; go.textContent = '…';
       const r = await api.leagueJoin(true);
       if(r && r.__error){ go.disabled=false; go.textContent='✅ Rejoindre la ligue'; alert(r.__error); return; }
       try { if(typeof renderLeagueBanner==='function') renderLeagueBanner(); } catch(e){}
     }
     close();
+    // « Jouer » comme « Voir » emmènent au bandeau Ligue, où se trouvent mes rencontres.
     scrollToLeagueBanner();
   };
+}
+
+// Pilote le badge (barre du bas) + l'encart d'accueil selon mes rencontres à jouer.
+// Appelé au chargement de l'accueil et réutilisable après qu'une rencontre est jouée.
+async function updateLeagueTodo(){
+  let st=null; try { st = await api.leagueState(); } catch(e){ st=null; }
+  const badge = document.getElementById('homeLeagueBadge');
+  const box   = document.getElementById('leagueTodoBox');
+  const pend  = (st && !st.__error && st.exists && st.status==='running' && st.my_state==='in') ? (st.my_pending|0) : 0;
+  // Badge rouge sur « Accueil »
+  if(badge){
+    if(pend>0){ badge.textContent = pend>9?'9+':String(pend); badge.style.display='block'; }
+    else { badge.style.display='none'; }
+  }
+  // Encart en tête d'accueil
+  if(box){
+    if(pend>0){
+      const cd = st.seconds_left ? (typeof vmFmtDuration==='function'? vmFmtDuration(st.seconds_left):'') : '';
+      box.innerHTML = `<div style="background:linear-gradient(135deg, rgba(224,87,74,.16), transparent);border:1px solid var(--live,#e0574a);border-radius:12px;padding:12px 14px;margin-bottom:12px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+        <div style="font-size:.9rem"><b style="color:var(--chalk)">⚽ ${pend} rencontre${pend>1?'s':''} de Ligue à jouer</b><div style="font-size:.76rem;color:var(--muted)">À toi de lancer tes matchs${cd?` · clôture dans ${cd}`:''}. Non joués = non comptés.</div></div>
+        <button id="leagueTodoGo" style="background:var(--live,#e0574a);color:#fff;border:none;border-radius:9px;padding:9px 15px;font-weight:800;cursor:pointer;white-space:nowrap">Jouer →</button>
+      </div>`;
+      const b=document.getElementById('leagueTodoGo'); if(b) b.onclick=()=>scrollToLeagueBanner();
+    } else {
+      box.innerHTML='';
+    }
+  }
 }
 
 async function renderLeagueStandings(leagueId, host){
@@ -13416,6 +13462,7 @@ async function renderLeagueMyMatches(leagueId, host){
     toast('⚽ Match joué'+sc+' !','ok',3500);
     // Rafraîchit le bandeau (mes matchs + classement + mon état).
     renderLeagueBanner();
+    try { updateLeagueTodo(); } catch(e){}
   });
   // Rouvrir la feuille d'un match déjà joué.
   host.querySelectorAll('[data-lgmatch]').forEach(b=>b.onclick=()=>showLeagueMatchSheet(b.dataset.lgmatch));
