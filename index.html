@@ -13705,25 +13705,9 @@ async function openElevenPicker(mode){
       }
     } catch(e){}
   }
-  // Pré-remplir avec le DERNIER onze de matchs virtuels mémorisé, pour ne pas
-  // tout reprendre à chaque défi. Modes avec compo adverse uniquement ; la Ligue
-  // garde son propre préremplissage dédié (déjà géré plus haut).
-  const prefillModes = ['create','series','series_next','series_rematch','tourney','tourney_next','ambush','accept','rematch'];
-  if(VM_PICK.size===0 && prefillModes.includes(mode.kind)){
-    try {
-      const saved = JSON.parse(localStorage.getItem('us_last_vm_eleven')||'null');
-      if(saved && Array.isArray(saved.ids)){
-        const owned = new Set(VM_SQUAD.map(p=>p.id));
-        saved.ids.forEach(id=>{ if(owned.has(id)) VM_PICK.add(id); });
-        if(saved.align && typeof saved.align==='object'){
-          Object.keys(saved.align).forEach(id=>{ if(owned.has(id)) VM_ALIGN[id]=saved.align[id]; });
-        }
-        if(saved.form) VM_PICK_MODE.form = saved.form;
-        if(saved.mind && !mode.lockMind) VM_PICK_MODE.mind = saved.mind;
-        if(VM_PICK.size>0) VM_PICK_MODE._prefilled = VM_PICK.size;
-      }
-    } catch(e){}
-  }
+  // Rechargement automatique du dernier onze RETIRÉ (demande des managers) :
+  // la compo des matchs virtuels s'ouvre vierge, chacun aligne son onze lui-même.
+  // (La Ligue garde son propre préremplissage d'onze dédié, géré plus haut.)
   renderElevenPicker();
   $('vmPickerOverlay').style.display = 'flex';
 }
