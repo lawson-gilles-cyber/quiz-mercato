@@ -12389,23 +12389,32 @@ async function renderVmatch(){
   html += `<div id="leagueTodoBox"></div>`;
 
   // --- Bandeau 3 compteurs : Défis du jour · Prime · Ligue (évite les confusions) ---
+  // Chaque carte met en avant CE QU'IL RESTE À FAIRE (gros chiffre), avec une barre
+  // de progression et le détail "fait / total" dessous.
   {
     const primeActive = VM_BOUNTY && !VM_BOUNTY.__error && VM_BOUNTY.active;
     const primePlayed = primeActive ? (VM_BOUNTY.played|0) : 0;
     const primeMax    = primeActive ? (VM_BOUNTY.max_matches|0) : 0;
+    const primeLeft   = Math.max(0, primeMax - primePlayed);
     const ligueIn     = VM_LEAGUE && !VM_LEAGUE.__error && VM_LEAGUE.exists && VM_LEAGUE.status==='running' && VM_LEAGUE.my_state==='in';
     const liguePend   = ligueIn ? (VM_LEAGUE.my_pending|0) : 0;
-    const cell = (emoji,label,val,sub,col)=>`<div style="flex:1;min-width:92px;background:var(--pitch);border:1px solid var(--line);border-radius:9px;padding:8px 9px;text-align:center">
-      <div style="font-size:.95rem;font-weight:900;color:${col}">${emoji} ${val}</div>
-      <div style="font-size:.64rem;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;margin-top:1px">${label}</div>
-      ${sub?`<div style="font-size:.62rem;color:var(--muted)">${sub}</div>`:''}
-    </div>`;
-    html += `<div style="display:flex;gap:7px;margin-bottom:12px;flex-wrap:wrap">
-      ${cell('🎟️','Défis du jour', `${remaining}/${limit}`, remaining>0?'disponibles':'reviennent demain', remaining>0?'#4ade80':'var(--muted)')}
-      ${primeActive ? cell('🏹','Prime', `${primePlayed}/${primeMax}`, primePlayed>=primeMax?'terminée':'contre la cible', primePlayed>=primeMax?'var(--muted)':'var(--transfer)') : ''}
-      ${ligueIn ? cell('🏆','Ligue', liguePend>0?`${liguePend}`:'✓', liguePend>0?'matchs à jouer':'tout joué', liguePend>0?'var(--live,#e0574a)':'#4ade80') : ''}
+    // carte : gros "N restants", barre, et sous-texte "X/Y faits"
+    const cell = (emoji,label,left,done,total,unitLeft,doneTxt,color)=>{
+      const pct = total>0 ? Math.round(done/total*100) : 0;
+      const over = left<=0;
+      return `<div style="flex:1;min-width:98px;background:var(--pitch);border:1px solid ${over?'var(--line)':color};border-radius:10px;padding:9px 10px">
+        <div style="font-size:.6rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;text-align:center">${emoji} ${label}</div>
+        <div style="text-align:center;margin:3px 0 2px"><span style="font-size:1.35rem;font-weight:900;color:${over?'var(--muted)':color};line-height:1">${over?'✓':left}</span>${over?'':`<span style="font-size:.66rem;color:var(--muted)"> ${unitLeft}</span>`}</div>
+        <div style="height:5px;background:rgba(255,255,255,.06);border-radius:3px;overflow:hidden;margin:4px 0 3px"><div style="width:${pct}%;height:100%;background:${over?'#4ade80':color}"></div></div>
+        <div style="font-size:.6rem;color:var(--muted);text-align:center">${over?doneTxt:`${done}/${total} ${total>1?'joués':'joué'}`}</div>
+      </div>`;
+    };
+    html += `<div style="display:flex;gap:7px;margin-bottom:6px;flex-wrap:wrap">
+      ${cell('🎟️','Défis du jour', remaining, qUsed, limit, remaining>1?'restants':'restant', 'reviennent demain', '#4ade80')}
+      ${primeActive ? cell('🏹','Prime', primeLeft, primePlayed, primeMax, primeLeft>1?'restants':'restant', 'chasse terminée', 'var(--transfer)') : ''}
+      ${ligueIn ? (()=>{ const tot=(VM_LEAGUE.my_total|0)||10; const done=Math.max(0,tot-liguePend); return cell('🏆','Ligue', liguePend, done, tot, 'à jouer', 'tout joué', 'var(--live,#e0574a)'); })() : ''}
     </div>
-    <div style="font-size:.66rem;color:var(--muted);margin:-6px 0 12px;text-align:center">Trois compteurs distincts : tes défis quotidiens, la prime, et la Ligue — indépendants les uns des autres.</div>`;
+    <div style="font-size:.64rem;color:var(--muted);margin:0 0 12px;text-align:center">Le gros chiffre = <b>ce qu'il te reste</b>. Trois compteurs indépendants.</div>`;
   }
 
   // --- Bandeau fenêtre d'activité ---
