@@ -13318,6 +13318,22 @@ async function renderLeagueBanner(hostId){
   if(st.status==='running'){
     const cd = st.seconds_left ? vmFmtDuration(st.seconds_left) : '—';
     const myPending = st.my_pending|0, totalPending = st.total_pending|0;
+    // Compte NON inscrit (admin / test / exclu) : on n'affiche pas le bloc "à jouer"
+    // (sinon un faux « tu as joué toutes tes rencontres »), juste le classement.
+    if(st.my_state !== 'in'){
+      host.innerHTML = `<div class="card" style="background:rgba(245,197,66,.08);border:1px solid var(--transfer);border-radius:12px;padding:14px 16px">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
+          <div style="font-family:'Oswald','Saira Condensed',sans-serif;font-weight:700;font-size:1.12rem;text-transform:uppercase;letter-spacing:.5px">🏆 Ligue de la semaine</div>
+          <div style="font-size:.74rem;color:var(--muted)">clôture dans <b style="color:var(--chalk)">${cd}</b></div>
+        </div>
+        ${affiche}
+        <div style="font-size:.82rem;color:var(--muted);background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:8px;padding:9px 12px;margin:4px 0 10px">ℹ️ Ce compte ne participe pas à la Ligue de la semaine. Tu peux suivre le classement en direct ci-dessous.</div>
+        <div style="font-size:.7rem;text-transform:uppercase;color:var(--muted);font-weight:700;margin:6px 0 5px">Classement en direct</div>
+        <div id="leagueStandings"><div class="empty" style="padding:10px">—</div></div>
+      </div>`;
+      renderLeagueStandings(st.id, $('leagueStandings'));
+      return;
+    }
     host.innerHTML = `<div class="card" style="background:rgba(245,197,66,.08);border:1px solid var(--transfer);border-radius:12px;padding:14px 16px">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
         <div style="font-family:'Oswald','Saira Condensed',sans-serif;font-weight:700;font-size:1.12rem;text-transform:uppercase;letter-spacing:.5px">🏆 Ligue de la semaine — à jouer</div>
