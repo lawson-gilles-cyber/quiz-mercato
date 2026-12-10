@@ -12403,6 +12403,7 @@ async function renderVmatch(){
         <div style="display:flex;gap:6px">
           <button id="vmKoraRich" title="Plus riches" style="background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:6px 10px;font-size:.78rem;cursor:pointer">🏆 Plus riches</button>
           <button id="vmKoraBlack" title="Marché noir" style="background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:6px 10px;font-size:.78rem;cursor:pointer">🕶️ Marché noir</button>
+          <button id="vmKoraDash" title="Tableau de bord Koras" style="background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:6px 10px;font-size:.78rem;cursor:pointer">📊 Mes Koras</button>
           <button id="vmKoraStatement" title="Relevé" style="background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:6px 10px;font-size:.78rem;cursor:pointer">📜 Relevé</button>
           <button id="vmKoraShop" title="Boutique" style="background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:6px 10px;font-size:.78rem;cursor:pointer">🛒 Boutique</button>
         </div>
@@ -12422,6 +12423,7 @@ async function renderVmatch(){
       <div id="vmKoraTransferBox"></div>
       <div id="vmKoraAskBox"></div>
       <div id="vmKoraPotsBox"></div>
+      <div id="vmKoraDashBox"></div>
       <div id="vmKoraStatementBox"></div>
       <div id="vmKoraRichBox"></div>
     </div>`;
@@ -12645,6 +12647,70 @@ async function renderVmatch(){
     renderVmatch();
   };
   // Relevé des Koras (dépliable).
+  // Tableau de bord Koras (db/408) : synthèse, courbe, gains/dépenses, classement.
+  const kd = $('vmKoraDash');
+  if(kd) kd.onclick = async ()=>{
+    const box = $('vmKoraDashBox'); if(!box) return;
+    if(box.dataset.open==='1'){ box.innerHTML=''; box.dataset.open='0'; return; }
+    box.dataset.open='1'; box.innerHTML='<div class="hint" style="padding:8px">Chargement…</div>';
+    const [dash, curve, lead] = await Promise.all([
+      api.koraDashboard(90), api.koraBalanceCurve(30), api.koraLeaderboard()
+    ]);
+    if(dash && dash.__error){ box.innerHTML=`<div class="hint" style="padding:8px">${dash.__error}</div>`; return; }
+    const cats = (dash && Array.isArray(dash.categories)) ? dash.categories : [];
+    const gains = (dash && dash.gains)|0, dep = (dash && dash.depenses)|0, bal = (dash && dash.balance)|0;
+    // --- Courbe SVG du solde ---
+    let svg = '';
+    if(Array.isArray(curve) && curve.length>1){
+      const vals = curve.map(p=>+p.solde);
+      const mn = Math.min(...vals,0), mx = Math.max(...vals,1);
+      const W=280, H=70, n=curve.length;
+      const px = i => (n===1?0:(i/(n-1))*W);
+      const py = v => H - ((v-mn)/((mx-mn)||1))*H;
+      const pts = curve.map((p,i)=>`${px(i).toFixed(1)},${py(+p.solde).toFixed(1)}`).join(' ');
+      svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:70px;display:block">
+        <polyline points="${pts}" fill="none" stroke="var(--transfer)" stroke-width="2"/>
+        <polyline points="0,${H} ${pts} ${W},${H}" fill="rgba(245,197,66,.10)" stroke="none"/>
+      </svg><div style="display:flex;justify-content:space-between;font-size:.66rem;color:var(--muted)"><span>${curve[0].jour}</span><span>solde ${bal} 🪙</span><span>${curve[curve.length-1].jour}</span></div>`;
+    } else {
+      svg = `<div class="hint" style="font-size:.76rem">Pas encore assez d'historique pour tracer une courbe.</div>`;
+    }
+    // --- Barres gains/dépenses par catégorie ---
+    const maxAbs = Math.max(1, ...cats.map(c=>Math.abs(c.total)));
+    const bars = cats.map(c=>{
+      const inn = c.sens==='in';
+      const w = Math.round(Math.abs(c.total)/maxAbs*100);
+      return `<div style="display:flex;align-items:center;gap:8px;margin:3px 0;font-size:.78rem">
+        <span style="flex:1;min-width:92px">${vmEsc(c.cat)}</span>
+        <div style="flex:2;background:rgba(255,255,255,.05);border-radius:5px;height:14px;overflow:hidden"><div style="width:${w}%;height:100%;background:${inn?'#4ade80':'var(--live,#e0574a)'}"></div></div>
+        <span style="width:54px;text-align:right;color:${inn?'#4ade80':'var(--live,#e0574a)'};font-weight:700">${inn?'+':''}${c.total}</span>
+      </div>`;
+    }).join('');
+    // --- Classement nominatif ---
+    const myName = (window.ME && (ME.team_name||ME.display_name)) || '';
+    const lb = (Array.isArray(lead)?lead:[]).map((m,i)=>{
+      const me = m.team_name===myName;
+      return `<div style="display:flex;justify-content:space-between;gap:8px;font-size:.78rem;padding:3px 0;${me?'color:var(--transfer);font-weight:800':''}">
+        <span>${i+1}. ${vmEsc(m.team_name)}</span>
+        <span style="color:var(--muted)"><span style="color:#4ade80">+${m.gains}</span> / <span style="color:var(--live,#e0574a)">-${m.depenses}</span> → <b style="color:var(--chalk)">${m.solde}</b></span>
+      </div>`;
+    }).join('');
+
+    box.innerHTML = `<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:10px">
+      <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap">
+        <div style="flex:1;min-width:90px;background:var(--pitch);border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center"><div style="font-size:1.1rem;font-weight:900">${bal}</div><div style="font-size:.66rem;color:var(--muted)">Solde 🪙</div></div>
+        <div style="flex:1;min-width:90px;background:var(--pitch);border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center"><div style="font-size:1.1rem;font-weight:900;color:#4ade80">+${gains}</div><div style="font-size:.66rem;color:var(--muted)">Gains (90j)</div></div>
+        <div style="flex:1;min-width:90px;background:var(--pitch);border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center"><div style="font-size:1.1rem;font-weight:900;color:var(--live,#e0574a)">-${dep}</div><div style="font-size:.66rem;color:var(--muted)">Dépenses (90j)</div></div>
+      </div>
+      <div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin:4px 0">📈 Évolution du solde (30j)</div>
+      ${svg}
+      <div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin:12px 0 4px">💰 D'où viennent / où partent tes Koras (90j)</div>
+      ${bars || '<div class="hint" style="font-size:.76rem">Aucun mouvement sur la période.</div>'}
+      <div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin:12px 0 4px">🏆 Classement Koras (gains / dépenses → solde)</div>
+      <div style="max-height:200px;overflow:auto">${lb || '<div class="hint" style="font-size:.76rem">—</div>'}</div>
+    </div>`;
+  };
+
   const ks = $('vmKoraStatement');
   if(ks) ks.onclick = async ()=>{
     const box = $('vmKoraStatementBox'); if(!box) return;

@@ -2592,6 +2592,22 @@ export async function bountyState() {
   if (error) return { __error: error.message };
   return data ?? null;
 }
+// --- Tableau de bord Koras (db/408) ---
+export async function koraDashboard(days) {
+  const { data, error } = await sb.rpc('qm_kora_dashboard', { p_days: days ?? 90 });
+  if (error) return { __error: error.message };
+  return data ?? null;
+}
+export async function koraBalanceCurve(days) {
+  const { data, error } = await sb.rpc('qm_kora_balance_curve', { p_days: days ?? 30 });
+  if (error) return { __error: error.message };
+  return data ?? [];
+}
+export async function koraLeaderboard() {
+  const { data, error } = await sb.rpc('qm_kora_leaderboard');
+  if (error) return { __error: error.message };
+  return data ?? [];
+}
 export async function bountySettleMe() {
   const { data, error } = await sb.rpc('qm_bounty_settle_me');
   if (error) return { __error: error.message };
