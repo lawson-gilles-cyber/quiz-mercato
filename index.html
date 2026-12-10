@@ -13503,13 +13503,17 @@ async function maybeShowBountyBonusPopup(force){
   // On ne montre le pop-up "bonus" que si le plafond perso dépasse le standard (10) ET qu'il reste des matchs.
   if((st.max_matches|0) <= 10 || left<=0) return;
   const cd = st.seconds_left>0 ? (typeof vmFmtDuration==='function'? vmFmtDuration(st.seconds_left):'') : '';
+  // Bonus de défis du jour éventuel (affiché dans le même pop-up de compensation).
+  let defisBonus = 0;
+  try { const q = await api.vmatchQuota(); if(q && !q.__error && q.daily_bonus) defisBonus = q.daily_bonus|0; } catch(e){}
   md.innerHTML = `
     <div style="text-align:center;padding:6px 2px">
       <div style="font-size:2.3rem;line-height:1">🎁</div>
-      <div style="font-family:'Archivo',sans-serif;font-weight:900;color:var(--transfer);font-size:1.22rem;margin-top:4px">Matchs de prime bonus !</div>
-      <p style="color:var(--muted);font-size:.9rem;line-height:1.5;margin:10px 4px 0">En compensation du souci de cette nuit, ton plafond de prime est passé à <b style="color:var(--chalk)">${st.max_matches|0}</b> contre ${vmEsc(st.target_name||'la cible')}.</p>
-      <div style="background:rgba(245,197,66,.12);border:1px solid var(--transfer);border-radius:8px;padding:9px 12px;margin-top:10px;font-size:.92rem"><b>🏹 ${left} match${left>1?'s':''} de prime à jouer</b>${cd?` · clôture dans ${cd}`:''}</div>
-      <div style="font-size:.74rem;color:var(--muted);margin-top:7px">Gain : ${st.reward_win||100} 🪙 à chaque fois que tu le bats.</div>
+      <div style="font-family:'Archivo',sans-serif;font-weight:900;color:var(--transfer);font-size:1.22rem;margin-top:4px">Compensation du jour !</div>
+      <p style="color:var(--muted);font-size:.9rem;line-height:1.5;margin:10px 4px 0">En compensation du souci de cette nuit, tu reçois un coup de pouce :</p>
+      <div style="background:rgba(245,197,66,.12);border:1px solid var(--transfer);border-radius:8px;padding:9px 12px;margin-top:10px;font-size:.92rem"><b>🏹 ${left} match${left>1?'s':''} de prime à jouer</b> (plafond ${st.max_matches|0})${cd?`<br><span style="font-size:.76rem;color:var(--muted)">clôture dans ${cd}</span>`:''}</div>
+      ${defisBonus>0?`<div style="background:rgba(74,222,128,.10);border:1px solid #4ade80;border-radius:8px;padding:9px 12px;margin-top:8px;font-size:.92rem"><b style="color:#4ade80">🎟️ +${defisBonus} défis du jour</b> <span style="font-size:.76rem;color:var(--muted)">(aujourd'hui seulement)</span></div>`:''}
+      <div style="font-size:.74rem;color:var(--muted);margin-top:8px">Gain prime : ${st.reward_win||100} 🪙 à chaque fois que tu bats ${vmEsc(st.target_name||'la cible')}.</div>
     </div>
     <div class="ux-actions" style="justify-content:center;flex-wrap:wrap;gap:8px">
       <button class="ux-ok" data-go style="background:var(--transfer);color:var(--pitch);border:none;font-weight:800">🏹 Aller chasser</button>
