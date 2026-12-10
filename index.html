@@ -1127,6 +1127,7 @@
       <div id="moreMenu" class="more-menu">
         <!-- Regroupé par usage (sections titrées) pour une navigation plus claire. -->
         <div class="more-sec">🏆 Compétition</div>
+        <button data-v="league" data-ic="trophy">Ligue de la semaine <span id="leagueMenuBadge" style="display:none;background:var(--live);color:#fff;font-size:.66rem;font-weight:800;padding:1px 7px;border-radius:9px;margin-left:4px"></span></button>
         <button data-v="rank" data-ic="trophy">Classement</button>
         <button data-v="vmatch" data-ic="target">Matchs virtuels</button>
         <button data-v="vtournament" data-ic="trophy">Tournois</button>
@@ -1795,6 +1796,14 @@
     <h1>Matchs <em>virtuels</em></h1>
     <p style="color:var(--muted);max-width:640px;margin-bottom:14px">Aligne ton onze et défie un autre manager. Le match se joue dès que l'adversaire a posé son équipe — feuille de match complète (score, possession, tirs, xG, homme du match…). <b>Amical</b> : rapporte du flair, sans impact sur le classement officiel.</p>
     <div id="vmatchBody"><div class="empty">Chargement…</div></div>
+  </section>
+
+  <!-- LIGUE DE LA SEMAINE (onglet dédié : rencontres à jouer + classement) -->
+  <section class="view" id="league">
+    <div class="eyebrow">Ligue de la semaine · chacun contre chacun</div>
+    <h1>Ligue de la <em>semaine</em></h1>
+    <p style="color:var(--muted);max-width:640px;margin-bottom:14px">Tous les inscrits s'affrontent. <b>Tu joues tes rencontres toi-même</b> : clique « ▶️ Jouer » sur chacune, avant la clôture dimanche 20h. Les matchs non joués ne comptent pas.</p>
+    <div id="leagueBanner" style="margin-bottom:14px"></div>
   </section>
 
   <!-- FICHES TACTIQUES (modèles de onze réutilisables) -->
@@ -2785,7 +2794,7 @@ let ME = null;         // manager connecté (ou null)
 let PLAYERS = [];      // cache des joueurs
 
 // ---------- Navigation (centralisée : nav haut, menu Plus, barre du bas) ----------
-const SECONDARY_VIEWS = ['bonus','penalty','rank','feed','chat','messages','managers','pronos','achievements','mystats','scouts','alerts','gazette','polls','calendar','draft','rules','faq','records','palmares','galerie','vmatch','tactics','vtournament'];
+const SECONDARY_VIEWS = ['league','bonus','penalty','rank','feed','chat','messages','managers','pronos','achievements','mystats','scouts','alerts','gazette','polls','calendar','draft','rules','faq','records','palmares','galerie','vmatch','tactics','vtournament'];
 let CURRENT_VIEW = 'home';
 // --- Analytics : identifiant de session + traçage des vues ---
 let ANALYTICS_SESSION = null;
@@ -2832,7 +2841,8 @@ function goView(v){
   // Rendu de la vue
   const R = {team:renderTeam, bonus:renderBonus, penalty:renderPenalty, market:renderMarket,
              rank:renderRank, feed:renderFeed, home:renderHome, lineup:renderLineup, auctions:renderAuctions,
-             rules:renderLiveRules, chat:renderChat, messages:renderMessages, managers:renderManagers, pronos:renderPronos, calendar:renderCalendar, achievements:renderAchievements, gazette:renderGazette, polls:renderPolls, mystats:renderMyStats, draft:renderDraft, faq:renderFaq, records:renderRecords, alerts:renderAlerts, scouts:renderScouts, palmares:renderPalmares, galerie:renderGalerie, vmatch:renderVmatch, tactics:renderTactics, vtournament:renderVtournament};
+             rules:renderLiveRules, chat:renderChat, messages:renderMessages, managers:renderManagers, pronos:renderPronos, calendar:renderCalendar, achievements:renderAchievements, gazette:renderGazette, polls:renderPolls, mystats:renderMyStats, draft:renderDraft, faq:renderFaq, records:renderRecords, alerts:renderAlerts, scouts:renderScouts, palmares:renderPalmares, galerie:renderGalerie, vmatch:renderVmatch, tactics:renderTactics, vtournament:renderVtournament,
+             league:()=>renderLeagueBanner()};
   if(R[v]) R[v]();
   if(v==='auctions' && typeof clearAuctionPulse==='function') clearAuctionPulse();
   if(v==='lineup' && typeof setLineupPulse==='function') setLineupPulse(false);
@@ -12372,9 +12382,9 @@ async function renderVmatch(){
   let html = '';
 
   // --- Encart d'incitation : rencontres de Ligue à jouer (rempli par updateLeagueTodo) ---
+  // Le bandeau complet vit désormais dans l'onglet « Ligue » ; ici on ne garde que
+  // l'encart qui pousse vers cet onglet.
   html += `<div id="leagueTodoBox"></div>`;
-  // --- Ligue hebdomadaire (bandeau en tête) ---
-  html += `<div id="leagueBanner" style="margin-bottom:14px"></div>`;
 
   // --- Bandeau fenêtre d'activité ---
   if(!winOpen){
@@ -12606,7 +12616,8 @@ async function renderVmatch(){
   // à chaque (re)chargement de la vue pour refléter les matchs tout juste joués.
   VM_RANK_CACHE = {};
   try { renderVmRankCenter(); } catch(e){}
-  try { renderLeagueBanner(); } catch(e){}
+  // Le bandeau Ligue est désormais dans l'onglet « Ligue » ; sur l'accueil on ne
+  // rafraîchit que l'encart d'incitation qui y renvoie.
   try { updateLeagueTodo(); } catch(e){}
   try { renderSeriesPanel(opponents, winOpen); } catch(e){}
   try { renderTourneyPanel(winOpen); } catch(e){}
@@ -13263,8 +13274,8 @@ function leagueTitlesRow(titles){
   return `<div style="margin:4px 0 10px"><div style="font-size:.68rem;text-transform:uppercase;color:var(--muted);font-weight:700;margin-bottom:4px">🏅 Titres honorifiques</div><div>${chips}</div></div>`;
 }
 
-async function renderLeagueBanner(){
-  const host = $('leagueBanner'); if(!host) return;
+async function renderLeagueBanner(hostId){
+  const host = $(hostId||'leagueBanner'); if(!host) return;
   const st = await api.leagueState();
   if(!st || st.__error || !st.exists){
     host.innerHTML = `<div class="card" style="background:var(--pitch-2);border:1px solid var(--line);border-radius:12px;padding:12px 15px;font-size:.84rem;color:var(--muted)">🏆 <b style="color:var(--chalk)">Ligue hebdomadaire</b> — aucune ligue en cours. Elle s'ouvre automatiquement chaque lundi à 6h.</div>`;
@@ -13372,8 +13383,9 @@ function leaguePopupDayKey(){
   return 'us_league_popup_' + d.getFullYear() + '-' + (d.getMonth()+1) + '-' + d.getDate();
 }
 function scrollToLeagueBanner(){
-  if(typeof goView==='function' && CURRENT_VIEW!=='home') goView('home');
-  setTimeout(()=>{ const lb=$('leagueBanner'); if(lb) lb.scrollIntoView({behavior:'smooth', block:'center'}); }, 250);
+  // Mène à l'onglet « Ligue » (où vit désormais le bandeau + les rencontres à jouer).
+  if(typeof goView==='function') goView('league');
+  setTimeout(()=>{ const lb=$('leagueMyMatches')||$('leagueBanner'); if(lb) lb.scrollIntoView({behavior:'smooth', block:'center'}); }, 300);
 }
 async function maybeShowLeaguePopup(force){
   const ov = document.getElementById('uxOverlay');
@@ -13457,12 +13469,18 @@ async function maybeShowLeaguePopup(force){
 async function updateLeagueTodo(){
   let st=null; try { st = await api.leagueState(); } catch(e){ st=null; }
   const badge = document.getElementById('homeLeagueBadge');
+  const mbadge = document.getElementById('leagueMenuBadge');
   const box   = document.getElementById('leagueTodoBox');
   const pend  = (st && !st.__error && st.exists && st.status==='running' && st.my_state==='in') ? (st.my_pending|0) : 0;
   // Badge rouge sur « Accueil »
   if(badge){
     if(pend>0){ badge.textContent = pend>9?'9+':String(pend); badge.style.display='block'; }
     else { badge.style.display='none'; }
+  }
+  // Badge sur l'entrée de menu « Ligue de la semaine »
+  if(mbadge){
+    if(pend>0){ mbadge.textContent = pend>9?'9+':String(pend); mbadge.style.display='inline-block'; }
+    else { mbadge.style.display='none'; }
   }
   // Encart en tête d'accueil
   if(box){
