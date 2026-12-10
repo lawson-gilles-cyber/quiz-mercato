@@ -13484,6 +13484,40 @@ function scrollToLeagueBanner(){
   if(typeof goView==='function') goView('league');
   setTimeout(()=>{ const lb=$('leagueMyMatches')||$('leagueBanner'); if(lb) lb.scrollIntoView({behavior:'smooth', block:'center'}); }, 300);
 }
+// Pop-up « ta tête est mise à prix » pour la cible (1×/jour tant que la prime tourne).
+function bountyTargetPopupDayKey(){
+  const d = new Date();
+  return 'us_bountytarget_popup_' + d.getFullYear() + '-' + (d.getMonth()+1) + '-' + d.getDate();
+}
+async function maybeShowBountyTargetPopup(force){
+  const ov = document.getElementById('uxOverlay');
+  const md = document.getElementById('uxModal');
+  if(!ov || !md) return;
+  if(!force){
+    let seen=false; try { seen = localStorage.getItem(bountyTargetPopupDayKey())==='1'; } catch(e){}
+    if(seen) return;
+  }
+  let st=null; try { st = await api.bountyState(); } catch(e){ return; }
+  if(!st || st.__error || !st.active || !st.is_target) return;
+  const cd = st.seconds_left>0 ? (typeof vmFmtDuration==='function'? vmFmtDuration(st.seconds_left):'') : '';
+  md.innerHTML = `
+    <div style="text-align:center;padding:6px 2px">
+      <div style="font-size:2.3rem;line-height:1">🎯</div>
+      <div style="font-family:'Archivo',sans-serif;font-weight:900;color:var(--live,#e0574a);font-size:1.22rem;margin-top:4px">Ta tête est mise à prix !</div>
+      <p style="color:var(--muted);font-size:.9rem;line-height:1.5;margin:10px 4px 0">Tous les managers peuvent te défier pour une prime. Chacun qui te bat gagne <b style="color:var(--chalk)">${st.reward_win||100} 🪙</b>.</p>
+      <div style="background:rgba(74,222,128,.10);border:1px solid #4ade80;border-radius:8px;padding:9px 12px;margin-top:10px;font-size:.92rem"><b style="color:#4ade80">🛡️ Défends ton honneur : +${st.reward_lose||200} 🪙</b> à chaque fois que tu résistes !</div>
+      ${cd?`<div style="font-size:.74rem;color:var(--muted);margin-top:7px">Chasse ouverte encore ${cd}.</div>`:''}
+    </div>
+    <div class="ux-actions" style="justify-content:center">
+      <button class="ux-ok" data-later style="background:var(--transfer);color:var(--pitch);border:none;font-weight:800">💪 Qu'ils viennent !</button>
+    </div>`;
+  ov.classList.add('show');
+  const close = ()=>ov.classList.remove('show');
+  if(!force){ try{ localStorage.setItem(bountyTargetPopupDayKey(),'1'); }catch(e){} }
+  const later = md.querySelector('[data-later]'); if(later) later.onclick = close;
+  ov.onclick = (e)=>{ if(e.target===ov) close(); };
+}
+
 // Pop-up « matchs de prime bonus » pour les managers bonifiés (1×/jour, tant qu'il reste des matchs).
 function bountyBonusPopupDayKey(){
   const d = new Date();
@@ -17013,9 +17047,10 @@ async function init(){
   // Pop-ups prioritaires : compensation prime d'abord, puis Ligue si rien d'affiché
   // (ils partagent le même overlay, donc on les enchaîne sans se chevaucher).
   (async()=>{
-    await maybeShowBountyBonusPopup();
-    const ov=document.getElementById('uxOverlay');
-    if(!ov || !ov.classList.contains('show')) maybeShowLeaguePopup();
+    const shown = ()=>{ const ov=document.getElementById('uxOverlay'); return ov && ov.classList.contains('show'); };
+    await maybeShowBountyTargetPopup();           // 1. tu es la cible (prioritaire)
+    if(!shown()) await maybeShowBountyBonusPopup(); // 2. tu as des matchs bonus
+    if(!shown()) maybeShowLeaguePopup();            // 3. invitation Ligue
   })();
   refreshVmatchMenuState();    // grise « Matchs virtuels / Tournois » si la fenêtre est fermée
   renderHome();
