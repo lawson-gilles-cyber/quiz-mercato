@@ -12343,7 +12343,9 @@ async function renderVmatch(){
   const body = $('vmatchBody'); if(!body) return;
   body.innerHTML = '<div class="empty">Chargement…</div>';
   // Cible « tête mise à prix » active (pour l'auto-résolution des défis la visant).
-  try { const bs = await api.bountyState(); window.BOUNTY_TARGET_ID = (bs && bs.active) ? bs.target_id : null; } catch(e){}
+  let VM_BOUNTY=null, VM_LEAGUE=null;
+  try { VM_BOUNTY = await api.bountyState(); window.BOUNTY_TARGET_ID = (VM_BOUNTY && VM_BOUNTY.active) ? VM_BOUNTY.target_id : null; } catch(e){}
+  try { VM_LEAGUE = await api.leagueState(); } catch(e){}
   // Ligue virtuelle ELO : sync incrémental (ne traite que les nouveaux matchs).
   try { await api.vmatchEloSync(); } catch(e){}
   let myElo=null, eloBoard=[], eloTitle=null;
@@ -12385,6 +12387,26 @@ async function renderVmatch(){
   // Le bandeau complet vit désormais dans l'onglet « Ligue » ; ici on ne garde que
   // l'encart qui pousse vers cet onglet.
   html += `<div id="leagueTodoBox"></div>`;
+
+  // --- Bandeau 3 compteurs : Défis du jour · Prime · Ligue (évite les confusions) ---
+  {
+    const primeActive = VM_BOUNTY && !VM_BOUNTY.__error && VM_BOUNTY.active;
+    const primePlayed = primeActive ? (VM_BOUNTY.played|0) : 0;
+    const primeMax    = primeActive ? (VM_BOUNTY.max_matches|0) : 0;
+    const ligueIn     = VM_LEAGUE && !VM_LEAGUE.__error && VM_LEAGUE.exists && VM_LEAGUE.status==='running' && VM_LEAGUE.my_state==='in';
+    const liguePend   = ligueIn ? (VM_LEAGUE.my_pending|0) : 0;
+    const cell = (emoji,label,val,sub,col)=>`<div style="flex:1;min-width:92px;background:var(--pitch);border:1px solid var(--line);border-radius:9px;padding:8px 9px;text-align:center">
+      <div style="font-size:.95rem;font-weight:900;color:${col}">${emoji} ${val}</div>
+      <div style="font-size:.64rem;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;margin-top:1px">${label}</div>
+      ${sub?`<div style="font-size:.62rem;color:var(--muted)">${sub}</div>`:''}
+    </div>`;
+    html += `<div style="display:flex;gap:7px;margin-bottom:12px;flex-wrap:wrap">
+      ${cell('🎟️','Défis du jour', `${remaining}/${limit}`, remaining>0?'disponibles':'reviennent demain', remaining>0?'#4ade80':'var(--muted)')}
+      ${primeActive ? cell('🏹','Prime', `${primePlayed}/${primeMax}`, primePlayed>=primeMax?'terminée':'contre la cible', primePlayed>=primeMax?'var(--muted)':'var(--transfer)') : ''}
+      ${ligueIn ? cell('🏆','Ligue', liguePend>0?`${liguePend}`:'✓', liguePend>0?'matchs à jouer':'tout joué', liguePend>0?'var(--live,#e0574a)':'#4ade80') : ''}
+    </div>
+    <div style="font-size:.66rem;color:var(--muted);margin:-6px 0 12px;text-align:center">Trois compteurs distincts : tes défis quotidiens, la prime, et la Ligue — indépendants les uns des autres.</div>`;
+  }
 
   // --- Bandeau fenêtre d'activité ---
   if(!winOpen){
