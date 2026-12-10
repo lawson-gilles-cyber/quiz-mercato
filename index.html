@@ -9393,7 +9393,13 @@ async function renderHomeBounty(){
   if(st.is_target){
     host.style.display='';
     host.innerHTML = `<div class="card" style="background:rgba(224,87,74,.1);border:1px solid var(--live,#e0574a);border-radius:14px;padding:14px 16px">
-      <div style="display:flex;align-items:center;gap:8px"><span>${bmoji('target',34)}</span><b>Ta tête est mise à prix !</b></div><span style="font-size:.85rem;color:var(--muted)">Les autres managers te défient pendant 48 h. Défends-toi : chaque bilan que tu remportes te rapporte <b>${st.reward_lose} Koras</b> !</span></div>`;
+      <div style="display:flex;align-items:center;gap:8px"><span>${bmoji('target',34)}</span><b>Ta tête est mise à prix !</b></div>
+      <span style="font-size:.85rem;color:var(--muted);display:block;margin-top:4px">Les autres managers te défient pendant 48 h. Défends-toi : chaque bilan que tu remportes te rapporte <b>${st.reward_lose} Koras</b> !</span>
+      <div style="font-size:.78rem;color:var(--chalk);margin-top:10px;line-height:1.4">🏹 Tu peux choisir <b>toi-même</b> le onze et la tactique qui te défendent en prime. À défaut, c'est ta compo de ligue qui est utilisée.</div>
+      <button id="btnBountyMyEleven" class="bid-btn" style="margin-top:10px;width:100%;background:var(--live,#e0574a);border:none;color:#fff;border-radius:9px;padding:10px;font-weight:800;cursor:pointer">🏹 Composer mon onze de prime</button>
+    </div>`;
+    const bb = $('btnBountyMyEleven');
+    if(bb) bb.onclick = ()=>{ openElevenPicker({ kind:'bounty_setup', onDone: ()=>{ try{ renderHomeBounty(); }catch(e){} } }); };
     return;
   }
   const active = !!st.active;
@@ -14017,6 +14023,19 @@ async function openElevenPicker(mode){
       }
     } catch(e){}
   }
+  // Onze de prime (cible mise à prix) : préremplir l'onze + tactique déjà enregistrés.
+  if(mode.kind==='bounty_setup'){
+    try {
+      const cur = await api.bountyMySetup();
+      const owned = new Set(VM_SQUAD.map(p=>p.id));
+      if(cur && Array.isArray(cur.player_ids) && cur.player_ids.length){
+        cur.player_ids.forEach(id=>{ if(owned.has(id)) VM_PICK.add(id); });
+      }
+      if(cur && cur.mind) mode.mind = cur.mind;
+      if(cur && cur.form) mode.form = cur.form;
+      if(cur && cur.plan) mode._bountyPlan = cur.plan;
+    } catch(e){}
+  }
   // Rechargement automatique du dernier onze RETIRÉ (demande des managers) :
   // la compo des matchs virtuels s'ouvre vierge, chacun aligne son onze lui-même.
   // (La Ligue garde son propre préremplissage d'onze dédié, géré plus haut.)
@@ -14063,13 +14082,14 @@ function renderElevenPicker(){
   const title = VM_PICK_MODE.kind==='create' ? `Défier ${vmEsc(VM_PICK_MODE.opponentName||'')}`
     : (VM_PICK_MODE.kind==='tournament' ? 'Aligner ton onze'
     : (VM_PICK_MODE.kind==='league' ? '🏆 Mon onze de Ligue'
+    : (VM_PICK_MODE.kind==='bounty_setup' ? '🏹 Mon onze de prime'
     : (VM_PICK_MODE.kind==='series' ? `🏅 Série BO${VM_PICK_MODE.bestOf||3} vs ${vmEsc(VM_PICK_MODE.opponentName||'')}`
     : (VM_PICK_MODE.kind==='series_next' ? `🏅 Manche suivante vs ${vmEsc(VM_PICK_MODE.opponentName||'')}`
     : (VM_PICK_MODE.kind==='series_rematch' ? `⚔️ Revanche vs ${vmEsc(VM_PICK_MODE.opponentName||'')}`
     : (VM_PICK_MODE.kind==='tourney' ? `🏆 Tournoi · ton match vs ${vmEsc(VM_PICK_MODE.opponentName||'')}`
     : (VM_PICK_MODE.kind==='tourney_next' ? `🏆 Tournoi · manche vs ${vmEsc(VM_PICK_MODE.opponentName||'')}`
     : (VM_PICK_MODE.kind==='ambush' ? `🥷 Embuscade · duel vs ${vmEsc(VM_PICK_MODE.opponentName||'')}`
-    : `Relever le défi de ${vmEsc(VM_PICK_MODE.opponentName||'')}`))))))));
+    : `Relever le défi de ${vmEsc(VM_PICK_MODE.opponentName||'')}`)))))))));
   const fopts = TACTIC_FORMATIONS.map(f=>`<option value="${f}"${f===VM_PICK_MODE.form?' selected':''}>${f}</option>`).join('');
   // Récap des lignes (nombre requis par la formation) — rempli selon les
   // LIGNES ASSIGNÉES, postes réels libres.
@@ -14123,7 +14143,16 @@ function renderElevenPicker(){
       </div>
       <div style="font-size:.72rem;color:var(--muted);margin-top:4px">${VM_MIND_DESC[VM_PICK_MODE.mind]}</div>
     </div>
-    <button id="vmPickGo" ${canGo?'':'disabled'} class="btn" style="width:100%;background:${canGo?'var(--transfer)':'var(--pitch)'};color:${canGo?'#1a1a1a':'var(--muted)'};border:1px solid ${canGo?'var(--transfer)':'var(--line)'};border-radius:9px;padding:11px;font-weight:800;cursor:${canGo?'pointer':'default'}">${VM_PICK_MODE.kind==='create'?'Envoyer le défi':(VM_PICK_MODE.kind==='league'?'Enregistrer mon onze':((VM_PICK_MODE.kind==='series'||VM_PICK_MODE.kind==='series_next'||VM_PICK_MODE.kind==='series_rematch'||VM_PICK_MODE.kind==='tourney'||VM_PICK_MODE.kind==='tourney_next'||VM_PICK_MODE.kind==='ambush')?'Continuer →':'Jouer le match'))}</button>`;
+    ${VM_PICK_MODE.kind==='bounty_setup'?`
+    <div style="margin:4px 0 12px">
+      <div style="font-size:.68rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:700;margin-bottom:5px">Plan secret (triangle de contres)</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        ${MG_PLANS.map(pl=>`<button data-bplan="${pl.k||''}" style="flex:1;min-width:78px;background:${(VM_PICK_MODE._bountyPlan||'')===(pl.k||'')?'var(--transfer)':'var(--pitch)'};color:${(VM_PICK_MODE._bountyPlan||'')===(pl.k||'')?'#1a1a1a':'var(--chalk)'};border:1px solid ${(VM_PICK_MODE._bountyPlan||'')===(pl.k||'')?'var(--transfer)':'var(--line)'};border-radius:8px;padding:7px 4px;font-size:.76rem;font-weight:${(VM_PICK_MODE._bountyPlan||'')===(pl.k||'')?'800':'500'};cursor:pointer">${pl.ic} ${pl.l}</button>`).join('')}
+      </div>
+      <div style="font-size:.72rem;color:var(--muted);margin-top:4px">${(MG_PLANS.find(pl=>(pl.k||'')===(VM_PICK_MODE._bountyPlan||''))||MG_PLANS[0]).d}</div>
+      <div style="font-size:.7rem;color:var(--transfer);margin-top:6px">🏹 Ce onze et cette tactique seront utilisés <b>automatiquement</b> quand un chasseur te défie en prime. Tu peux les modifier à tout moment.</div>
+    </div>`:''}
+    <button id="vmPickGo" ${canGo?'':'disabled'} class="btn" style="width:100%;background:${canGo?'var(--transfer)':'var(--pitch)'};color:${canGo?'#1a1a1a':'var(--muted)'};border:1px solid ${canGo?'var(--transfer)':'var(--line)'};border-radius:9px;padding:11px;font-weight:800;cursor:${canGo?'pointer':'default'}">${VM_PICK_MODE.kind==='create'?'Envoyer le défi':(VM_PICK_MODE.kind==='league'?'Enregistrer mon onze':(VM_PICK_MODE.kind==='bounty_setup'?'Enregistrer mon onze de prime':((VM_PICK_MODE.kind==='series'||VM_PICK_MODE.kind==='series_next'||VM_PICK_MODE.kind==='series_rematch'||VM_PICK_MODE.kind==='tourney'||VM_PICK_MODE.kind==='tourney_next'||VM_PICK_MODE.kind==='ambush')?'Continuer →':'Jouer le match')))}</button>`;
   modal.querySelectorAll('[data-vmtoggle]').forEach(b=>b.onclick=()=>{
     const id=b.dataset.vmtoggle, p=VM_SQUAD.find(x=>x.id===id);
     if(VM_PICK.has(id)){ VM_PICK.delete(id); delete VM_ALIGN[id]; }
@@ -14154,6 +14183,7 @@ function renderElevenPicker(){
   });
   $('vmForm').onchange = (e)=>{ VM_PICK_MODE.form = e.target.value; vmRepackAlign(); renderElevenPicker(); };
   modal.querySelectorAll('[data-vmmind]').forEach(b=>b.onclick=()=>{ VM_PICK_MODE.mind=b.dataset.vmmind; renderElevenPicker(); });
+  modal.querySelectorAll('[data-bplan]').forEach(b=>b.onclick=()=>{ VM_PICK_MODE._bountyPlan=b.dataset.bplan||null; renderElevenPicker(); });
   $('vmPickClose').onclick = ()=>{ $('vmPickerOverlay').style.display='none'; };
 
   // Aperçu du favori d'avant-match (403) — modes avec un adversaire désigné.
@@ -14241,6 +14271,14 @@ async function submitEleven(){
     if(res&&res.__error){ alert(res.__error); if(go){go.disabled=false; go.textContent='Enregistrer mon onze';} renderElevenPicker(); return; }
     $('vmPickerOverlay').style.display='none';
     toast('✅ Ton onze de Ligue est enregistré. Il servira pour tes prochaines rencontres.','ok',4000);
+    if(VM_PICK_MODE.onDone) VM_PICK_MODE.onDone();
+  } else if(VM_PICK_MODE.kind==='bounty_setup'){
+    // Onze de prime (cible mise à prix) : on enregistre onze + tactique.
+    const plan = VM_PICK_MODE._bountyPlan || null;
+    const res = await api.bountySetMySetup(eleven, mind, form, plan);
+    if(res&&res.__error){ alert(res.__error); if(go){go.disabled=false; go.textContent='Enregistrer mon onze de prime';} renderElevenPicker(); return; }
+    $('vmPickerOverlay').style.display='none';
+    toast('🏹 Ton onze de prime est enregistré. Il défendra ta tête automatiquement contre tes chasseurs.','ok',4500);
     if(VM_PICK_MODE.onDone) VM_PICK_MODE.onDone();
   }
 }

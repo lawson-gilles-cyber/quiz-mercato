@@ -2592,6 +2592,21 @@ export async function bountyState() {
   if (error) return { __error: error.message };
   return data ?? null;
 }
+// Réglages de prime de la cible (db/421) : lire mon onze + tactique de prime.
+export async function bountyMySetup() {
+  const { data, error } = await sb.rpc('qm_bounty_my_setup');
+  if (error) return { __error: error.message };
+  // RPC renvoie 0 ou 1 ligne.
+  return Array.isArray(data) ? (data[0] || null) : (data || null);
+}
+// Enregistrer mon onze + tactique de prime (cible uniquement).
+export async function bountySetMySetup(eleven, mind, form, plan) {
+  const { data, error } = await sb.rpc('qm_bounty_set_my_setup', {
+    p_eleven: eleven || null, p_mind: mind || null, p_form: form || null, p_plan: plan || null
+  });
+  if (error) return { __error: error.message };
+  return data ?? true;
+}
 // --- Tableau de bord Koras (db/408) ---
 export async function koraDashboard(days) {
   const { data, error } = await sb.rpc('qm_kora_dashboard', { p_days: days ?? 90 });
