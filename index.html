@@ -13533,15 +13533,24 @@ async function renderLeagueStandings(leagueId, host){
       <td style="padding:5px;text-align:center">${r.diff>0?'+':''}${r.diff}</td>
       <td style="padding:5px;text-align:center;font-weight:800">${r.points}</td>
       <td style="padding:5px;text-align:center;color:${(r.podium_kora|0)>0?'#f5c542':'var(--muted)'};white-space:nowrap">${(r.podium_kora|0)>0?('+'+r.podium_kora):'·'}</td></tr>`).join('')}</tbody></table></div>
-    ${matches.length?`<div style="display:flex;justify-content:space-between;align-items:baseline;margin:12px 0 5px">
-        <div style="font-size:.68rem;text-transform:uppercase;color:var(--muted);font-weight:700">Résultats</div>
-        <div style="font-size:.66rem;color:var(--muted)">touche un match pour voir comment il s'est joué →</div></div>
-      <div style="font-size:.72rem;color:var(--muted);background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:8px;padding:7px 10px;margin-bottom:7px">⚙️ Rencontres <b>jouées par les managers</b> à partir de leur compo. Touche un match pour voir comment il s'est joué.</div>
-      <div style="display:flex;flex-direction:column;gap:3px">${matches.map(m=>`<button data-lgmatch="${m.id}" style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--pitch);border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer;color:var(--chalk);font-size:.8rem">
+    ${(()=>{
+       // On ne liste en « Résultats » que les matchs RÉELLEMENT joués (score présent).
+       // Les non joués affichaient « null – null » et ouvraient une feuille vide.
+       const played = matches.filter(m=>m.home_goals!=null && m.away_goals!=null);
+       const nbTodo = matches.length - played.length;
+       if(!matches.length) return '';
+       if(!played.length){
+         return `<div style="font-size:.72rem;color:var(--muted);background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:8px;padding:9px 11px;margin-top:12px">⏳ Aucune rencontre jouée pour l'instant${nbTodo?` · ${nbTodo} à disputer`:''}. Les résultats s'afficheront ici au fur et à mesure.</div>`;
+       }
+       return `<div style="display:flex;justify-content:space-between;align-items:baseline;margin:12px 0 5px">
+        <div style="font-size:.68rem;text-transform:uppercase;color:var(--muted);font-weight:700">Résultats · ${played.length} joué${played.length>1?'s':''}${nbTodo?` · ${nbTodo} à venir`:''}</div>
+        <div style="font-size:.66rem;color:var(--muted)">touche un match pour le revoir →</div></div>
+      <div style="display:flex;flex-direction:column;gap:3px">${played.map(m=>`<button data-lgmatch="${m.id}" style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--pitch);border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer;color:var(--chalk);font-size:.8rem">
         <span style="flex:1;text-align:right">${vmEsc(m.home_team)}</span>
         <b style="font-family:'Chakra Petch','Saira',monospace;color:#ffe6a0">${m.home_goals} – ${m.away_goals}</b>
         <span style="flex:1;text-align:left;display:flex;align-items:center;gap:6px">${vmEsc(m.away_team)}</span>
-        <span style="flex:0 0 auto;color:var(--transfer);font-size:1rem;line-height:1">›</span></button>`).join('')}</div>`:''}`;
+        <span style="flex:0 0 auto;color:var(--transfer);font-size:1rem;line-height:1">›</span></button>`).join('')}</div>`;
+     })()}`;
   host.querySelectorAll('[data-lgmatch]').forEach(b=>b.onclick=()=>showLeagueMatchSheet(b.dataset.lgmatch));
 }
 
@@ -14282,10 +14291,19 @@ async function showMatchSheet(matchId, freshPlay){
   if(!ov||!modal) return;
   modal.innerHTML = '<div class="empty" style="padding:30px">Chargement…</div>';
   ov.style.display='flex';
+  // Message d'erreur AVEC bouton de fermeture (sinon l'overlay reste coincé).
+  const errSheet = (msg)=>{
+    modal.innerHTML = `<div style="padding:18px 16px;text-align:center">
+      <div class="empty" style="padding:14px 10px">${msg}</div>
+      <button id="vmSheetCloseErr2" class="bid-btn" style="width:auto;margin:4px auto 0;padding:8px 20px">Fermer</button>
+    </div>`;
+    const c=$('vmSheetCloseErr2'); if(c) c.onclick=()=>{ ov.style.display='none'; };
+    ov.onclick=(e)=>{ if(e.target===ov) ov.style.display='none'; };
+  };
   const g = await api.vmatchGet(matchId);
-  if(g&&g.__error){ modal.innerHTML=`<div class="empty" style="padding:20px">${g.__error}</div>`; return; }
+  if(g&&g.__error){ errSheet(g.__error); return; }
   const r = g.result;
-  if(!r){ modal.innerHTML='<div class="empty" style="padding:20px">Match pas encore joué.</div>'; return; }
+  if(!r){ errSheet('Match pas encore joué.'); return; }
   let lu = null; try { lu = await api.vmatchLineups(matchId); } catch(e){}
   renderSheetWithTabs(modal, r, g.team_a, g.team_b, lu, matchId, ()=>{ ov.style.display='none'; renderVmatch(); }, freshPlay);
 }
@@ -15466,10 +15484,19 @@ async function showLeagueMatchSheet(matchId){
   if(!ov||!modal) return;
   modal.innerHTML = '<div class="empty" style="padding:30px">Chargement…</div>';
   ov.style.display='flex';
+  // Message d'erreur AVEC bouton de fermeture (sinon l'overlay reste coincé).
+  const errSheet = (msg)=>{
+    modal.innerHTML = `<div style="padding:18px 16px;text-align:center">
+      <div class="empty" style="padding:14px 10px">${msg}</div>
+      <button id="vmSheetCloseErr" class="bid-btn" style="width:auto;margin:4px auto 0;padding:8px 20px">Fermer</button>
+    </div>`;
+    const c=$('vmSheetCloseErr'); if(c) c.onclick=()=>{ ov.style.display='none'; };
+    ov.onclick=(e)=>{ if(e.target===ov) ov.style.display='none'; };
+  };
   const g = await api.leagueMatchSheet(matchId);
-  if(g&&g.__error){ modal.innerHTML=`<div class="empty" style="padding:20px">${g.__error}</div>`; return; }
+  if(g&&g.__error){ errSheet(g.__error); return; }
   const r = g && g.result;
-  if(!r){ modal.innerHTML='<div class="empty" style="padding:20px">Feuille de match indisponible.</div>'; return; }
+  if(!r){ errSheet('Cette rencontre n\'a pas encore été jouée — pas de feuille de match à afficher.'); return; }
   // Pas de compos détaillées ni de direct pour la ligue : on affiche la feuille
   // figée (stats + récit) comme un match virtuel déjà joué.
   renderSheetWithTabs(modal, r, g.team_a, g.team_b, null, null, ()=>{ ov.style.display='none'; }, false);
