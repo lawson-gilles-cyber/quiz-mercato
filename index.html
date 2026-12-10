@@ -1803,6 +1803,7 @@
     <div class="eyebrow">Ligue de la semaine · chacun contre chacun</div>
     <h1>Ligue de la <em>semaine</em></h1>
     <p style="color:var(--muted);max-width:640px;margin-bottom:14px">Tous les inscrits s'affrontent. <b>Tu joues tes rencontres toi-même</b> : clique « ▶️ Jouer » sur chacune, avant la clôture dimanche 20h. Les matchs non joués ne comptent pas.</p>
+    <div id="leagueCompteursBox"></div>
     <div id="leagueBanner" style="margin-bottom:14px"></div>
   </section>
 
@@ -2842,7 +2843,7 @@ function goView(v){
   const R = {team:renderTeam, bonus:renderBonus, penalty:renderPenalty, market:renderMarket,
              rank:renderRank, feed:renderFeed, home:renderHome, lineup:renderLineup, auctions:renderAuctions,
              rules:renderLiveRules, chat:renderChat, messages:renderMessages, managers:renderManagers, pronos:renderPronos, calendar:renderCalendar, achievements:renderAchievements, gazette:renderGazette, polls:renderPolls, mystats:renderMyStats, draft:renderDraft, faq:renderFaq, records:renderRecords, alerts:renderAlerts, scouts:renderScouts, palmares:renderPalmares, galerie:renderGalerie, vmatch:renderVmatch, tactics:renderTactics, vtournament:renderVtournament,
-             league:()=>renderLeagueBanner()};
+             league:()=>{ renderLeagueBanner(); fillCompteursBox('leagueCompteursBox'); }};
   if(R[v]) R[v]();
   if(v==='auctions' && typeof clearAuctionPulse==='function') clearAuctionPulse();
   if(v==='lineup' && typeof setLineupPulse==='function') setLineupPulse(false);
@@ -12414,7 +12415,8 @@ async function renderVmatch(){
       ${primeActive ? cell('🏹','Prime', primeLeft, primePlayed, primeMax, primeLeft>1?'restants':'restant', 'chasse terminée', 'var(--transfer)') : ''}
       ${ligueIn ? (()=>{ const tot=(VM_LEAGUE.my_total|0)||10; const done=Math.max(0,tot-liguePend); return cell('🏆','Ligue', liguePend, done, tot, 'à jouer', 'tout joué', 'var(--live,#e0574a)'); })() : ''}
     </div>
-    <div style="font-size:.64rem;color:var(--muted);margin:0 0 12px;text-align:center">Le gros chiffre = <b>ce qu'il te reste</b>. Trois compteurs indépendants.</div>`;
+    <div style="font-size:.64rem;color:var(--muted);margin:0 0 6px;text-align:center">Le gros chiffre = <b>ce qu'il te reste</b>. <button id="vmHelpCompet" style="background:none;border:none;color:var(--transfer);text-decoration:underline;cursor:pointer;font-size:.64rem;padding:0">❔ C'est quoi ces 3 compteurs ?</button></div>
+    <div id="vmHelpCompetBox" style="display:none;margin:0 0 12px"></div>`;
   }
 
   // --- Bandeau fenêtre d'activité ---
@@ -12661,8 +12663,33 @@ async function renderVmatch(){
   try { renderTithePanel(); } catch(e){}
 
   // Bindings
+  // Aide-mémoire : les 3 compétitions expliquées (pliable).
+  const hc = $('vmHelpCompet');
+  if(hc) hc.onclick = ()=>{
+    const b = $('vmHelpCompetBox'); if(!b) return;
+    if(b.style.display==='block'){ b.style.display='none'; return; }
+    b.style.display='block';
+    b.innerHTML = `<div style="background:var(--pitch);border:1px solid var(--line);border-radius:10px;padding:11px 13px;font-size:.78rem;line-height:1.5">
+      <div style="margin-bottom:7px"><b style="color:#4ade80">🎟️ Défis du jour</b> — tes défis « normaux » contre n'importe quel manager. Nombre limité par jour (${limit}), <b>ils reviennent chaque jour</b>. Un Pass en ajoute un.</div>
+      <div style="margin-bottom:7px"><b style="color:var(--transfer)">🏹 Prime</b> — quand une tête est mise à prix, tu as <b>10 matchs dédiés</b> contre cette cible, <b>en plus</b> de tes défis du jour. Tu gagnes des Koras si tu la bats. Ces matchs ne touchent pas tes défis du jour.</div>
+      <div><b style="color:var(--live,#e0574a)">🏆 Ligue</b> — la Ligue de la semaine : tu joues tes <b>10 rencontres</b> contre les autres inscrits (onglet « Plus → Ligue de la semaine »). Classement + Koras à la clé, séparé de tout le reste.</div>
+    </div>`;
+  };
+
   const nb = $('vmNewBtn');
-  if(nb) nb.onclick = ()=>openElevenPicker({kind:'create', opponentId: $('vmOpponent').value, opponentName: $('vmOpponent').selectedOptions[0]?.textContent});
+  if(nb) nb.onclick = ()=>{
+    const oppId = $('vmOpponent').value;
+    const oppName = $('vmOpponent').selectedOptions[0]?.textContent || '';
+    // Confirmation récap si l'adversaire est la tête mise à prix (match de prime immédiat).
+    const btId = (VM_BOUNTY && VM_BOUNTY.active) ? VM_BOUNTY.target_id : null;
+    if(btId && oppId===btId){
+      const left = Math.max(0, (VM_BOUNTY.max_matches|0) - (VM_BOUNTY.played|0));
+      if(left<=0){ toast('🏹 Tu as utilisé tes '+(VM_BOUNTY.max_matches||10)+' invitations contre la tête mise à prix. Plus de match de prime possible contre lui.','info',5000); return; }
+      const no = (VM_BOUNTY.played|0)+1;
+      if(!confirm(`🏹 Match de PRIME n°${no}/${VM_BOUNTY.max_matches||10} contre la tête mise à prix.\n\n• Il se joue immédiatement (l'adversaire répond avec son onze figé).\n• Gain : ${VM_BOUNTY.reward_win||100} 🪙 au bilan si tu le domines.\n• Ça ne touche PAS tes défis du jour.\n\nLancer ce match de prime ?`)) return;
+    }
+    openElevenPicker({kind:'create', opponentId: oppId, opponentName: oppName});
+  };
   // Achat d'un Pass avec des Koras (+1 invitation du jour).
   const bp = $('vmBuyPass');
   if(bp) bp.onclick = async ()=>{
@@ -13603,6 +13630,25 @@ async function renderLeagueStandings(leagueId, host){
 
 // Mes rencontres de la ligue (mode manuel) : à jouer (bouton Jouer) / jouées
 // (score + accès feuille). L'un des deux adversaires lance le match.
+// Résumé compact des 3 compteurs (Défis du jour · Prime · Ligue), réutilisable
+// sur l'accueil et l'onglet Ligue. Remplit le conteneur hostId.
+async function fillCompteursBox(hostId){
+  const host = document.getElementById(hostId); if(!host) return;
+  let quota=null, bounty=null, league=null;
+  try { [quota, bounty, league] = await Promise.all([api.vmatchQuota(), api.bountyState(), api.leagueState()]); } catch(e){ host.innerHTML=''; return; }
+  const limit = quota ? (quota.limit|0) : 5;
+  const remaining = quota ? Math.max(0, quota.remaining|0) : 0;
+  const pA = bounty && !bounty.__error && bounty.active;
+  const pLeft = pA ? Math.max(0,(bounty.max_matches|0)-(bounty.played|0)) : 0;
+  const lIn = league && !league.__error && league.exists && league.status==='running' && league.my_state==='in';
+  const lPend = lIn ? (league.my_pending|0) : 0;
+  const chip = (emoji,txt,col)=>`<span style="display:inline-flex;align-items:center;gap:3px;background:var(--pitch);border:1px solid ${col};color:${col};border-radius:20px;padding:3px 10px;font-size:.74rem;font-weight:700">${emoji} ${txt}</span>`;
+  const parts = [ chip('🎟️', remaining>0?`${remaining} défi${remaining>1?'s':''} du jour`:'0 défi (demain)', remaining>0?'#4ade80':'var(--line)') ];
+  if(pA) parts.push(chip('🏹', pLeft>0?`${pLeft} prime`:'prime finie', pLeft>0?'var(--transfer)':'var(--line)'));
+  if(lIn) parts.push(chip('🏆', lPend>0?`${lPend} Ligue`:'Ligue ✓', lPend>0?'var(--live,#e0574a)':'#4ade80'));
+  host.innerHTML = `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${parts.join('')}</div>`;
+}
+
 async function renderLeagueMyMatches(leagueId, host){
   if(!host) return;
   const rows = await api.leagueMyMatches(leagueId);
@@ -13623,7 +13669,17 @@ async function renderLeagueMyMatches(leagueId, host){
       <span style="display:flex;align-items:center;gap:8px"><b style="font-family:'Chakra Petch','Saira',monospace;color:#ffe6a0">${m.my_goals} – ${m.opp_goals}</b><span style="color:var(--transfer)">›</span></span>
     </button>`;
   };
-  host.innerHTML = `<div style="display:flex;flex-direction:column;gap:5px">${rows.map(line).join('')}</div>`;
+  // À jouer en premier, puis les jouées. En-tête avec le compte.
+  const todo = rows.filter(m=>!m.played), done = rows.filter(m=>m.played);
+  const head = `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;font-size:.74rem">
+    <span style="color:${todo.length?'var(--live,#e0574a)':'#4ade80'};font-weight:800">${todo.length?`▶️ ${todo.length} à jouer`:'✓ Tout joué'}</span>
+    <span style="color:var(--muted)">${done.length}/${rows.length} disputé${done.length>1?'s':''}</span>
+  </div>`;
+  const sepTodo = todo.length?`<div style="font-size:.64rem;text-transform:uppercase;letter-spacing:.04em;color:var(--live,#e0574a);font-weight:800;margin:2px 0 3px">À jouer</div>`:'';
+  const sepDone = done.length?`<div style="font-size:.64rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:800;margin:8px 0 3px">Déjà jouées</div>`:'';
+  host.innerHTML = head
+    + sepTodo + `<div style="display:flex;flex-direction:column;gap:5px">${todo.map(line).join('')}</div>`
+    + sepDone + `<div style="display:flex;flex-direction:column;gap:5px">${done.map(line).join('')}</div>`;
   // Jouer une rencontre.
   host.querySelectorAll('[data-lgplay]').forEach(b=>b.onclick=async()=>{
     b.disabled=true; b.textContent='…';
