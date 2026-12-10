@@ -12619,10 +12619,20 @@ async function renderVmatch(){
   // Achat d'un Pass avec des Koras (+1 invitation du jour).
   const bp = $('vmBuyPass');
   if(bp) bp.onclick = async ()=>{
+    // Garde anti-piège : le Pass augmente le quota de défis NORMAL, pas celui de la
+    // tête mise à prix (plafonné). Si le manager est déjà au max contre la cible,
+    // on l'avertit AVANT qu'il dépense ses Koras pour rien.
+    try {
+      const b = await api.bountyState();
+      if(b && !b.__error && b.active && b.max_matches && (b.played|0) >= (b.max_matches|0)){
+        const ok = confirm('⚠️ Le Pass ne débloque PAS de match contre la tête mise à prix : tu as déjà joué tes '+b.max_matches+' invitations contre '+(b.target_name||'la cible')+' (c\'est une limite fixe).\n\nLe Pass sert uniquement à tes défis NORMAUX contre les autres managers. Veux-tu quand même l\'acheter pour ça ?');
+        if(!ok) return;
+      }
+    } catch(e){}
     bp.disabled = true; bp.textContent = '…';
     const r = await api.buyVmatchPass();
     if(r && r.__error){ alert(r.__error); }
-    else { toast('🎟️ Pass acheté ! +1 invitation pour aujourd\'hui.','ok',3500); }
+    else { toast('🎟️ Pass acheté ! +1 invitation pour un défi NORMAL aujourd\'hui (ne s\'applique pas à la tête mise à prix).','ok',4500); }
     renderVmatch();
   };
   // Achat d'un joker de carte ruse.
