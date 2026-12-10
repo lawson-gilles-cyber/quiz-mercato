@@ -13484,6 +13484,51 @@ function scrollToLeagueBanner(){
   if(typeof goView==='function') goView('league');
   setTimeout(()=>{ const lb=$('leagueMyMatches')||$('leagueBanner'); if(lb) lb.scrollIntoView({behavior:'smooth', block:'center'}); }, 300);
 }
+// Pop-up « matchs de prime bonus » pour les managers bonifiés (1×/jour, tant qu'il reste des matchs).
+function bountyBonusPopupDayKey(){
+  const d = new Date();
+  return 'us_bountybonus_popup_' + d.getFullYear() + '-' + (d.getMonth()+1) + '-' + d.getDate();
+}
+async function maybeShowBountyBonusPopup(force){
+  const ov = document.getElementById('uxOverlay');
+  const md = document.getElementById('uxModal');
+  if(!ov || !md) return;
+  if(!force){
+    let seen=false; try { seen = localStorage.getItem(bountyBonusPopupDayKey())==='1'; } catch(e){}
+    if(seen) return;
+  }
+  let st=null; try { st = await api.bountyState(); } catch(e){ return; }
+  if(!st || st.__error || !st.active) return;
+  const left = (st.invites_left!=null) ? (st.invites_left|0) : Math.max(0,(st.max_matches|0)-(st.played|0));
+  // On ne montre le pop-up "bonus" que si le plafond perso dépasse le standard (10) ET qu'il reste des matchs.
+  if((st.max_matches|0) <= 10 || left<=0) return;
+  const cd = st.seconds_left>0 ? (typeof vmFmtDuration==='function'? vmFmtDuration(st.seconds_left):'') : '';
+  md.innerHTML = `
+    <div style="text-align:center;padding:6px 2px">
+      <div style="font-size:2.3rem;line-height:1">🎁</div>
+      <div style="font-family:'Archivo',sans-serif;font-weight:900;color:var(--transfer);font-size:1.22rem;margin-top:4px">Matchs de prime bonus !</div>
+      <p style="color:var(--muted);font-size:.9rem;line-height:1.5;margin:10px 4px 0">En compensation du souci de cette nuit, ton plafond de prime est passé à <b style="color:var(--chalk)">${st.max_matches|0}</b> contre ${vmEsc(st.target_name||'la cible')}.</p>
+      <div style="background:rgba(245,197,66,.12);border:1px solid var(--transfer);border-radius:8px;padding:9px 12px;margin-top:10px;font-size:.92rem"><b>🏹 ${left} match${left>1?'s':''} de prime à jouer</b>${cd?` · clôture dans ${cd}`:''}</div>
+      <div style="font-size:.74rem;color:var(--muted);margin-top:7px">Gain : ${st.reward_win||100} 🪙 à chaque fois que tu le bats.</div>
+    </div>
+    <div class="ux-actions" style="justify-content:center;flex-wrap:wrap;gap:8px">
+      <button class="ux-ok" data-go style="background:var(--transfer);color:var(--pitch);border:none;font-weight:800">🏹 Aller chasser</button>
+      <button class="ux-cancel" data-later>Plus tard</button>
+    </div>`;
+  ov.classList.add('show');
+  const close = ()=>ov.classList.remove('show');
+  if(!force){ try{ localStorage.setItem(bountyBonusPopupDayKey(),'1'); }catch(e){} }
+  const later = md.querySelector('[data-later]'); if(later) later.onclick = close;
+  ov.onclick = (e)=>{ if(e.target===ov) close(); };
+  const go = md.querySelector('[data-go]');
+  if(go) go.onclick = ()=>{
+    close();
+    if(typeof goView==='function') goView('vmatch');
+    // Pré-sélectionne la cible dans le sélecteur d'adversaire, après rendu.
+    setTimeout(()=>{ const sel=$('vmOpponent'); if(sel && st.target_id){ sel.value=st.target_id; sel.dispatchEvent(new Event('change')); sel.scrollIntoView({behavior:'smooth',block:'center'}); } }, 500);
+  };
+}
+
 async function maybeShowLeaguePopup(force){
   const ov = document.getElementById('uxOverlay');
   const md = document.getElementById('uxModal');
@@ -16961,7 +17006,13 @@ async function init(){
   renderHommage();             // hommage / distinction (bandeau accueil)
   renderThanks();              // message de remerciement / fin de test (accueil)
   renderDailyRecap();          // récap quotidien « ce qui s'est passé » (accueil)
-  maybeShowLeaguePopup();      // invitation à la Ligue de la semaine (1×/jour, accueil)
+  // Pop-ups prioritaires : compensation prime d'abord, puis Ligue si rien d'affiché
+  // (ils partagent le même overlay, donc on les enchaîne sans se chevaucher).
+  (async()=>{
+    await maybeShowBountyBonusPopup();
+    const ov=document.getElementById('uxOverlay');
+    if(!ov || !ov.classList.contains('show')) maybeShowLeaguePopup();
+  })();
   refreshVmatchMenuState();    // grise « Matchs virtuels / Tournois » si la fenêtre est fermée
   renderHome();
   renderMarket();
