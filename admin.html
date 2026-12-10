@@ -867,6 +867,30 @@
     <div id="awardList" style="margin-top:16px"></div>
   </div>
 
+  <!-- Compensations : bonus défis / prime / koras -->
+  <h2 data-ic="gift">🎁 Compensations</h2>
+  <div class="card" style="margin-bottom:14px">
+    <p class="hint" style="margin-bottom:12px">Accorde un bonus à un manager (ou à tous les chasseurs de la prime en cours) sans passer par du SQL. Les défis sont valables <b>aujourd'hui seulement</b> ; la prime et les koras sont permanents.</p>
+    <div class="row c2" style="margin-bottom:12px">
+      <div><label>Manager</label><select id="compManager"></select></div>
+      <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
+        <div><label>🎟️ Défis</label><input id="compDefis" type="number" min="0" value="0" style="width:80px"></div>
+        <div><label>🏹 Prime</label><input id="compPrime" type="number" min="0" value="0" style="width:80px"></div>
+        <div><label>🪙 Koras</label><input id="compKoras" type="number" value="0" style="width:90px"></div>
+      </div>
+    </div>
+    <button class="btn-primary btn-sm" id="btnCompOne">Accorder à ce manager</button>
+    <hr style="border:none;border-top:1px solid var(--line,#2a3340);margin:16px 0">
+    <p class="hint" style="margin-bottom:10px">Ou compense <b>tous les managers engagés</b> sur la prime en cours (ceux qui ont joué ≥1 match contre la cible) en un clic :</p>
+    <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-bottom:10px">
+      <div><label>🎟️ Défis</label><input id="compAllDefis" type="number" min="0" value="0" style="width:80px"></div>
+      <div><label>🏹 Prime</label><input id="compAllPrime" type="number" min="0" value="0" style="width:80px"></div>
+      <div><label>🪙 Koras</label><input id="compAllKoras" type="number" min="0" value="0" style="width:90px"></div>
+      <button class="btn-ghost btn-sm" id="btnCompAll">Compenser tous les chasseurs</button>
+    </div>
+    <div id="compResult" style="margin-top:8px"></div>
+  </div>
+
   <!-- Défis hebdomadaires -->
   <h2 data-ic="target">Défis & objectifs</h2>
   <div class="card" style="margin-bottom:14px">
@@ -1886,7 +1910,7 @@ async function refreshGate(){
   $('gate').classList.add('hidden'); $('console').classList.remove('hidden');
   maybeShowWelcome();
   makeSectionsCollapsible();   // replie chaque section (demande d'Audrey)
-  loadPhase(); loadPlayers(); loadProposals(); loadScheduled(); loadTransactions(); loadBonusSettings(); loadBonusTrace(); loadTheme(); loadReleases(); loadMatchdays(); loadTestPhase(); loadResumeDate(); loadCoaches(); loadDelegates(); loadScoringMatchdays(); loadWindows(); loadMarketDates(); loadQuizAdmin(); loadDailyQuizState(); loadAwards(); loadInjuries(); loadAdminTools(); loadRanking(); loadSquadControl(); loadRetired(); loadDirectTest(); loadOverview(); loadFinance(); loadProposalHistory(); loadTradesHistory(); loadSeasons(); loadDivisions(); loadChallenges(); loadBaremes(); loadMuteList(); loadDeleteManagerSelect(); loadPronos(); loadMatchPronos(); loadPlayerNotes(); loadUnavail(); initUnavailPicker(); loadPolls(); loadVtournament(); loadVmwin(); loadRansomAdmin(); loadAnalytics(); loadDraftAdmin(); renderAdminFaq(); loadAnnonce(); loadHonor(); loadThanks(); loadAdminActions(); loadHealth(); loadConseilAdmin(); loadScoutLock(); loadClosedAuctions();
+  loadPhase(); loadPlayers(); loadProposals(); loadScheduled(); loadTransactions(); loadBonusSettings(); loadBonusTrace(); loadTheme(); loadReleases(); loadMatchdays(); loadTestPhase(); loadResumeDate(); loadCoaches(); loadDelegates(); loadScoringMatchdays(); loadWindows(); loadMarketDates(); loadQuizAdmin(); loadDailyQuizState(); loadAwards(); loadCompensations(); loadInjuries(); loadAdminTools(); loadRanking(); loadSquadControl(); loadRetired(); loadDirectTest(); loadOverview(); loadFinance(); loadProposalHistory(); loadTradesHistory(); loadSeasons(); loadDivisions(); loadChallenges(); loadBaremes(); loadMuteList(); loadDeleteManagerSelect(); loadPronos(); loadMatchPronos(); loadPlayerNotes(); loadUnavail(); initUnavailPicker(); loadPolls(); loadVtournament(); loadVmwin(); loadRansomAdmin(); loadAnalytics(); loadDraftAdmin(); renderAdminFaq(); loadAnnonce(); loadHonor(); loadThanks(); loadAdminActions(); loadHealth(); loadConseilAdmin(); loadScoutLock(); loadClosedAuctions();
 }
 
 // Organise les sections (<h2> + contenu) en ONGLETS thématiques, pour ne
@@ -1905,7 +1929,7 @@ const ADMIN_TABS = [
       "Ajouter un joueur","Joueurs en base","Import CSV","Harmoniser les clubs","Saisie des notes","Blessures à valider","Joueurs retirés"] },
   { id:'managers', label:'👥 Managers', titles:[
       "Inviter des managers","Classement des managers","Contrôle des effectifs","Ligues & divisions","Modération du chat",
-      "Supprimer un manager","Suspendre le dénichement","Récompenses de fin de saison"] },
+      "Supprimer un manager","Suspendre le dénichement","Récompenses de fin de saison","Compensations"] },
   { id:'jeu', label:'🎮 Jeu & animations', titles:[
       "Journées & Compositions","Notes des joueurs — par journée","Pronostics — matchs","Pronostics",
       "Défis & objectifs","Sondages de ligue","🏆 Tournoi (coupe éclair)","⏳ Fenêtre des matchs virtuels","Prise d'otage","Draft"] },
@@ -6211,6 +6235,40 @@ $('btnGrantAward').onclick = async ()=>{
   if(r.error) return showMsg($('msg2'),r.error.message);
   showMsg($('msg2'),'Titre décerné.',true);
   $('awardTitle').value=''; $('awardDetail').value=''; loadAwards();
+};
+
+// --- Compensations (bonus défis / prime / koras) ---
+async function loadCompensations(){
+  if(!$('compManager')) return;
+  const managers = (await api.listManagers()).filter(m=>!m.is_admin);
+  $('compManager').innerHTML = managers.map(m=>`<option value="${m.id}">${m.team_name||m.display_name}</option>`).join('');
+}
+if($('btnCompOne')) $('btnCompOne').onclick = async ()=>{
+  const mgr = $('compManager').value;
+  const d = parseInt($('compDefis').value,10)||0;
+  const p = parseInt($('compPrime').value,10)||0;
+  const k = parseInt($('compKoras').value,10)||0;
+  if(d<=0 && p<=0 && k===0) return showMsg($('msg2'),'Renseigne au moins un bonus.');
+  const res = $('compResult'); res.innerHTML='…';
+  let out=[];
+  if(d>0){ const r=await api.adminGrantDefis(mgr,d); if(r.error){res.innerHTML=r.error.message;return;} out.push(`+${d} défis`); }
+  if(p>0){ const r=await api.adminGrantPrime(mgr,p); if(r.error){res.innerHTML=r.error.message;return;} out.push(`+${p} prime`); }
+  if(k!==0){ const r=await api.adminGrantKoras(mgr,k); if(r.error){res.innerHTML=r.error.message;return;} out.push(`${k>0?'+':''}${k} koras`); }
+  res.innerHTML=`<span style="color:#4ade80">✅ Accordé : ${out.join(' · ')}</span>`;
+  $('compDefis').value=0; $('compPrime').value=0; $('compKoras').value=0;
+};
+if($('btnCompAll')) $('btnCompAll').onclick = async ()=>{
+  const d = parseInt($('compAllDefis').value,10)||0;
+  const p = parseInt($('compAllPrime').value,10)||0;
+  const k = parseInt($('compAllKoras').value,10)||0;
+  if(d<=0 && p<=0 && k<=0) return showMsg($('msg2'),'Renseigne au moins un bonus.');
+  if(!confirm(`Compenser TOUS les chasseurs de la prime en cours avec : ${d} défis, ${p} prime, ${k} koras ?`)) return;
+  const res = $('compResult'); res.innerHTML='…';
+  const r = await api.adminCompenseChasseurs(d,p,k);
+  if(r.error){ res.innerHTML=r.error.message; return; }
+  const data = r.data || {};
+  res.innerHTML=`<span style="color:#4ade80">✅ ${data.managers_compenses||0} chasseurs compensés (${d} défis · ${p} prime · ${k} koras chacun)</span>`;
+  $('compAllDefis').value=0; $('compAllPrime').value=0; $('compAllKoras').value=0;
 };
 
 async function loadMatchdays(){

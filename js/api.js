@@ -2608,6 +2608,19 @@ export async function koraLeaderboard() {
   if (error) return { __error: error.message };
   return data ?? [];
 }
+// --- Compensations admin (db/418) ---
+export async function adminGrantDefis(managerId, extra) {
+  return await sb.rpc('qm_admin_grant_defis', { p_manager: managerId, p_extra: extra });
+}
+export async function adminGrantPrime(managerId, extra) {
+  return await sb.rpc('qm_admin_grant_prime', { p_manager: managerId, p_extra: extra });
+}
+export async function adminGrantKoras(managerId, delta) {
+  return await sb.rpc('qm_admin_grant_koras', { p_manager: managerId, p_delta: delta });
+}
+export async function adminCompenseChasseurs(defis, prime, koras) {
+  return await sb.rpc('qm_admin_compense_chasseurs', { p_defis: defis, p_prime: prime, p_koras: koras });
+}
 export async function bountySettleMe() {
   const { data, error } = await sb.rpc('qm_bounty_settle_me');
   if (error) return { __error: error.message };
