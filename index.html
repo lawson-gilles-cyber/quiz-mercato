@@ -12507,13 +12507,16 @@ async function renderVmatch(){
       const need = Math.max(0, qThresh - qStreak);
       quotaChip = `<span style="display:inline-block;margin-left:6px;color:var(--muted);font-size:.72rem">série ${qStreak} · encore ${need} victoire${need>1?'s':''} pour l'invitation bonus</span>`;
     }
+    // La « tête mise à prix » est marquée dans la liste : la défier = match de PRIME.
+    const btId = (VM_BOUNTY && VM_BOUNTY.active) ? VM_BOUNTY.target_id : null;
     html += `<div class="card" style="background:var(--pitch);border:1px solid var(--line);border-radius:12px;padding:14px 15px;margin-bottom:10px">
       <div style="display:flex;gap:9px;align-items:center;flex-wrap:wrap">
-        <select id="vmOpponent" style="flex:1;min-width:160px;padding:9px">${opponents.map(o=>`<option value="${o.id}">${vmEsc(o.team_name)}</option>`).join('')}</select>
+        <select id="vmOpponent" style="flex:1;min-width:160px;padding:9px">${opponents.map(o=>`<option value="${o.id}"${o.id===btId?' data-bounty="1"':''}>${o.id===btId?'🏹 ':''}${vmEsc(o.team_name)}${o.id===btId?' — tête mise à prix':''}</option>`).join('')}</select>
         <button class="btn" id="vmNewBtn" style="background:var(--transfer);color:#1a1a1a;border:none;border-radius:8px;padding:9px 15px;font-weight:700;cursor:pointer">Composer mon onze →</button>
       </div>
-      <div id="vmH2H" class="hint" style="font-size:.76rem;margin-top:7px;min-height:1.1em"></div>
-      <div class="hint" style="font-size:.76rem;margin-top:3px">Défis restants aujourd'hui&nbsp;: <b>${remaining}/${limit}</b>${quotaChip}</div>
+      <div id="vmOppMode" style="font-size:.76rem;margin-top:7px;min-height:1.1em"></div>
+      <div id="vmH2H" class="hint" style="font-size:.76rem;margin-top:3px;min-height:1.1em"></div>
+      <div class="hint" style="font-size:.76rem;margin-top:3px">Défis du jour restants&nbsp;: <b>${remaining}/${limit}</b>${quotaChip}</div>
     </div>`;
   }
   }  // fin du bloc fenêtre ouverte
@@ -13181,6 +13184,19 @@ async function renderVmatch(){
 
   const osel = $('vmOpponent');
   if(osel){
+    const btId = (VM_BOUNTY && VM_BOUNTY.active) ? VM_BOUNTY.target_id : null;
+    const primeLeftNow = btId ? Math.max(0, (VM_BOUNTY.max_matches|0) - (VM_BOUNTY.played|0)) : 0;
+    const showMode = ()=>{
+      const el = $('vmOppMode'); if(!el) return;
+      if(btId && osel.value===btId){
+        // Défier la cible = TOUJOURS un match de prime (routé automatiquement).
+        el.innerHTML = primeLeftNow>0
+          ? `<span style="color:var(--transfer);font-weight:700">🏹 Mode PRIME</span> <span style="color:var(--muted)">— ce défi compte dans ta prime (${primeLeftNow} restant${primeLeftNow>1?'s':''}), pas dans tes défis du jour. Gain : ${VM_BOUNTY.reward_win||100} 🪙 si tu le bats.</span>`
+          : `<span style="color:var(--live,#e0574a);font-weight:700">🏹 Prime terminée</span> <span style="color:var(--muted)">— tu as utilisé tes ${VM_BOUNTY.max_matches||10} invitations contre lui. Tu ne peux plus le défier tant que la prime est active.</span>`;
+      } else {
+        el.innerHTML = `<span style="color:var(--muted)">🎟️ Défi du jour normal (compte dans tes ${limit} défis quotidiens).</span>`;
+      }
+    };
     const showH2H = async ()=>{
       const el = $('vmH2H'); if(!el) return;
       const h = await api.vmatchHeadToHead(osel.value);
@@ -13188,7 +13204,7 @@ async function renderVmatch(){
         ? `Face à <b>${vmEsc(osel.selectedOptions[0]?.textContent||'')}</b> : <span style="color:#4ade80">${h.wins}V</span>-${h.draws}N-<span style="color:var(--live,#e0574a)">${h.losses}D</span> <span style="color:var(--muted)">(${h.gf}–${h.ga})</span>`
         : `Aucun match encore joué contre cet adversaire.`;
     };
-    osel.onchange = showH2H; showH2H();
+    osel.onchange = ()=>{ showMode(); showH2H(); }; showMode(); showH2H();
   }
   body.querySelectorAll('[data-vmaccept]').forEach(b=>b.onclick=()=>{
     const row = incoming.find(p=>p.id===b.dataset.vmaccept);
