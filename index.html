@@ -12389,33 +12389,27 @@ async function renderVmatch(){
   // l'encart qui pousse vers cet onglet.
   html += `<div id="leagueTodoBox"></div>`;
 
-  // --- Bandeau 3 compteurs : Défis du jour · Prime · Ligue (évite les confusions) ---
-  // Chaque carte met en avant CE QU'IL RESTE À FAIRE (gros chiffre), avec une barre
-  // de progression et le détail "fait / total" dessous.
+  // --- Bandeau 3 compteurs : Défis du jour · Prime · Ligue ---
+  // Épuré + cliquable (chaque carte agit) + temps restant sous Prime/Ligue.
   {
     const primeActive = VM_BOUNTY && !VM_BOUNTY.__error && VM_BOUNTY.active;
-    const primePlayed = primeActive ? (VM_BOUNTY.played|0) : 0;
-    const primeMax    = primeActive ? (VM_BOUNTY.max_matches|0) : 0;
-    const primeLeft   = Math.max(0, primeMax - primePlayed);
+    const primeLeft   = primeActive ? Math.max(0, (VM_BOUNTY.max_matches|0) - (VM_BOUNTY.played|0)) : 0;
+    const primeCd     = (primeActive && VM_BOUNTY.seconds_left>0) ? vmFmtDuration(VM_BOUNTY.seconds_left) : '';
     const ligueIn     = VM_LEAGUE && !VM_LEAGUE.__error && VM_LEAGUE.exists && VM_LEAGUE.status==='running' && VM_LEAGUE.my_state==='in';
     const liguePend   = ligueIn ? (VM_LEAGUE.my_pending|0) : 0;
-    // carte : gros "N restants", barre, et sous-texte "X/Y faits"
-    const cell = (emoji,label,left,done,total,unitLeft,doneTxt,color)=>{
-      const pct = total>0 ? Math.round(done/total*100) : 0;
-      const over = left<=0;
-      return `<div style="flex:1;min-width:98px;background:var(--pitch);border:1px solid ${over?'var(--line)':color};border-radius:10px;padding:9px 10px">
-        <div style="font-size:.6rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;text-align:center">${emoji} ${label}</div>
-        <div style="text-align:center;margin:3px 0 2px"><span style="font-size:1.35rem;font-weight:900;color:${over?'var(--muted)':color};line-height:1">${over?'✓':left}</span>${over?'':`<span style="font-size:.66rem;color:var(--muted)"> ${unitLeft}</span>`}</div>
-        <div style="height:5px;background:rgba(255,255,255,.06);border-radius:3px;overflow:hidden;margin:4px 0 3px"><div style="width:${pct}%;height:100%;background:${over?'#4ade80':color}"></div></div>
-        <div style="font-size:.6rem;color:var(--muted);text-align:center">${over?doneTxt:`${done}/${total} ${total>1?'joués':'joué'}`}</div>
-      </div>`;
-    };
-    html += `<div style="display:flex;gap:7px;margin-bottom:6px;flex-wrap:wrap">
-      ${cell('🎟️','Défis du jour', remaining, qUsed, limit, remaining>1?'restants':'restant', 'reviennent demain', '#4ade80')}
-      ${primeActive ? cell('🏹','Prime', primeLeft, primePlayed, primeMax, primeLeft>1?'restants':'restant', 'chasse terminée', 'var(--transfer)') : ''}
-      ${ligueIn ? (()=>{ const tot=(VM_LEAGUE.my_total|0)||10; const done=Math.max(0,tot-liguePend); return cell('🏆','Ligue', liguePend, done, tot, 'à jouer', 'tout joué', 'var(--live,#e0574a)'); })() : ''}
+    const ligueCd     = (ligueIn && VM_LEAGUE.seconds_left>0) ? vmFmtDuration(VM_LEAGUE.seconds_left) : '';
+    // carte cliquable épurée : gros chiffre + mini-légende + temps optionnel
+    const cell = (go,emoji,big,legend,cd,color,done)=>`<button data-compgo="${go}" style="flex:1;min-width:92px;background:var(--pitch);border:1px solid ${done?'var(--line)':color};border-radius:11px;padding:10px 8px;cursor:pointer;text-align:center;color:var(--chalk)">
+        <div style="font-size:1.5rem;font-weight:900;color:${done?'#4ade80':color};line-height:1">${emoji} ${big}</div>
+        <div style="font-size:.64rem;color:var(--muted);margin-top:3px">${legend}</div>
+        ${cd?`<div style="font-size:.58rem;color:var(--muted);margin-top:1px">⏱ ${cd}</div>`:''}
+      </button>`;
+    html += `<div style="display:flex;gap:7px;margin-bottom:5px;flex-wrap:wrap">
+      ${cell('defi','🎟️', remaining>0?remaining:'✓', remaining>0?'défis du jour':'reviennent demain', '', '#4ade80', remaining<=0)}
+      ${primeActive ? cell('prime','🏹', primeLeft>0?primeLeft:'✓', primeLeft>0?'prime (Chauvitaka)':'chasse finie', primeCd, 'var(--transfer)', primeLeft<=0) : ''}
+      ${ligueIn ? cell('ligue','🏆', liguePend>0?liguePend:'✓', liguePend>0?'matchs de Ligue':'tout joué', ligueCd, 'var(--live,#e0574a)', liguePend<=0) : ''}
     </div>
-    <div style="font-size:.64rem;color:var(--muted);margin:0 0 6px;text-align:center">Le gros chiffre = <b>ce qu'il te reste</b>. <button id="vmHelpCompet" style="background:none;border:none;color:var(--transfer);text-decoration:underline;cursor:pointer;font-size:.64rem;padding:0">❔ C'est quoi ces 3 compteurs ?</button></div>
+    <div style="font-size:.62rem;color:var(--muted);margin:0 0 11px;text-align:center">Touche un compteur pour y aller · <button id="vmHelpCompet" style="background:none;border:none;color:var(--transfer);text-decoration:underline;cursor:pointer;font-size:.62rem;padding:0">❔ c'est quoi ?</button></div>
     <div id="vmHelpCompetBox" style="display:none;margin:0 0 12px"></div>`;
   }
 
@@ -12663,6 +12657,19 @@ async function renderVmatch(){
   try { renderTithePanel(); } catch(e){}
 
   // Bindings
+  // Compteurs cliquables : chacun emmène à l'action correspondante.
+  document.querySelectorAll('[data-compgo]').forEach(b=>b.onclick=()=>{
+    const which = b.dataset.compgo;
+    if(which==='ligue'){ if(typeof goView==='function') goView('league'); return; }
+    // defi / prime : on reste sur Matchs virtuels et on cible le sélecteur d'adversaire.
+    const sel = $('vmOpponent');
+    if(which==='prime'){
+      const btId = (VM_BOUNTY && VM_BOUNTY.active) ? VM_BOUNTY.target_id : null;
+      if(sel && btId){ sel.value = btId; sel.dispatchEvent(new Event('change')); }
+    }
+    if(sel) sel.scrollIntoView({behavior:'smooth', block:'center'});
+  });
+
   // Aide-mémoire : les 3 compétitions expliquées (pliable).
   const hc = $('vmHelpCompet');
   if(hc) hc.onclick = ()=>{
