@@ -2621,6 +2621,18 @@ export async function adminGrantKoras(managerId, delta) {
 export async function adminCompenseChasseurs(defis, prime, koras) {
   return await sb.rpc('qm_admin_compense_chasseurs', { p_defis: defis, p_prime: prime, p_koras: koras });
 }
+// --- Mise à prix admin (db/419) ---
+export async function adminBountySet(targetId, win, lose, maxMatches, hours) {
+  return await sb.rpc('qm_admin_bounty_set', { p_target: targetId, p_reward_win: win, p_reward_lose: lose, p_max_matches: maxMatches, p_hours: hours });
+}
+export async function adminBountyClear() {
+  return await sb.rpc('qm_admin_bounty_clear');
+}
+export async function adminBountyState() {
+  const { data, error } = await sb.rpc('qm_admin_bounty_state');
+  if (error) return { __error: error.message };
+  return data ?? null;
+}
 export async function bountySettleMe() {
   const { data, error } = await sb.rpc('qm_bounty_settle_me');
   if (error) return { __error: error.message };

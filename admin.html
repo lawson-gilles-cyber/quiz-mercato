@@ -1207,6 +1207,29 @@
   </div>
 
   <!-- Prise d'otage : suspension / réactivation (388) -->
+  <!-- Mise à prix (bounty) -->
+  <h2 data-ic="target">🎯 Mise à prix</h2>
+  <div class="card" style="margin-bottom:14px">
+    <div id="bountyCurrent" style="margin-bottom:12px"></div>
+    <p class="hint" style="margin-bottom:12px">Mets la tête d'un manager à prix : les autres le défient pour gagner des Koras. L'annonce (bandeau + notif à la cible) est automatique. Poser une nouvelle prime remplace la précédente (archivée).</p>
+    <div class="row c2" style="margin-bottom:10px">
+      <div><label>Cible</label><select id="bountyTarget"></select></div>
+      <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
+        <div><label>🪙 Gain si battu</label><input id="bountyWin" type="number" min="0" value="100" style="width:90px"></div>
+        <div><label>🛡️ Gain défense</label><input id="bountyLose" type="number" min="0" value="200" style="width:90px"></div>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px">
+      <div><label>Matchs max / chasseur</label><input id="bountyMax" type="number" min="1" value="10" style="width:110px"></div>
+      <div><label>Durée (heures)</label><input id="bountyHours" type="number" min="1" value="24" style="width:100px"></div>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn-primary btn-sm" id="btnBountySet">🎯 Mettre à prix</button>
+      <button class="btn-ghost btn-sm" id="btnBountyClear">Lever la prime</button>
+    </div>
+    <div id="bountyResult" style="margin-top:8px"></div>
+  </div>
+
   <h2 data-ic="lock">🔒 Prise d'otage</h2>
   <div class="card" style="margin-bottom:14px">
     <p class="hint" style="margin-bottom:12px">Interrupteur global de la <b>prise d'otage</b> (Le Rachat). Quand elle est <b>suspendue</b>, plus aucun manager ne peut en lancer une nouvelle (le bouton est grisé côté app, et le serveur refuse). Les prises d'otage <b>déjà en cours continuent</b> normalement — l'otage peut toujours se libérer.</p>
@@ -1910,7 +1933,7 @@ async function refreshGate(){
   $('gate').classList.add('hidden'); $('console').classList.remove('hidden');
   maybeShowWelcome();
   makeSectionsCollapsible();   // replie chaque section (demande d'Audrey)
-  loadPhase(); loadPlayers(); loadProposals(); loadScheduled(); loadTransactions(); loadBonusSettings(); loadBonusTrace(); loadTheme(); loadReleases(); loadMatchdays(); loadTestPhase(); loadResumeDate(); loadCoaches(); loadDelegates(); loadScoringMatchdays(); loadWindows(); loadMarketDates(); loadQuizAdmin(); loadDailyQuizState(); loadAwards(); loadCompensations(); loadInjuries(); loadAdminTools(); loadRanking(); loadSquadControl(); loadRetired(); loadDirectTest(); loadOverview(); loadFinance(); loadProposalHistory(); loadTradesHistory(); loadSeasons(); loadDivisions(); loadChallenges(); loadBaremes(); loadMuteList(); loadDeleteManagerSelect(); loadPronos(); loadMatchPronos(); loadPlayerNotes(); loadUnavail(); initUnavailPicker(); loadPolls(); loadVtournament(); loadVmwin(); loadRansomAdmin(); loadAnalytics(); loadDraftAdmin(); renderAdminFaq(); loadAnnonce(); loadHonor(); loadThanks(); loadAdminActions(); loadHealth(); loadConseilAdmin(); loadScoutLock(); loadClosedAuctions();
+  loadPhase(); loadPlayers(); loadProposals(); loadScheduled(); loadTransactions(); loadBonusSettings(); loadBonusTrace(); loadTheme(); loadReleases(); loadMatchdays(); loadTestPhase(); loadResumeDate(); loadCoaches(); loadDelegates(); loadScoringMatchdays(); loadWindows(); loadMarketDates(); loadQuizAdmin(); loadDailyQuizState(); loadAwards(); loadCompensations(); loadBounty(); loadInjuries(); loadAdminTools(); loadRanking(); loadSquadControl(); loadRetired(); loadDirectTest(); loadOverview(); loadFinance(); loadProposalHistory(); loadTradesHistory(); loadSeasons(); loadDivisions(); loadChallenges(); loadBaremes(); loadMuteList(); loadDeleteManagerSelect(); loadPronos(); loadMatchPronos(); loadPlayerNotes(); loadUnavail(); initUnavailPicker(); loadPolls(); loadVtournament(); loadVmwin(); loadRansomAdmin(); loadAnalytics(); loadDraftAdmin(); renderAdminFaq(); loadAnnonce(); loadHonor(); loadThanks(); loadAdminActions(); loadHealth(); loadConseilAdmin(); loadScoutLock(); loadClosedAuctions();
 }
 
 // Organise les sections (<h2> + contenu) en ONGLETS thématiques, pour ne
@@ -1932,7 +1955,7 @@ const ADMIN_TABS = [
       "Supprimer un manager","Suspendre le dénichement","Récompenses de fin de saison","Compensations"] },
   { id:'jeu', label:'🎮 Jeu & animations', titles:[
       "Journées & Compositions","Notes des joueurs — par journée","Pronostics — matchs","Pronostics",
-      "Défis & objectifs","Sondages de ligue","🏆 Tournoi (coupe éclair)","⏳ Fenêtre des matchs virtuels","Prise d'otage","Draft"] },
+      "Défis & objectifs","Sondages de ligue","🏆 Tournoi (coupe éclair)","⏳ Fenêtre des matchs virtuels","Mise à prix","Prise d'otage","Draft"] },
   { id:'config', label:'🎛️ Config', titles:[
       "Éditeur de barèmes","Barèmes","Bonus & Quiz","Apparence du site","Export","Récap de journée"] },
   { id:'aide', label:'❓ Aide', titles:[
@@ -6269,6 +6292,42 @@ if($('btnCompAll')) $('btnCompAll').onclick = async ()=>{
   const data = r.data || {};
   res.innerHTML=`<span style="color:#4ade80">✅ ${data.managers_compenses||0} chasseurs compensés (${d} défis · ${p} prime · ${k} koras chacun)</span>`;
   $('compAllDefis').value=0; $('compAllPrime').value=0; $('compAllKoras').value=0;
+};
+
+// --- Mise à prix (bounty) ---
+async function loadBounty(){
+  if(!$('bountyTarget')) return;
+  const managers = (await api.listManagers()).filter(m=>!m.is_admin);
+  $('bountyTarget').innerHTML = managers.map(m=>`<option value="${m.id}">${m.team_name||m.display_name}</option>`).join('');
+  const st = await api.adminBountyState();
+  const box = $('bountyCurrent');
+  if(st && st.exists && st.active){
+    box.innerHTML = `<div style="background:rgba(224,87,74,.12);border:1px solid var(--live,#e0574a);border-radius:8px;padding:9px 12px;font-size:.88rem">🎯 Prime active sur <b>${st.target_name}</b> · ${st.reward_win} 🪙 / défense ${st.reward_lose} 🪙 · ${st.max_matches} matchs · encore ${st.hours_left}h</div>`;
+  } else {
+    box.innerHTML = `<div style="color:var(--muted);font-size:.86rem">Aucune prime active.</div>`;
+  }
+}
+if($('btnBountySet')) $('btnBountySet').onclick = async ()=>{
+  const tgt = $('bountyTarget').value;
+  const win = parseInt($('bountyWin').value,10)||0;
+  const lose = parseInt($('bountyLose').value,10)||0;
+  const max = parseInt($('bountyMax').value,10)||1;
+  const hours = parseInt($('bountyHours').value,10)||1;
+  const name = $('bountyTarget').selectedOptions[0]?.textContent||'';
+  if(!confirm(`Mettre à prix ${name} pour ${hours}h ? (${win} 🪙 au chasseur, ${lose} 🪙 en défense, ${max} matchs max)`)) return;
+  const res = $('bountyResult'); res.innerHTML='…';
+  const r = await api.adminBountySet(tgt, win, lose, max, hours);
+  if(r.error){ res.innerHTML=r.error.message; return; }
+  res.innerHTML=`<span style="color:#4ade80">✅ ${name} est mis à prix ! Annonce envoyée.</span>`;
+  loadBounty();
+};
+if($('btnBountyClear')) $('btnBountyClear').onclick = async ()=>{
+  if(!confirm('Lever la prime en cours ? (les gains en cours sont réglés avant la clôture)')) return;
+  const res = $('bountyResult'); res.innerHTML='…';
+  const r = await api.adminBountyClear();
+  if(r.error){ res.innerHTML=r.error.message; return; }
+  res.innerHTML=`<span style="color:#4ade80">✅ Prime levée.</span>`;
+  loadBounty();
 };
 
 async function loadMatchdays(){
