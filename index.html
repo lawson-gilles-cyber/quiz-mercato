@@ -12402,12 +12402,12 @@ async function renderVmatch(){
     const cell = (go,emoji,big,legend,cd,color,done)=>`<button data-compgo="${go}" style="flex:1;min-width:92px;background:var(--pitch);border:1px solid ${done?'var(--line)':color};border-radius:11px;padding:10px 8px;cursor:pointer;text-align:center;color:var(--chalk)">
         <div style="font-size:1.5rem;font-weight:900;color:${done?'#4ade80':color};line-height:1">${emoji} ${big}</div>
         <div style="font-size:.64rem;color:var(--muted);margin-top:3px">${legend}</div>
-        ${cd?`<div style="font-size:.58rem;color:var(--muted);margin-top:1px">⏱ ${cd}</div>`:''}
+        ${cd?`<div style="font-size:.58rem;color:var(--muted);margin-top:1px">${ic('clock',11)} ${cd}</div>`:''}
       </button>`;
     html += `<div style="display:flex;gap:7px;margin-bottom:5px;flex-wrap:wrap">
-      ${cell('defi','🎟️', remaining>0?remaining:'✓', remaining>0?'défis du jour':'reviennent demain', '', '#4ade80', remaining<=0)}
-      ${primeActive ? cell('prime','🏹', primeLeft>0?primeLeft:'✓', primeLeft>0?'prime (Chauvitaka)':'chasse finie', primeCd, 'var(--transfer)', primeLeft<=0) : ''}
-      ${ligueIn ? cell('ligue','🏆', liguePend>0?liguePend:'✓', liguePend>0?'matchs de Ligue':'tout joué', ligueCd, 'var(--live,#e0574a)', liguePend<=0) : ''}
+      ${cell('defi',ic('ticket',20), remaining>0?remaining:ic('check',18), remaining>0?'défis du jour':'reviennent demain', '', '#4ade80', remaining<=0)}
+      ${primeActive ? cell('prime',ic('swords',20), primeLeft>0?primeLeft:ic('check',18), primeLeft>0?'prime (Chauvitaka)':'chasse finie', primeCd, 'var(--transfer)', primeLeft<=0) : ''}
+      ${ligueIn ? cell('ligue',ic('trophy',20), liguePend>0?liguePend:ic('check',18), liguePend>0?'matchs de Ligue':'tout joué', ligueCd, 'var(--live,#e0574a)', liguePend<=0) : ''}
     </div>
     <div style="font-size:.62rem;color:var(--muted);margin:0 0 11px;text-align:center">Touche un compteur pour y aller · <button id="vmHelpCompet" style="background:none;border:none;color:var(--transfer);text-decoration:underline;cursor:pointer;font-size:.62rem;padding:0">❔ c'est quoi ?</button></div>
     <div id="vmHelpCompetBox" style="display:none;margin:0 0 12px"></div>`;
@@ -13502,7 +13502,7 @@ async function maybeShowBountyTargetPopup(force){
   const cd = st.seconds_left>0 ? (typeof vmFmtDuration==='function'? vmFmtDuration(st.seconds_left):'') : '';
   md.innerHTML = `
     <div style="text-align:center;padding:6px 2px">
-      <div style="font-size:2.3rem;line-height:1">🎯</div>
+      <div style="color:var(--live,#e0574a)">${ic('target',40)}</div>
       <div style="font-family:'Archivo',sans-serif;font-weight:900;color:var(--live,#e0574a);font-size:1.22rem;margin-top:4px">Ta tête est mise à prix !</div>
       <p style="color:var(--muted);font-size:.9rem;line-height:1.5;margin:10px 4px 0">Tous les managers peuvent te défier pour une prime. Chacun qui te bat gagne <b style="color:var(--chalk)">${st.reward_win||100} 🪙</b>.</p>
       <div style="background:rgba(74,222,128,.10);border:1px solid #4ade80;border-radius:8px;padding:9px 12px;margin-top:10px;font-size:.92rem"><b style="color:#4ade80">🛡️ Défends ton honneur : +${st.reward_lose||200} 🪙</b> à chaque fois que tu résistes !</div>
@@ -13542,7 +13542,7 @@ async function maybeShowBountyBonusPopup(force){
   try { const q = await api.vmatchQuota(); if(q && !q.__error && q.daily_bonus) defisBonus = q.daily_bonus|0; } catch(e){}
   md.innerHTML = `
     <div style="text-align:center;padding:6px 2px">
-      <div style="font-size:2.3rem;line-height:1">🎁</div>
+      <div style="color:var(--transfer)">${ic('gift',40)}</div>
       <div style="font-family:'Archivo',sans-serif;font-weight:900;color:var(--transfer);font-size:1.22rem;margin-top:4px">Compensation du jour !</div>
       <p style="color:var(--muted);font-size:.9rem;line-height:1.5;margin:10px 4px 0">En compensation du souci de cette nuit, tu reçois un coup de pouce :</p>
       <div style="background:rgba(245,197,66,.12);border:1px solid var(--transfer);border-radius:8px;padding:9px 12px;margin-top:10px;font-size:.92rem"><b>🏹 ${left} match${left>1?'s':''} de prime à jouer</b> (plafond ${st.max_matches|0})${cd?`<br><span style="font-size:.76rem;color:var(--muted)">clôture dans ${cd}</span>`:''}</div>
@@ -13609,7 +13609,7 @@ async function maybeShowLeaguePopup(force){
 
   md.innerHTML = `
     <div style="text-align:center;padding:6px 2px">
-      <div style="font-size:2.3rem;line-height:1">${toPlay?'⚽':'🏆'}</div>
+      <div style="color:var(--transfer)">${toPlay?ic('soccer',40):ic('trophy',40)}</div>
       <div style="font-family:'Archivo',sans-serif;font-weight:900;color:var(--transfer);font-size:1.22rem;margin-top:4px">${titre}</div>
       ${themeTxt?`<div style="font-size:.84rem;color:var(--chalk);font-weight:700;margin-top:4px">Thème : ${vmEsc(themeTxt)}</div>`:''}
       <p style="color:var(--muted);font-size:.9rem;line-height:1.5;margin:10px 4px 0">${sous}</p>

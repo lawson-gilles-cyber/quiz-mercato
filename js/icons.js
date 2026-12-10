@@ -116,7 +116,95 @@
       + `stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" `
       + `style="display:inline-block;vertical-align:-0.15em;${col}" aria-hidden="true">${body}</svg>`;
   }
+  // ===================================================================
+  //  Conversion automatique emoji -> icône maison (style menu)
+  //  Remplace les emojis des nœuds texte par les SVG ci-dessus, pour un
+  //  rendu homogène sur tous les appareils. Idempotent et sûr : ne touche
+  //  ni aux <input>, <textarea>, <select>, <option>, ni au code/script.
+  // ===================================================================
+  const EMOJI_MAP = {
+    '🎯':'target','🏹':'swords','🎁':'gift','🪙':'coins','🏆':'trophy',
+    '🛡️':'shield','🛡':'shield','⚽':'soccer','🎟️':'ticket','🎟':'ticket',
+    '⚠️':'warning','⚠':'warning','✅':'check','✔️':'check','☑️':'check',
+    '💪':'bolt','⏱️':'clock','⏱':'clock','⏳':'hourglass','⌛':'hourglass',
+    '📊':'chart','📈':'trending','📉':'trendDown','💰':'coins','🏦':'banknote',
+    '🃏':'dice','🎲':'dice','⛪':'scales','📥':'inbox','📤':'share',
+    '⚔️':'swords','⚔':'swords','🔔':'bell','🔒':'lock','🔓':'unlock',
+    '🥇':'medal','🥈':'medal','🥉':'medal','🏅':'medal','🎖️':'medal',
+    '📣':'megaphone','📢':'megaphone','🔥':'flame','⭐':'star','🌟':'star',
+    '✨':'sparkles','🎉':'party','🎊':'party','💡':'bulb','📝':'edit',
+    '🗑️':'trash','🔗':'link','👥':'users','👤':'users','🤝':'handshake',
+    '🧮':'calc','🛒':'store','🏷️':'tag','🏷':'tag','❤️':'heart','♥️':'heart',
+    '🔎':'search','🔍':'search','📅':'calendar','📆':'calendar','🖼️':'image',
+    '📷':'camera','📸':'camera','💬':'chat','📧':'mail','✉️':'mail','📩':'mail',
+    '🚀':'rocket','🤖':'robot','👕':'shirt','🧤':'glove','⚙️':'gear','🔧':'wrench',
+    '📌':'pin','📖':'book','📚':'book','🔄':'refresh','♻️':'refresh','🧭':'compass',
+    '❓':'help','❔':'help','ℹ️':'help','👁️':'eye','🎤':'mic','💎':'gem',
+    '🏠':'home','🚫':'ban','❌':'x','✖️':'x','⚡':'bolt','🎫':'ticket'
+  };
+  // Regex de tous les emojis mappés (triés par longueur pour matcher les séquences VS16 d'abord)
+  const EMOJI_KEYS = Object.keys(EMOJI_MAP).sort((a,b)=>b.length-a.length);
+  const EMOJI_RE = new RegExp('(' + EMOJI_KEYS.map(e=>e.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|') + ')','g');
+  const SKIP_TAGS = new Set(['SCRIPT','STYLE','TEXTAREA','INPUT','SELECT','OPTION','CODE','PRE','SVG','NOSCRIPT']);
+
+  function emojifyNode(textNode){
+    const t = textNode.nodeValue;
+    if(!t || !EMOJI_RE.test(t)) return;
+    EMOJI_RE.lastIndex = 0;
+    const frag = document.createDocumentFragment();
+    let last = 0, m;
+    while((m = EMOJI_RE.exec(t))){
+      if(m.index > last) frag.appendChild(document.createTextNode(t.slice(last, m.index)));
+      const span = document.createElement('span');
+      span.innerHTML = ic(EMOJI_MAP[m[0]], 16);
+      span.setAttribute('data-emoji-ic','');
+      frag.appendChild(span);
+      last = m.index + m[0].length;
+    }
+    if(last < t.length) frag.appendChild(document.createTextNode(t.slice(last)));
+    textNode.parentNode.replaceChild(frag, textNode);
+  }
+
+  function emojifyIcons(root){
+    root = root || document.body;
+    if(!root) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode(node){
+        if(!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+        let p = node.parentNode;
+        while(p && p.nodeType===1){
+          if(SKIP_TAGS.has(p.tagName) || p.hasAttribute('data-no-emojify')) return NodeFilter.FILTER_REJECT;
+          p = p.parentNode;
+        }
+        return EMOJI_RE.test(node.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      }
+    });
+    const nodes = [];
+    let n; while((n = walker.nextNode())) nodes.push(n);
+    nodes.forEach(emojifyNode);
+  }
+
+  // Observe le DOM : convertit les emojis des contenus injectés dynamiquement.
+  function startEmojiObserver(){
+    if(!document.body) { document.addEventListener('DOMContentLoaded', startEmojiObserver); return; }
+    emojifyIcons(document.body);
+    const obs = new MutationObserver(muts=>{
+      for(const mu of muts){
+        mu.addedNodes && mu.addedNodes.forEach(node=>{
+          if(node.nodeType===3) emojifyNode(node);
+          else if(node.nodeType===1) emojifyIcons(node);
+        });
+      }
+    });
+    obs.observe(document.body, { childList:true, subtree:true });
+  }
+
   // Expose en global + helper window.ic
-  global.USIcons = { ic, has:(n)=>!!P[n] };
+  global.USIcons = { ic, has:(n)=>!!P[n], emojify:emojifyIcons, startEmojiObserver };
   global.ic = ic;
+  // Démarrage auto (après chargement du DOM)
+  if(typeof window!=='undefined'){
+    if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', startEmojiObserver);
+    else startEmojiObserver();
+  }
 })(typeof window!=='undefined'?window:this);
