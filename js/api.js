@@ -2592,6 +2592,12 @@ export async function bountyState() {
   if (error) return { __error: error.message };
   return data ?? null;
 }
+// Bilan de prime personnel (db/422) : V/N/D, virement 100 Koras, gagné/dépensé/solde.
+export async function bountyMyReport() {
+  const { data, error } = await sb.rpc('qm_bounty_my_report');
+  if (error) return { __error: error.message };
+  return data ?? null;
+}
 // Réglages de prime de la cible (db/421) : lire mon onze + tactique de prime.
 export async function bountyMySetup() {
   const { data, error } = await sb.rpc('qm_bounty_my_setup');

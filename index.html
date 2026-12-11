@@ -1316,6 +1316,8 @@
     <div id="homeDuel" style="display:none;margin-top:18px"></div>
     <!-- Défi événementiel « tête mise à prix » (ex. Shaolin Soccer) -->
     <div id="homeBounty" style="display:none;margin-top:18px"></div>
+    <!-- Bilan de prime personnel (transparence : V/N/D, virement, Koras) -->
+    <div id="homeBountyReport" style="display:none;margin-top:12px"></div>
     <!-- Surprise festive du jour (1er déc, 25 déc, 1er janv) -->
     <div id="homeFestive" style="display:none;margin-top:18px"></div>
     <!-- Mission du jour (engagement quotidien, récompense Koras) -->
@@ -9440,6 +9442,67 @@ async function renderHomeBounty(){
         <span style="font-weight:900;font-size:1.05rem;color:${ahead?'#4ade80':(l>w?'var(--live,#e0574a)':'var(--muted)')}">${w}V · ${l}D</span>
         <span style="font-size:.8rem;font-weight:800;color:${played>=max?'var(--transfer)':'var(--muted)'}">Prime : ${played}/${max} joués${played>=max?' ✓':''}</span>
         <span style="margin-left:auto">${action}</span>
+      </div>
+    </div>`;
+  try { await renderBountyReport(); } catch(e){ const r=$('homeBountyReport'); if(r) r.style.display='none'; }
+}
+
+// Encart « Mon bilan de prime » (transparence) : V/N/D contre la cible,
+// virement des 100 Koras reçu/en attente, et total gagné/dépensé/solde.
+// Chaque manager voit SES propres chiffres. Piloté par qm_bounty_my_report (db/422).
+async function renderBountyReport(){
+  const host = $('homeBountyReport'); if(!host) return;
+  if(!ME){ host.style.display='none'; return; }
+  let r=null; try { r = await api.bountyMyReport(); } catch(e){ r=null; }
+  if(!r || r.__error || r.active===false || r.is_target){ host.style.display='none'; return; }
+
+  const w=r.wins||0, d=r.draws||0, l=r.losses||0, played=r.played||0, max=r.max_matches||10;
+  const pending=r.pending||0, remaining=r.remaining||0;
+  const earned=r.koras_earned||0, spent=r.koras_spent||0, bal=r.koras_balance||0;
+
+  // Volet virement de prime.
+  let vireHtml;
+  if(r.settled && r.won){
+    vireHtml = `<span style="color:#4ade80;font-weight:800">${ic('check',16)} Virement reçu — +${r.reward_got||r.reward_win||100} 🪙</span>`;
+  } else if(r.settled && !r.won){
+    vireHtml = `<span style="color:var(--muted);font-weight:700">Bilan réglé — la cible a sauvé sa tête</span>`;
+  } else if(played>0){
+    vireHtml = `<span style="color:var(--transfer);font-weight:700">${ic('clock',16)} En attente — versé automatiquement à la fin ou après tes ${max} matchs</span>`;
+  } else {
+    vireHtml = `<span style="color:var(--muted)">Pas encore de match de prime joué</span>`;
+  }
+
+  const bilanColor = (w>l) ? '#4ade80' : (l>w ? 'var(--live,#e0574a)' : 'var(--chalk)');
+  const stat = (label,val,color)=>`<div style="flex:1;min-width:66px;text-align:center;background:var(--pitch);border:1px solid var(--line);border-radius:10px;padding:8px 4px">
+    <div style="font-family:'Saira Condensed','Oswald',sans-serif;font-weight:900;font-size:1.35rem;color:${color||'var(--chalk)'};line-height:1">${val}</div>
+    <div style="font-size:.64rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-top:3px">${label}</div></div>`;
+
+  host.style.display='';
+  host.innerHTML = `
+    <div class="card" style="background:rgba(245,197,66,.06);border:1px solid rgba(245,197,66,.4);border-radius:14px;padding:14px 16px">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+        <span style="display:inline-flex">${ic('target',20,'var(--transfer)')}</span>
+        <b style="font-size:.95rem">Mon bilan de prime</b>
+        <span style="margin-left:auto;font-size:.72rem;color:var(--muted)">contre ${vmEsc(r.target_name||'la cible')}</span>
+      </div>
+      <div style="display:flex;gap:6px;margin-bottom:10px">
+        ${stat('Victoires', w, '#4ade80')}
+        ${stat('Nuls', d, 'var(--muted)')}
+        ${stat('Défaites', l, 'var(--live,#e0574a)')}
+        ${stat('Joués', played+'/'+max, 'var(--chalk)')}
+      </div>
+      ${(pending>0||remaining>0)?`<div style="font-size:.72rem;color:var(--muted);margin:-4px 0 10px">${pending>0?`⏳ ${pending} en attente · `:''}${remaining>0?`${remaining} invitation(s) restante(s)`:'quota épuisé'}</div>`:''}
+      <div style="border-top:1px solid var(--line);padding-top:10px;margin-bottom:10px">
+        <div style="font-size:.68rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700;margin-bottom:5px">Récompense de prime</div>
+        <div style="font-size:.84rem">${vireHtml}</div>
+      </div>
+      <div style="border-top:1px solid var(--line);padding-top:10px">
+        <div style="font-size:.68rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700;margin-bottom:6px">Mes Koras (total)</div>
+        <div style="display:flex;gap:6px">
+          ${stat('Gagnés', earned, '#4ade80')}
+          ${stat('Dépensés', spent, 'var(--live,#e0574a)')}
+          ${stat('Solde', bal, 'var(--transfer)')}
+        </div>
       </div>
     </div>`;
 }
