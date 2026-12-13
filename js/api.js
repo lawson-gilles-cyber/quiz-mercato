@@ -2598,6 +2598,18 @@ export async function bountyMyReport() {
   if (error) return { __error: error.message };
   return data ?? null;
 }
+// Roue de la fortune (db/428) : état (cases, tours restants, solde).
+export async function wheelState() {
+  const { data, error } = await sb.rpc('qm_wheel_state');
+  if (error) return { __error: error.message };
+  return data ?? null;
+}
+// Tourner la roue : tirage serveur, renvoie le lot gagné.
+export async function wheelSpin() {
+  const { data, error } = await sb.rpc('qm_wheel_spin_once');
+  if (error) return { __error: error.message };
+  return data ?? null;
+}
 // Historique public des primes (db/425) : palmarès + virements par manager.
 export async function bountyPayoutsHistory(limit = 10) {
   const { data, error } = await sb.rpc('qm_bounty_payouts_history', { p_limit: limit });

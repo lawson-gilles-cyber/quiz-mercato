@@ -1130,6 +1130,7 @@
         <button data-v="league" data-ic="trophy">Ligue de la semaine <span id="leagueMenuBadge" style="display:none;background:var(--live);color:#fff;font-size:.66rem;font-weight:800;padding:1px 7px;border-radius:9px;margin-left:4px"></span></button>
         <button data-v="rank" data-ic="trophy">Classement</button>
         <button data-v="vmatch" data-ic="target">Matchs virtuels</button>
+        <button data-v="wheel" data-ic="gift">🎡 Roue de la fortune <span id="wheelMenuBadge" style="display:none;background:#4ade80;color:#06240f;font-size:.66rem;font-weight:800;padding:1px 7px;border-radius:9px;margin-left:4px">tour gratuit</span></button>
         <button data-v="vtournament" data-ic="trophy">Tournois</button>
         <button data-v="galerie" data-ic="image">Galerie</button>
         <button data-v="records" data-ic="trophy">Records</button>
@@ -1812,6 +1813,14 @@
     <p style="color:var(--muted);max-width:640px;margin-bottom:14px">Tous les inscrits s'affrontent. <b>Tu joues tes rencontres toi-même</b> : clique « ▶️ Jouer » sur chacune, avant la clôture dimanche 20h. Les matchs non joués ne comptent pas.</p>
     <div id="leagueCompteursBox"></div>
     <div id="leagueBanner" style="margin-bottom:14px"></div>
+  </section>
+
+  <!-- ROUE DE LA FORTUNE (bouton dédié) -->
+  <section class="view" id="wheel">
+    <div class="eyebrow">Récompense quotidienne</div>
+    <h1>Roue de la <em>fortune</em></h1>
+    <p style="color:var(--muted);max-width:640px;margin-bottom:14px">1 tour <b>gratuit</b> par jour ! Tente ta chance pour gagner des Koras, un Pass ou un Joker. Tours supplémentaires disponibles contre quelques Koras.</p>
+    <div id="wheelBody"><div class="empty">Chargement…</div></div>
   </section>
 
   <!-- FICHES TACTIQUES (modèles de onze réutilisables) -->
@@ -2850,7 +2859,8 @@ function goView(v){
   const R = {team:renderTeam, bonus:renderBonus, penalty:renderPenalty, market:renderMarket,
              rank:renderRank, feed:renderFeed, home:renderHome, lineup:renderLineup, auctions:renderAuctions,
              rules:renderLiveRules, chat:renderChat, messages:renderMessages, managers:renderManagers, pronos:renderPronos, calendar:renderCalendar, achievements:renderAchievements, gazette:renderGazette, polls:renderPolls, mystats:renderMyStats, draft:renderDraft, faq:renderFaq, records:renderRecords, alerts:renderAlerts, scouts:renderScouts, palmares:renderPalmares, galerie:renderGalerie, vmatch:renderVmatch, tactics:renderTactics, vtournament:renderVtournament,
-             league:()=>{ renderLeagueBanner(); fillCompteursBox('leagueCompteursBox'); }};
+             league:()=>{ renderLeagueBanner(); fillCompteursBox('leagueCompteursBox'); },
+             wheel:renderWheel};
   if(R[v]) R[v]();
   if(v==='auctions' && typeof clearAuctionPulse==='function') clearAuctionPulse();
   if(v==='lineup' && typeof setLineupPulse==='function') setLineupPulse(false);
@@ -9563,6 +9573,129 @@ async function renderBountyHistoryInto(box){
   }).join('')}</div>`;
 }
 
+// === ROUE DE LA FORTUNE (db/428) ============================================
+// Tirage 100% serveur : on anime la roue vers l'idx renvoyé par qm_wheel_spin_once.
+let WHEEL_STATE = null, WHEEL_SPINNING = false, WHEEL_ANGLE = 0;
+const WHEEL_COLORS = ['#f5c542','#2a6f4e','#e0574a','#3b82f6','#a855f7','#14b8a6','#f59e0b','#4ade80'];
+
+function wheelSliceIcon(kind){
+  return kind==='kora' ? '🪙' : kind==='pass' ? '🎟️' : kind==='joker' ? '🃏' : '😅';
+}
+
+async function renderWheel(){
+  const host = $('wheelBody'); if(!host) return;
+  if(!ME){ host.innerHTML='<div class="empty" style="padding:16px">Connecte-toi pour jouer à la roue.</div>'; return; }
+  host.innerHTML='<div class="empty" style="padding:16px">Chargement de la roue…</div>';
+  let st=null; try { st = await api.wheelState(); } catch(e){ st=null; }
+  if(!st || st.__error){ host.innerHTML=`<div class="empty" style="padding:16px">${(st&&st.__error)||'Roue indisponible.'}</div>`; return; }
+  WHEEL_STATE = st;
+  const slices = (st.slices||[]).slice().sort((a,b)=>a.idx-b.idx);
+  const n = slices.length || 8;
+  const seg = 360/n;
+  const R = 150, CX = 160, CY = 160;
+  // Secteurs SVG.
+  const polar = (deg,r)=>{ const a=(deg-90)*Math.PI/180; return [CX+r*Math.cos(a), CY+r*Math.sin(a)]; };
+  let paths = '';
+  slices.forEach((s,i)=>{
+    const a0 = i*seg, a1 = (i+1)*seg;
+    const [x0,y0] = polar(a0,R), [x1,y1] = polar(a1,R);
+    const large = seg>180?1:0;
+    const col = WHEEL_COLORS[i % WHEEL_COLORS.length];
+    paths += `<path d="M${CX},${CY} L${x0.toFixed(2)},${y0.toFixed(2)} A${R},${R} 0 ${large} 1 ${x1.toFixed(2)},${y1.toFixed(2)} Z" fill="${col}" stroke="#0c1a12" stroke-width="2"/>`;
+    // Label au milieu du secteur.
+    const [lx,ly] = polar(a0+seg/2, R*0.64);
+    const rot = a0+seg/2;
+    paths += `<g transform="translate(${lx.toFixed(2)},${ly.toFixed(2)}) rotate(${rot.toFixed(1)})">
+      <text text-anchor="middle" dominant-baseline="middle" font-size="15" font-weight="800" fill="#0c1a12" style="font-family:'Saira Condensed',sans-serif">${wheelSliceIcon(s.kind)}</text>
+      <text text-anchor="middle" dominant-baseline="middle" y="15" font-size="10" font-weight="700" fill="#0c1a12">${vmEsc(s.label)}</text>
+    </g>`;
+  });
+
+  const canFree = (st.free_left||0) > 0;
+  const canPaid = !canFree && (st.paid_left||0) > 0 && (st.balance||0) >= (st.paid_cost||5);
+  const btnLabel = canFree ? '🎡 Tourner (gratuit)' :
+                   (st.paid_left||0) > 0 ? `🎡 Tourner (${st.paid_cost} 🪙)` : 'Reviens demain 🌙';
+  const btnOn = canFree || canPaid;
+
+  host.innerHTML = `
+    <div style="display:flex;flex-direction:column;align-items:center;gap:14px;max-width:420px;margin:0 auto">
+      <div style="display:flex;gap:8px;font-size:.78rem">
+        <span style="background:var(--pitch);border:1px solid ${canFree?'#4ade80':'var(--line)'};color:${canFree?'#4ade80':'var(--muted)'};border-radius:20px;padding:4px 12px;font-weight:700">${canFree?'✓ 1 tour gratuit':'Tour gratuit utilisé'}</span>
+        <span style="background:var(--pitch);border:1px solid var(--line);color:var(--muted);border-radius:20px;padding:4px 12px;font-weight:700">${st.paid_left||0} tour(s) payant(s) · ${st.paid_cost}🪙</span>
+      </div>
+      <div style="position:relative;width:320px;height:320px">
+        <div style="position:absolute;top:-6px;left:50%;transform:translateX(-50%);z-index:3;font-size:1.8rem;filter:drop-shadow(0 2px 2px rgba(0,0,0,.5))">🔻</div>
+        <svg id="wheelSvg" viewBox="0 0 320 320" style="width:320px;height:320px;transition:none;transform:rotate(${WHEEL_ANGLE}deg)">
+          ${paths}
+          <circle cx="${CX}" cy="${CY}" r="20" fill="#0c1a12" stroke="#f5c542" stroke-width="3"/>
+        </svg>
+      </div>
+      <button id="wheelSpinBtn" ${btnOn?'':'disabled'} class="bid-btn" style="width:auto;min-width:220px;padding:12px 24px;font-size:1rem;font-weight:800;${btnOn?'':'opacity:.5;cursor:not-allowed'}">${btnLabel}</button>
+      <div id="wheelResult" style="min-height:48px;text-align:center;font-size:.95rem"></div>
+      <div style="font-size:.72rem;color:var(--muted);text-align:center;max-width:340px">Solde : <b style="color:var(--transfer)">${st.balance||0} 🪙</b> · Le tirage est aléatoire et effectué côté serveur. Bonne chance !</div>
+    </div>`;
+
+  const btn = $('wheelSpinBtn');
+  if(btn && btnOn) btn.onclick = ()=>spinWheel(n, seg);
+}
+
+async function spinWheel(n, seg){
+  if(WHEEL_SPINNING) return;
+  WHEEL_SPINNING = true;
+  const btn = $('wheelSpinBtn'), svg = $('wheelSvg'), resBox = $('wheelResult');
+  if(btn){ btn.disabled = true; btn.textContent = 'La roue tourne…'; }
+  if(resBox) resBox.innerHTML = '';
+
+  let r=null; try { r = await api.wheelSpin(); } catch(e){ r={__error:'Erreur réseau'}; }
+  if(!r || r.__error){
+    if(resBox) resBox.innerHTML = `<span style="color:var(--live,#e0574a)">${(r&&r.__error)||'Erreur'}</span>`;
+    WHEEL_SPINNING = false;
+    renderWheel();
+    return;
+  }
+
+  // Angle cible : la case gagnante (idx) doit s'arrêter sous le pointeur (haut, 0°).
+  // Le centre du secteur idx est à (idx*seg + seg/2). Pour l'amener en haut, on
+  // tourne de -(centre) + plusieurs tours complets.
+  const centre = r.idx*seg + seg/2;
+  const tours = 5; // tours complets pour l'effet
+  const cible = tours*360 + (360 - centre);
+  // On part de l'angle courant normalisé et on avance jusqu'à la cible.
+  WHEEL_ANGLE = (WHEEL_ANGLE % 360);
+  const finalAngle = WHEEL_ANGLE + (cible - (WHEEL_ANGLE % 360) + 360) % 360 + tours*360;
+  if(svg){
+    svg.style.transition = 'transform 4.2s cubic-bezier(.17,.67,.2,1)';
+    // reflow pour que la transition prenne effet
+    void svg.offsetWidth;
+    svg.style.transform = `rotate(${finalAngle}deg)`;
+  }
+  WHEEL_ANGLE = finalAngle;
+
+  // À la fin de l'animation : afficher le lot + rafraîchir l'état.
+  setTimeout(()=>{
+    const gagne = r.kind==='none';
+    const emoji = wheelSliceIcon(r.kind);
+    const msg = gagne
+      ? `<div style="font-size:1.1rem;color:var(--muted)">${emoji} ${vmEsc(r.label)} — pas de chance cette fois !</div>`
+      : `<div style="font-size:1.2rem;font-weight:800;color:#4ade80">${emoji} Tu gagnes : ${vmEsc(r.label)} !</div>`;
+    if(resBox) resBox.innerHTML = msg;
+    if(!gagne){ try { toast(`${emoji} Roue : ${r.label} !`,'ok',4000); } catch(e){} }
+    WHEEL_SPINNING = false;
+    // Met à jour le solde en tête + badge menu, puis ré-affiche la roue (tours restants).
+    try { if(typeof refreshKoraWallet==='function') refreshKoraWallet(); } catch(e){}
+    setTimeout(()=>{ renderWheel(); updateWheelBadge(); }, 1800);
+  }, 4300);
+}
+
+// Badge "tour gratuit" sur le bouton du menu.
+async function updateWheelBadge(){
+  const badge = $('wheelMenuBadge'); if(!badge) return;
+  if(!ME){ badge.style.display='none'; return; }
+  let st=null; try { st = await api.wheelState(); } catch(e){ st=null; }
+  if(st && !st.__error && (st.free_left||0) > 0){ badge.style.display=''; }
+  else { badge.style.display='none'; }
+}
+
 // Carte « surprise festive » sur l'accueil (1er déc, 25 déc, 1er janv) : cadeau
 // Kora à réclamer + pop-up une fois par événement. Piloté serveur, zéro impact
 // sur le moteur/classement.
@@ -12776,6 +12909,7 @@ async function renderVmatch(){
   // Le bandeau Ligue est désormais dans l'onglet « Ligue » ; sur l'accueil on ne
   // rafraîchit que l'encart d'incitation qui y renvoie.
   try { updateLeagueTodo(); } catch(e){}
+  try { updateWheelBadge(); } catch(e){}
   try { renderSeriesPanel(opponents, winOpen); } catch(e){}
   try { renderTourneyPanel(winOpen); } catch(e){}
   try { renderAmbushPanel(winOpen); } catch(e){}
