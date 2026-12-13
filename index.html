@@ -13887,10 +13887,16 @@ async function renderLeagueMyMatches(leagueId, host){
   const rows = await api.leagueMyMatches(leagueId);
   if(rows && rows.__error){ host.innerHTML=`<div class="empty" style="padding:10px">${rows.__error}</div>`; return; }
   if(!rows.length){ host.innerHTML='<div class="empty" style="padding:10px">Aucune rencontre pour toi dans cette ligue.</div>'; return; }
+  // Badge Aller / Retour (ou rien si ligue en aller simple).
+  const legBadge = (m)=>{
+    if(!m.leg || m.leg==='simple') return '';
+    const isAller = m.leg==='aller';
+    return `<span style="font-size:.6rem;text-transform:uppercase;letter-spacing:.04em;font-weight:800;padding:1px 6px;border-radius:5px;margin-left:6px;background:${isAller?'rgba(74,222,128,.14)':'rgba(245,197,66,.14)'};color:${isAller?'#4ade80':'var(--transfer)'};border:1px solid ${isAller?'rgba(74,222,128,.4)':'rgba(245,197,66,.4)'}">${isAller?'Aller':'Retour'}</span>`;
+  };
   const line = (m)=>{
     if(!m.played){
       return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--pitch);border:1px solid var(--line);border-radius:8px;padding:7px 10px">
-        <span style="font-size:.84rem">vs <b>${vmEsc(m.opponent_team)}</b> <span style="color:var(--muted);font-size:.74rem">· ${m.i_am_home?'à domicile':'à l\'extérieur'}</span></span>
+        <span style="font-size:.84rem">vs <b>${vmEsc(m.opponent_team)}</b> <span style="color:var(--muted);font-size:.74rem">· ${m.i_am_home?'à domicile':'à l\'extérieur'}</span>${legBadge(m)}</span>
         <button data-lgplay="${m.match_id}" class="bid-btn" style="width:auto;margin:0;padding:6px 14px;font-size:.8rem">▶️ Jouer</button>
       </div>`;
     }
@@ -13898,7 +13904,7 @@ async function renderLeagueMyMatches(leagueId, host){
     const col = win?'#4ade80':(draw?'var(--muted)':'#e0574a');
     const tag = win?'Victoire':(draw?'Nul':'Défaite');
     return `<button data-lgmatch="${m.match_id}" style="display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;background:var(--pitch);border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer;color:var(--chalk);font-size:.84rem;text-align:left">
-      <span>vs <b>${vmEsc(m.opponent_team)}</b> <span style="color:${col};font-size:.74rem">· ${tag}</span></span>
+      <span>vs <b>${vmEsc(m.opponent_team)}</b> <span style="color:${col};font-size:.74rem">· ${tag}</span>${legBadge(m)}</span>
       <span style="display:flex;align-items:center;gap:8px"><b style="font-family:'Chakra Petch','Saira',monospace;color:#ffe6a0">${m.my_goals} – ${m.opp_goals}</b><span style="color:var(--transfer)">›</span></span>
     </button>`;
   };
