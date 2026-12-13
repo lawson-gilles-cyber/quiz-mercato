@@ -1318,6 +1318,11 @@
     <div id="homeBounty" style="display:none;margin-top:18px"></div>
     <!-- Bilan de prime personnel (transparence : V/N/D, virement, Koras) -->
     <div id="homeBountyReport" style="display:none;margin-top:12px"></div>
+    <!-- Historique public des primes (palmarès + virements), dépliable -->
+    <div id="homeBountyHistWrap" style="display:none;margin-top:10px">
+      <button id="homeBountyHistBtn" style="width:100%;padding:9px;border-radius:9px;border:1px solid var(--line);background:var(--pitch);color:var(--muted);font-size:.82rem;cursor:pointer;font-weight:700">🏹 Historique des primes</button>
+      <div id="homeBountyHistBox"></div>
+    </div>
     <!-- Surprise festive du jour (1er déc, 25 déc, 1er janv) -->
     <div id="homeFestive" style="display:none;margin-top:18px"></div>
     <!-- Mission du jour (engagement quotidien, récompense Koras) -->
@@ -9445,6 +9450,23 @@ async function renderHomeBounty(){
       </div>
     </div>`;
   try { await renderBountyReport(); } catch(e){ const r=$('homeBountyReport'); if(r) r.style.display='none'; }
+  try { await setupHomeBountyHistory(); } catch(e){ const w=$('homeBountyHistWrap'); if(w) w.style.display='none'; }
+}
+
+// Affiche le bouton « Historique des primes » sur l'accueil s'il existe au
+// moins une prime terminée. Dépliable, rendu partagé avec « Mes Koras ».
+async function setupHomeBountyHistory(){
+  const wrap = $('homeBountyHistWrap'); if(!wrap) return;
+  if(!ME){ wrap.style.display='none'; return; }
+  let rows=null; try { rows = await api.bountyPayoutsHistory(1); } catch(e){ rows=null; }
+  if(!rows || rows.__error || !rows.length){ wrap.style.display='none'; return; }
+  wrap.style.display='';
+  const btn = $('homeBountyHistBtn'), box = $('homeBountyHistBox');
+  if(btn && box) btn.onclick = async ()=>{
+    if(box.dataset.open==='1'){ box.innerHTML=''; box.dataset.open='0'; return; }
+    box.dataset.open='1';
+    await renderBountyHistoryInto(box);
+  };
 }
 
 // Encart « Mon bilan de prime » (transparence) : V/N/D contre la cible,
@@ -9505,6 +9527,40 @@ async function renderBountyReport(){
         </div>
       </div>
     </div>`;
+}
+
+// Historique public des primes (db/425) : palmarès de chaque prime passée
+// + qui a touché combien. Rendu partagé (accueil + Mes Koras).
+async function renderBountyHistoryInto(box){
+  if(!box) return;
+  box.innerHTML='<div class="hint" style="padding:8px">Chargement de l\'historique des primes…</div>';
+  let rows=null; try { rows = await api.bountyPayoutsHistory(10); } catch(e){ rows=null; }
+  if(!rows || rows.__error){ box.innerHTML=`<div class="hint" style="padding:8px">${(rows&&rows.__error)||'Historique indisponible.'}</div>`; return; }
+  if(!rows.length){ box.innerHTML='<div class="hint" style="padding:8px">Aucune prime terminée pour l\'instant.</div>'; return; }
+  const fmtDate = s => { const d=new Date(s); return d.toLocaleDateString('fr-FR',{day:'numeric',month:'short'}); };
+  box.innerHTML = `<div style="margin-top:10px;border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:12px;max-height:420px;overflow:auto">${rows.map(p=>{
+    const pay = (p.payouts||[]).filter(x=>(x.total||0)>0);
+    const lignes = pay.map(x=>{
+      const estCible = x.equipe===p.target_name;
+      return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:.78rem;padding:3px 0">
+        <span>${estCible?'🛡️':'🏹'} ${vmEsc(x.equipe)}${estCible?' <span style="color:var(--muted);font-size:.68rem">(cible)</span>':''}</span>
+        <b style="color:#4ade80;font-family:'Saira',monospace;white-space:nowrap">+${x.total} 🪙</b>
+      </div>`;
+    }).join('');
+    return `<div style="background:var(--pitch);border:1px solid var(--line);border-radius:10px;padding:11px 13px">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+        <span style="display:inline-flex">${ic('target',18,'var(--transfer)')}</span>
+        <b style="font-size:.9rem">Prime sur ${vmEsc(p.target_name)}</b>
+        <span style="margin-left:auto;font-size:.68rem;color:var(--muted)">${fmtDate(p.started_at)} → ${fmtDate(p.ended_at)}</span>
+      </div>
+      <div style="font-size:.74rem;color:var(--muted);margin-bottom:8px">
+        🏆 Meilleur chasseur : <b style="color:var(--chalk)">${vmEsc(p.best_hunter_name||'—')}</b>${p.best_hunter_wins?` (${p.best_hunter_wins} V)`:''}
+        · ${p.total_defenses||0} défense${(p.total_defenses||0)>1?'s':''} · ${p.total_hunters||0} chasseur${(p.total_hunters||0)>1?'s':''}
+      </div>
+      <div style="font-size:.64rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:700;margin-bottom:3px">Virements</div>
+      ${lignes || '<div style="font-size:.76rem;color:var(--muted)">Aucun virement enregistré.</div>'}
+    </div>`;
+  }).join('')}</div>`;
 }
 
 // Carte « surprise festive » sur l'accueil (1er déc, 25 déc, 1er janv) : cadeau
@@ -12511,6 +12567,7 @@ async function renderVmatch(){
           <button id="vmKoraBlack" title="Marché noir" style="background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:6px 10px;font-size:.78rem;cursor:pointer">🕶️ Marché noir</button>
           <button id="vmKoraDash" title="Tableau de bord Koras" style="background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:6px 10px;font-size:.78rem;cursor:pointer">📊 Mes Koras</button>
           <button id="vmKoraStatement" title="Relevé" style="background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:6px 10px;font-size:.78rem;cursor:pointer">📜 Relevé</button>
+          <button id="vmBountyHist" title="Historique des primes" style="background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:6px 10px;font-size:.78rem;cursor:pointer">🏹 Primes</button>
           <button id="vmKoraShop" title="Boutique" style="background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:6px 10px;font-size:.78rem;cursor:pointer">🛒 Boutique</button>
         </div>
       </div>
@@ -12531,6 +12588,7 @@ async function renderVmatch(){
       <div id="vmKoraPotsBox"></div>
       <div id="vmKoraDashBox"></div>
       <div id="vmKoraStatementBox"></div>
+      <div id="vmBountyHistBox"></div>
       <div id="vmKoraRichBox"></div>
     </div>`;
   }
@@ -12859,6 +12917,13 @@ async function renderVmatch(){
     </div>`;
   };
 
+  const bh = $('vmBountyHist');
+  if(bh) bh.onclick = async ()=>{
+    const box = $('vmBountyHistBox'); if(!box) return;
+    if(box.dataset.open==='1'){ box.innerHTML=''; box.dataset.open='0'; return; }
+    box.dataset.open='1';
+    await renderBountyHistoryInto(box);
+  };
   const ks = $('vmKoraStatement');
   if(ks) ks.onclick = async ()=>{
     const box = $('vmKoraStatementBox'); if(!box) return;

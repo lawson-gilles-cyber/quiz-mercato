@@ -2598,6 +2598,12 @@ export async function bountyMyReport() {
   if (error) return { __error: error.message };
   return data ?? null;
 }
+// Historique public des primes (db/425) : palmarès + virements par manager.
+export async function bountyPayoutsHistory(limit = 10) {
+  const { data, error } = await sb.rpc('qm_bounty_payouts_history', { p_limit: limit });
+  if (error) return { __error: error.message };
+  return Array.isArray(data) ? data : (data ?? []);
+}
 // Réglages de prime de la cible (db/421) : lire mon onze + tactique de prime.
 export async function bountyMySetup() {
   const { data, error } = await sb.rpc('qm_bounty_my_setup');
