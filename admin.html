@@ -1033,8 +1033,12 @@
 
     <!-- Méthode « par match » (recommandée) -->
     <div id="notePanelMatch">
-      <div style="margin-bottom:10px"><label>Match de la journée</label>
-        <select id="noteMatchSel" style="min-width:240px"><option value="">— Choisir un match —</option></select></div>
+      <div style="margin-bottom:10px;display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
+        <div><label>Match de la journée</label>
+          <select id="noteMatchSel" style="min-width:240px"><option value="">— Choisir un match —</option></select></div>
+        <div><label>Équipe du manager</label>
+          <select id="noteMatchFilterTeam" style="min-width:170px" title="N'afficher que les joueurs d'une équipe de manager"><option value="">Toutes équipes</option></select></div>
+      </div>
       <div id="noteMatchGrid" style="max-height:460px;overflow:auto;border:1px solid var(--line);border-radius:10px"></div>
       <p class="hint" style="font-size:.76rem;margin-top:6px">Seuls les joueurs des deux clubs du match s'affichent (domicile d'abord). Même saisie clavier : note + <b>Entrée</b>. Si un joueur manque, son club n'est peut-être pas relié à une équipe → onglet « Clubs ↔ équipes ».</p>
     </div>
@@ -5003,7 +5007,7 @@ if($('btnPrefillPrev')) $('btnPrefillPrev').onclick = async ()=>{
   const lbl = prev[0] && prev[0].prev_label ? prev[0].prev_label : 'J-1';
   if(cnt) cnt.innerHTML = `<span style="color:#f0b429">${filled} suggestion(s) depuis ${lbl}</span> — en jaune, non enregistrées. Appuie sur <b>Entrée</b> sur chacune pour valider (ou corrige).`;
 };
-if($('noteMatchday')) $('noteMatchday').onchange = ()=>{ renderNoteGrid(); loadMatchSelector(); refreshNoteScoreInfo(); };
+if($('noteMatchday')) $('noteMatchday').onchange = ()=>{ _matchTeamOptsMd=null; renderNoteGrid(); loadMatchSelector(); refreshNoteScoreInfo(); noteMatchFillTeams(); };
 async function refreshNoteScoreInfo(){
   const el = $('noteScoreInfo'); if(!el) return;
   const mdId = $('noteMatchday') ? $('noteMatchday').value : '';
@@ -5149,24 +5153,71 @@ async function loadMatchSelector(){
   } catch(e){ $('noteMatchGrid').innerHTML = '<p class="hint" style="padding:12px">Passe le script 229 (saisie par match) pour activer cette vue.</p>'; }
 }
 let _matchGridData = [];
+let _matchOwnerMap = null;         // player_id → {owner_team, owner_name}, chargé une fois.
+let _matchTeamOptsMd = null;       // journée pour laquelle le sélecteur d'équipes est peuplé.
+
+// Peuple le sélecteur « Équipe du manager » avec TOUTES les équipes de la journée
+// (indépendamment du match), pour que le filtre marche même sans match choisi.
+async function noteMatchFillTeams(){
+  const teamSel = $('noteMatchFilterTeam'); if(!teamSel) return;
+  const mdId = $('noteMatchday') ? $('noteMatchday').value : '';
+  if(!mdId){ teamSel.innerHTML = '<option value="">Toutes équipes</option>'; return; }
+  if(_matchTeamOptsMd === mdId && teamSel.options.length>1) return;  // déjà peuplé
+  let rows = [];
+  try { rows = await api.adminNotesGrid(mdId); } catch(e){ rows = []; }
+  const esc = s => String(s==null?'':s).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+  const teams = [...new Set((rows||[]).map(r=>r.owner_team).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fr'));
+  const cur = teamSel.value;
+  teamSel.innerHTML = '<option value="">Toutes équipes</option>' + teams.map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join('');
+  if(teams.includes(cur)) teamSel.value = cur;
+  _matchTeamOptsMd = mdId;
+}
+
 async function renderMatchNoteGrid(){
   const grid = $('noteMatchGrid'); if(!grid) return;
-  const pid = $('noteMatchSel').value;
-  if(!pid){ grid.innerHTML = '<p class="hint" style="padding:12px">Choisis un match.</p>'; return; }
-  let rows;
-  try { rows = await api.adminMatchNotesGrid(pid); }
-  catch(e){ grid.innerHTML = '<p class="hint" style="padding:12px">Erreur de chargement.</p>'; return; }
-  _matchGridData = rows;
   const esc = s => String(s==null?'':s).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
-  if(!rows.length){ grid.innerHTML = '<p class="hint" style="padding:12px">Aucun joueur relié à ces deux clubs. Vérifie l\'onglet « Clubs ↔ équipes ».</p>'; return; }
+  const pid = $('noteMatchSel') ? $('noteMatchSel').value : '';
+  const teamSel = $('noteMatchFilterTeam');
+  const fTeam = teamSel ? teamSel.value : '';
+
+  // S'assure que le sélecteur d'équipes couvre toute la journée.
+  await noteMatchFillTeams();
+
+  let rows, groupByClub = true;
+
+  if(!pid && fTeam){
+    // --- MODE « équipe sur toute la journée » : pas de match choisi, une équipe choisie.
+    let all = [];
+    const mdId = $('noteMatchday') ? $('noteMatchday').value : '';
+    try { all = await api.adminNotesGrid(mdId); } catch(e){ all = []; }
+    rows = (all||[]).filter(r=>r.owner_team===fTeam)
+      .map(r=>({ player_id:r.player_id, name:r.name, first_name:r.first_name,
+                 team:r.club, note:r.note, _ownerTeam:r.owner_team }));
+    groupByClub = false;  // on regroupe plutôt par club réel, mais tous appartiennent à l'équipe filtrée
+    if(!rows.length){ grid.innerHTML = '<p class="hint" style="padding:12px">Aucun joueur de cette équipe sur cette journée.</p>'; return; }
+  } else {
+    // --- MODE « par match » classique.
+    if(!pid){ grid.innerHTML = '<p class="hint" style="padding:12px">Choisis un match, ou sélectionne une équipe pour voir tous ses joueurs de la journée.</p>'; return; }
+    try { rows = await api.adminMatchNotesGrid(pid); }
+    catch(e){ grid.innerHTML = '<p class="hint" style="padding:12px">Erreur de chargement.</p>'; return; }
+    if(_matchOwnerMap===null){ try { _matchOwnerMap = await api.playerOwnerMap(); } catch(e){ _matchOwnerMap = {}; } }
+    rows.forEach(r=>{ const o = _matchOwnerMap[r.player_id]; r._ownerTeam = o ? o.owner_team : null; });
+    if(!rows.length){ grid.innerHTML = '<p class="hint" style="padding:12px">Aucun joueur relié à ces deux clubs. Vérifie l\'onglet « Clubs ↔ équipes ».</p>'; return; }
+    // Filtre éventuel par équipe dans le match choisi.
+    if(fTeam){ rows = rows.filter(r=>r._ownerTeam===fTeam); if(!rows.length){ grid.innerHTML = '<p class="hint" style="padding:12px">Aucun joueur de cette équipe dans ce match.</p>'; return; } }
+  }
+
+  _matchGridData = rows;
   let html = '<table style="width:100%;border-collapse:collapse;font-size:.85rem">';
   let lastTeam = '';
   rows.forEach(r=>{
-    if(r.team!==lastTeam){ html += `<tr><td colspan="2" style="padding:6px 10px;background:var(--pitch);font-weight:700;font-size:.78rem">${esc(r.team)}</td></tr>`; lastTeam=r.team; }
+    const header = r.team || '—';
+    if(header!==lastTeam){ html += `<tr><td colspan="2" style="padding:6px 10px;background:var(--pitch);font-weight:700;font-size:.78rem">${esc(header)}</td></tr>`; lastTeam=header; }
     const nameDisp = esc((r.first_name?r.first_name+' ':'')+(r.name||''));
+    const ownerTag = (!fTeam && r._ownerTeam) ? ` <span style="color:var(--muted);font-size:.72rem">· ${esc(r._ownerTeam)}</span>` : '';
     const val = r.note!=null ? r.note : '';
     html += `<tr style="border-top:1px solid var(--line)">
-      <td style="padding:6px 10px">${nameDisp}</td>
+      <td style="padding:6px 10px">${nameDisp}${ownerTag}</td>
       <td style="padding:6px 10px;text-align:right;white-space:nowrap">
         <input type="number" min="0" max="10" step="0.1" inputmode="decimal" data-mnote="${r.player_id}" value="${val}" style="width:64px;padding:5px;text-align:center" placeholder="—">
       </td></tr>`;
@@ -5187,6 +5238,7 @@ async function renderMatchNoteGrid(){
   grid.addEventListener('blur', (e)=>{ if(e.target.matches('input[data-mnote]')) save(e.target); }, true);
 })();
 if($('noteMatchSel')) $('noteMatchSel').onchange = renderMatchNoteGrid;
+if($('noteMatchFilterTeam')) $('noteMatchFilterTeam').onchange = renderMatchNoteGrid;
 
 // --- Mapping club ↔ équipe ---
 let _teamOptions = [];

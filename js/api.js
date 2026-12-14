@@ -728,6 +728,21 @@ export async function ownedPlayers() {
   const { data } = await sb.rpc('qm_owned_players');
   return data ?? [];
 }
+// Carte joueur → équipe/manager propriétaire (pour filtrer les notes par équipe).
+// Deux requêtes simples (pas de dépendance au nom de la contrainte FK).
+export async function playerOwnerMap() {
+  const { data: players, error: e1 } = await sb
+    .from('qm_players').select('id, owner_id').not('owner_id', 'is', null);
+  if (e1) return {};
+  const { data: mgrs, error: e2 } = await sb
+    .from('qm_managers').select('id, team_name, display_name');
+  if (e2) return {};
+  const byMgr = {};
+  (mgrs || []).forEach(m => { byMgr[m.id] = { owner_team: m.team_name || m.display_name, owner_name: m.display_name }; });
+  const map = {};
+  (players || []).forEach(p => { if (byMgr[p.owner_id]) map[p.id] = byMgr[p.owner_id]; });
+  return map;
+}
 export async function adminRecordPerformance(perf) {
   return sb.rpc('qm_admin_record_performance', {
     p_player_id: perf.player_id, p_matchday: perf.matchday, p_minutes: perf.minutes,
