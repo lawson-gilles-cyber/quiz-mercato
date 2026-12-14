@@ -1763,6 +1763,18 @@ export async function playersRecentForm(playerIds, last = 3) {
   if (error) return [];
   return data ?? [];
 }
+// Statistiques d'équipe moyennes en matchs virtuels (db/435).
+export async function vmatchTeamAverages(managerId, days = 0) {
+  const { data, error } = await sb.rpc('qm_vmatch_team_averages', { p_manager: managerId, p_days: days });
+  if (error) return { __error: error.message };
+  return data ?? null;
+}
+// Mon dernier onze virtuel joué (db/435) : pour le rejouer en 1 clic.
+export async function vmatchMyLastEleven() {
+  const { data, error } = await sb.rpc('qm_vmatch_my_last_eleven');
+  if (error) return null;
+  return data ?? null;
+}
 // Détail des compos : 11 titulaires + 3 remplaçants + reste de l'effectif (grisé), avec notes.
 export async function adminLineupDetail(matchdayId) {
   const { data } = await sb.rpc('qm_admin_lineup_detail', { p_matchday_id: matchdayId });
