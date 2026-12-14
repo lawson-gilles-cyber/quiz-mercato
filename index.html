@@ -9760,7 +9760,7 @@ async function renderVmHistoryInner(){
   if(!VMH_LIST){
     try { VMH_LIST = await api.listManagers(); } catch(e){ VMH_LIST = []; }
   }
-  const mgrs = (VMH_LIST||[]).filter(m=>m && m.id && !m.is_admin).slice().sort((a,b)=>
+  const mgrs = (VMH_LIST||[]).filter(m=>m && m.id && !m.is_admin && !m.is_coach).slice().sort((a,b)=>
     (a.team_name||a.display_name||'').localeCompare(b.team_name||b.display_name||''));
   // Manager par défaut = moi.
   if(!VMH_MGR && ME) VMH_MGR = ME.id;
