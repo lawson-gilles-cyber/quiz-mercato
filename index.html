@@ -9762,6 +9762,13 @@ async function renderVmHistoryInner(){
   }
   const mgrs = (VMH_LIST||[]).filter(m=>m && m.id && !m.is_admin && !m.is_coach).slice().sort((a,b)=>
     (a.team_name||a.display_name||'').localeCompare(b.team_name||b.display_name||''));
+  // Désambiguïsation : si un nom d'équipe apparaît plusieurs fois, on ajoute le pseudo.
+  const nameCount = {};
+  mgrs.forEach(m=>{ const n=(m.team_name||m.display_name||''); nameCount[n]=(nameCount[n]||0)+1; });
+  const mgrLabel = m => {
+    const n = m.team_name||m.display_name||'';
+    return (nameCount[n]>1 && m.display_name && m.display_name!==n) ? `${n} (${m.display_name})` : n;
+  };
   // Manager par défaut = moi.
   if(!VMH_MGR && ME) VMH_MGR = ME.id;
   if(!VMH_MGR && mgrs.length) VMH_MGR = mgrs[0].id;
@@ -9778,7 +9785,7 @@ async function renderVmHistoryInner(){
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <label style="font-size:.78rem;color:var(--muted)">Manager :</label>
         <select id="vmhMgr" style="flex:1;min-width:160px;background:var(--pitch);color:var(--chalk);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:.85rem">
-          ${mgrs.map(m=>`<option value="${m.id}" ${m.id===VMH_MGR?'selected':''}>${vmEsc(m.team_name||m.display_name)}</option>`).join('')}
+          ${mgrs.map(m=>`<option value="${m.id}" ${m.id===VMH_MGR?'selected':''}>${vmEsc(mgrLabel(m))}</option>`).join('')}
         </select>
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -9787,7 +9794,7 @@ async function renderVmHistoryInner(){
         <select id="vmhDays" style="background:var(--pitch);color:var(--chalk);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:.78rem">${daysOpts.map(([v,l])=>`<option value="${v}" ${VMH_FILT.days===v?'selected':''}>${l}</option>`).join('')}</select>
         <select id="vmhOpp" style="flex:1;min-width:130px;background:var(--pitch);color:var(--chalk);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:.78rem">
           <option value="">Tous adversaires</option>
-          ${mgrs.filter(m=>m.id!==VMH_MGR).map(m=>`<option value="${m.id}" ${VMH_FILT.opponent===m.id?'selected':''}>vs ${vmEsc(m.team_name||m.display_name)}</option>`).join('')}
+          ${mgrs.filter(m=>m.id!==VMH_MGR).map(m=>`<option value="${m.id}" ${VMH_FILT.opponent===m.id?'selected':''}>vs ${vmEsc(mgrLabel(m))}</option>`).join('')}
         </select>
       </div>
     </div>
