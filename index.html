@@ -9829,20 +9829,19 @@ async function renderVmHistory(){
 async function renderVmMonth(){
   const host = $('vmhMonthBody'); if(!host) return;
   host.innerHTML = '<div class="empty" style="padding:12px">Chargement…</div>';
-  let rows=null, title=null;
-  try { [rows, title] = await Promise.all([api.vmatchLeaderboardMonth(), api.vmatchEloMonthTitle().catch(()=>null)]); }
+  let rows=null, champ=null;
+  try { [rows, champ] = await Promise.all([api.vmatchLeaderboardMonth(), api.vmatchLastMonthChampion().catch(()=>null)]); }
   catch(e){ rows=null; }
   if(!rows || rows.__error){ host.innerHTML=`<div class="empty" style="padding:12px">${(rows&&rows.__error)||'Classement mensuel indisponible.'}</div>`; return; }
   const myName = (ME && (ME.team_name||ME.display_name)) || '';
   const moisLabel = new Date().toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
-  // Bandeau champion du mois (titre ELO existant).
+  // Bandeau champion du mois PRÉCÉDENT (figé par le cron db/437).
   let champHtml = '';
-  if(title && (title.champion || title.title || title.name)){
-    const champ = title.champion || title.name || '';
+  if(champ && champ.champion){
     champHtml = `<div style="background:linear-gradient(135deg,rgba(245,197,66,.15),transparent);border:1px solid rgba(245,197,66,.4);border-radius:12px;padding:12px 14px;margin-bottom:14px;display:flex;align-items:center;gap:10px">
       <span style="font-size:1.6rem">👑</span>
-      <div><div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700">Champion du mois</div>
-      <div style="font-weight:800;font-size:1rem">${vmEsc(champ)}</div></div>
+      <div><div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700">Champion du mois${champ.month?' · '+vmEsc(champ.month):''}</div>
+      <div style="font-weight:800;font-size:1rem">${vmEsc(champ.champion)}${champ.wins?` <span style="color:var(--muted);font-size:.8rem">(${champ.wins} V)</span>`:''}</div></div>
     </div>`;
   }
   if(!rows.length){ host.innerHTML = champHtml + `<div class="empty" style="padding:12px">Aucun match virtuel joué en ${moisLabel}.</div>`; return; }

@@ -1787,6 +1787,12 @@ export async function vmatchDailyOpponent() {
   if (error) return null;
   return data ?? null;
 }
+// Champion du mois figé (db/437).
+export async function vmatchLastMonthChampion() {
+  const { data, error } = await sb.rpc('qm_vmatch_last_month_champion');
+  if (error) return null;
+  return data ?? null;
+}
 // Détail des compos : 11 titulaires + 3 remplaçants + reste de l'effectif (grisé), avec notes.
 export async function adminLineupDetail(matchdayId) {
   const { data } = await sb.rpc('qm_admin_lineup_detail', { p_matchday_id: matchdayId });
