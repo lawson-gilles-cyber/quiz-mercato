@@ -2610,6 +2610,25 @@ export async function wheelSpin() {
   if (error) return { __error: error.message };
   return data ?? null;
 }
+// Historique personnel de la roue (db/430).
+export async function wheelHistory(limit = 30) {
+  const { data, error } = await sb.rpc('qm_wheel_history', { p_limit: limit });
+  if (error) return { __error: error.message };
+  return data ?? null;
+}
+// Historique des matchs virtuels d'un manager (db/431), filtrable, visible par tous.
+export async function vmatchHistory(managerId, opts = {}) {
+  const { data, error } = await sb.rpc('qm_vmatch_history', {
+    p_manager: managerId,
+    p_type: opts.type || 'all',
+    p_outcome: opts.outcome || 'all',
+    p_opponent: opts.opponent || null,
+    p_days: opts.days || 0,
+    p_limit: opts.limit || 100
+  });
+  if (error) return { __error: error.message };
+  return data ?? null;
+}
 // Historique public des primes (db/425) : palmarès + virements par manager.
 export async function bountyPayoutsHistory(limit = 10) {
   const { data, error } = await sb.rpc('qm_bounty_payouts_history', { p_limit: limit });

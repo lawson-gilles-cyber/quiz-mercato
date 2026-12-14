@@ -1130,6 +1130,7 @@
         <button data-v="league" data-ic="trophy">Ligue de la semaine <span id="leagueMenuBadge" style="display:none;background:var(--live);color:#fff;font-size:.66rem;font-weight:800;padding:1px 7px;border-radius:9px;margin-left:4px"></span></button>
         <button data-v="rank" data-ic="trophy">Classement</button>
         <button data-v="vmatch" data-ic="target">Matchs virtuels</button>
+        <button data-v="vmhistory" data-ic="chart">📊 Historique des matchs</button>
         <button data-v="wheel" data-ic="gift">🎡 Roue de la fortune <span id="wheelMenuBadge" style="display:none;background:#4ade80;color:#06240f;font-size:.66rem;font-weight:800;padding:1px 7px;border-radius:9px;margin-left:4px">tour gratuit</span></button>
         <button data-v="vtournament" data-ic="trophy">Tournois</button>
         <button data-v="galerie" data-ic="image">Galerie</button>
@@ -1813,6 +1814,14 @@
     <p style="color:var(--muted);max-width:640px;margin-bottom:14px">Tous les inscrits s'affrontent. <b>Tu joues tes rencontres toi-même</b> : clique « ▶️ Jouer » sur chacune, avant la clôture dimanche 20h. Les matchs non joués ne comptent pas.</p>
     <div id="leagueCompteursBox"></div>
     <div id="leagueBanner" style="margin-bottom:14px"></div>
+  </section>
+
+  <!-- HISTORIQUE DES MATCHS VIRTUELS (filtrable, tous managers) -->
+  <section class="view" id="vmhistory">
+    <div class="eyebrow">Palmarès virtuel · consultable pour tous</div>
+    <h1>Historique des <em>matchs</em></h1>
+    <p style="color:var(--muted);max-width:640px;margin-bottom:14px">Tous les matchs virtuels joués par un manager : défis, prime, séries et rachats. Choisis un manager, filtre, et découvre ses statistiques.</p>
+    <div id="vmhistoryBody"><div class="empty">Chargement…</div></div>
   </section>
 
   <!-- ROUE DE LA FORTUNE (bouton dédié) -->
@@ -2860,7 +2869,7 @@ function goView(v){
              rank:renderRank, feed:renderFeed, home:renderHome, lineup:renderLineup, auctions:renderAuctions,
              rules:renderLiveRules, chat:renderChat, messages:renderMessages, managers:renderManagers, pronos:renderPronos, calendar:renderCalendar, achievements:renderAchievements, gazette:renderGazette, polls:renderPolls, mystats:renderMyStats, draft:renderDraft, faq:renderFaq, records:renderRecords, alerts:renderAlerts, scouts:renderScouts, palmares:renderPalmares, galerie:renderGalerie, vmatch:renderVmatch, tactics:renderTactics, vtournament:renderVtournament,
              league:()=>{ renderLeagueBanner(); fillCompteursBox('leagueCompteursBox'); },
-             wheel:renderWheel};
+             wheel:renderWheel, vmhistory:renderVmHistory};
   if(R[v]) R[v]();
   if(v==='auctions' && typeof clearAuctionPulse==='function') clearAuctionPulse();
   if(v==='lineup' && typeof setLineupPulse==='function') setLineupPulse(false);
@@ -9633,10 +9642,152 @@ async function renderWheel(){
       <button id="wheelSpinBtn" ${btnOn?'':'disabled'} class="bid-btn" style="width:auto;min-width:220px;padding:12px 24px;font-size:1rem;font-weight:800;${btnOn?'':'opacity:.5;cursor:not-allowed'}">${btnLabel}</button>
       <div id="wheelResult" style="min-height:48px;text-align:center;font-size:.95rem"></div>
       <div style="font-size:.72rem;color:var(--muted);text-align:center;max-width:340px">Solde : <b style="color:var(--transfer)">${st.balance||0} 🪙</b> · Le tirage est aléatoire et effectué côté serveur. Bonne chance !</div>
+      <button id="wheelHistBtn" style="margin-top:4px;background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:7px 16px;font-size:.8rem;cursor:pointer;font-weight:700">📜 Mon historique de tours</button>
+      <div id="wheelHistBox" style="width:100%"></div>
     </div>`;
 
   const btn = $('wheelSpinBtn');
   if(btn && btnOn) btn.onclick = ()=>spinWheel(n, seg);
+  const hb = $('wheelHistBtn');
+  if(hb) hb.onclick = async ()=>{
+    const box = $('wheelHistBox'); if(!box) return;
+    if(box.dataset.open==='1'){ box.innerHTML=''; box.dataset.open='0'; return; }
+    box.dataset.open='1';
+    await renderWheelHistory(box);
+  };
+}
+
+// === HISTORIQUE DES MATCHS VIRTUELS (db/431) ===============================
+let VMH_MGR = null, VMH_LIST = null;
+let VMH_FILT = { type:'all', outcome:'all', opponent:null, days:0 };
+
+async function renderVmHistory(){
+  const host = $('vmhistoryBody'); if(!host) return;
+  // Charger la liste des managers une fois.
+  if(!VMH_LIST){
+    try { VMH_LIST = await api.listManagers(); } catch(e){ VMH_LIST = []; }
+  }
+  const mgrs = (VMH_LIST||[]).filter(m=>m && m.id && !m.is_admin).slice().sort((a,b)=>
+    (a.team_name||a.display_name||'').localeCompare(b.team_name||b.display_name||''));
+  // Manager par défaut = moi.
+  if(!VMH_MGR && ME) VMH_MGR = ME.id;
+  if(!VMH_MGR && mgrs.length) VMH_MGR = mgrs[0].id;
+
+  const mgrName = id => { const m=mgrs.find(x=>x.id===id); return m?(m.team_name||m.display_name):'—'; };
+
+  // En-tête : sélecteur de manager + filtres.
+  const typeOpts = [['all','Tous'],['defi','⚔️ Défis'],['prime','🏹 Prime'],['serie','🏅 Séries'],['rachat','💰 Rachat']];
+  const outOpts  = [['all','Tous'],['win','Victoires'],['draw','Nuls'],['loss','Défaites']];
+  const daysOpts = [[0,'Tout'],[7,'7 jours'],[30,'30 jours']];
+
+  host.innerHTML = `
+    <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <label style="font-size:.78rem;color:var(--muted)">Manager :</label>
+        <select id="vmhMgr" style="flex:1;min-width:160px;background:var(--pitch);color:var(--chalk);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:.85rem">
+          ${mgrs.map(m=>`<option value="${m.id}" ${m.id===VMH_MGR?'selected':''}>${vmEsc(m.team_name||m.display_name)}</option>`).join('')}
+        </select>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <select id="vmhType" style="background:var(--pitch);color:var(--chalk);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:.78rem">${typeOpts.map(([v,l])=>`<option value="${v}" ${VMH_FILT.type===v?'selected':''}>${l}</option>`).join('')}</select>
+        <select id="vmhOut" style="background:var(--pitch);color:var(--chalk);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:.78rem">${outOpts.map(([v,l])=>`<option value="${v}" ${VMH_FILT.outcome===v?'selected':''}>${l}</option>`).join('')}</select>
+        <select id="vmhDays" style="background:var(--pitch);color:var(--chalk);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:.78rem">${daysOpts.map(([v,l])=>`<option value="${v}" ${VMH_FILT.days===v?'selected':''}>${l}</option>`).join('')}</select>
+        <select id="vmhOpp" style="flex:1;min-width:130px;background:var(--pitch);color:var(--chalk);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:.78rem">
+          <option value="">Tous adversaires</option>
+          ${mgrs.filter(m=>m.id!==VMH_MGR).map(m=>`<option value="${m.id}" ${VMH_FILT.opponent===m.id?'selected':''}>vs ${vmEsc(m.team_name||m.display_name)}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+    <div id="vmhResult"><div class="empty">Chargement…</div></div>`;
+
+  // Branche les filtres.
+  const reload = ()=>renderVmHistoryResult();
+  $('vmhMgr').onchange = e=>{ VMH_MGR = e.target.value; VMH_FILT.opponent=null; renderVmHistory(); };
+  $('vmhType').onchange = e=>{ VMH_FILT.type = e.target.value; reload(); };
+  $('vmhOut').onchange  = e=>{ VMH_FILT.outcome = e.target.value; reload(); };
+  $('vmhDays').onchange = e=>{ VMH_FILT.days = parseInt(e.target.value,10)||0; reload(); };
+  $('vmhOpp').onchange  = e=>{ VMH_FILT.opponent = e.target.value || null; reload(); };
+
+  await renderVmHistoryResult();
+}
+
+async function renderVmHistoryResult(){
+  const box = $('vmhResult'); if(!box) return;
+  box.innerHTML = '<div class="empty" style="padding:12px">Chargement…</div>';
+  let h=null; try { h = await api.vmatchHistory(VMH_MGR, VMH_FILT); } catch(e){ h=null; }
+  if(!h || h.__error){ box.innerHTML=`<div class="empty" style="padding:12px">${(h&&h.__error)||'Historique indisponible.'}</div>`; return; }
+  const s = h.stats||{};
+  const typeBadge = t => t==='prime'?'🏹':t==='serie'?'🏅':t==='rachat'?'💰':'⚔️';
+  const typeLabel = t => t==='prime'?'Prime':t==='serie'?'Série':t==='rachat'?'Rachat':'Défi';
+  const stat = (lbl,val,col)=>`<div style="flex:1;min-width:58px;text-align:center;background:var(--pitch);border:1px solid var(--line);border-radius:10px;padding:8px 4px">
+    <div style="font-family:'Saira Condensed','Oswald',sans-serif;font-weight:900;font-size:1.3rem;color:${col||'var(--chalk)'};line-height:1">${val}</div>
+    <div style="font-size:.62rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-top:3px">${lbl}</div></div>`;
+
+  // Forme : colorer chaque lettre.
+  const formeHtml = (s.forme||'').split('').map(c=>{
+    const col = c==='V'?'#4ade80':c==='N'?'var(--muted)':'#e0574a';
+    return `<span style="display:inline-flex;width:22px;height:22px;align-items:center;justify-content:center;border-radius:5px;background:${col};color:#06240f;font-weight:800;font-size:.72rem;margin-right:3px">${c}</span>`;
+  }).join('') || '<span style="color:var(--muted);font-size:.8rem">—</span>';
+
+  const rows = h.rows||[];
+  box.innerHTML = `
+    <div style="display:flex;gap:6px;margin-bottom:10px">
+      ${stat('Joués', s.played||0, 'var(--chalk)')}
+      ${stat('Victoires', s.wins||0, '#4ade80')}
+      ${stat('Nuls', s.draws||0, 'var(--muted)')}
+      ${stat('Défaites', s.losses||0, '#e0574a')}
+      ${stat('% Vict.', (s.win_pct||0)+'%', 'var(--transfer)')}
+    </div>
+    <div style="display:flex;gap:6px;margin-bottom:10px">
+      ${stat('Buts pour', s.gf||0, '#4ade80')}
+      ${stat('Buts contre', s.ga||0, '#e0574a')}
+      ${stat('Diff.', ((s.gf||0)-(s.ga||0)>0?'+':'')+((s.gf||0)-(s.ga||0)), 'var(--chalk)')}
+      ${stat('Meill. série', s.best_streak||0, 'var(--transfer)')}
+    </div>
+    <div style="background:var(--pitch);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:.8rem">
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><span style="color:var(--muted)">Forme (5 derniers)</span> ${formeHtml}</div>
+      ${s.favori?`<div style="color:var(--muted)">😎 Adversaire favori : <b style="color:#4ade80">${vmEsc(s.favori)}</b> (${s.favori_w||0} V)</div>`:''}
+      ${s.bete_noire?`<div style="color:var(--muted)">😤 Bête noire : <b style="color:#e0574a">${vmEsc(s.bete_noire)}</b> (${s.bete_noire_l||0} D)</div>`:''}
+    </div>
+    <div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:700;margin-bottom:6px">${rows.length} match${rows.length>1?'s':''}</div>
+    ${rows.length ? `<div style="border:1px solid var(--line);border-radius:10px;overflow:hidden">${rows.map(r=>{
+      const col = r.outcome==='win'?'#4ade80':(r.outcome==='draw'?'var(--muted)':'#e0574a');
+      const tag = r.outcome==='win'?'V':(r.outcome==='draw'?'N':'D');
+      const d = r.at?new Date(r.at):null;
+      const ds = d?d.toLocaleDateString('fr-FR',{day:'numeric',month:'short'}):'';
+      return `<div style="display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid var(--line);font-size:.82rem">
+        <span style="display:inline-flex;width:22px;height:22px;align-items:center;justify-content:center;border-radius:5px;background:${col};color:#06240f;font-weight:800;font-size:.72rem">${tag}</span>
+        <span style="flex:1">vs <b>${vmEsc(r.opponent)}</b> <span style="color:var(--muted);font-size:.7rem">${typeBadge(r.type)} ${typeLabel(r.type)}</span></span>
+        <b style="font-family:'Chakra Petch','Saira',monospace;color:#ffe6a0">${r.gf}–${r.ga}</b>
+        <span style="color:var(--muted);font-size:.68rem;white-space:nowrap">${ds}</span>
+      </div>`;
+    }).join('')}</div>` : '<div class="empty" style="padding:12px">Aucun match pour ces filtres.</div>'}`;
+}
+
+// Historique personnel de la roue : récap + liste des derniers tours.
+async function renderWheelHistory(box){
+  if(!box) return;
+  box.innerHTML='<div class="hint" style="padding:8px;text-align:center">Chargement…</div>';
+  let h=null; try { h = await api.wheelHistory(30); } catch(e){ h=null; }
+  if(!h || h.__error){ box.innerHTML=`<div class="hint" style="padding:8px">${(h&&h.__error)||'Historique indisponible.'}</div>`; return; }
+  const rows = h.rows||[];
+  const fmt = s => { const d=new Date(s); return d.toLocaleDateString('fr-FR',{day:'numeric',month:'short'})+' '+d.toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}); };
+  const recap = `<div style="display:flex;gap:6px;margin:10px 0;flex-wrap:wrap;justify-content:center">
+    <span style="background:var(--pitch);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:.74rem"><b>${h.total_spins||0}</b> tours</span>
+    <span style="background:var(--pitch);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:.74rem">🪙 <b style="color:#4ade80">${h.total_koras||0}</b> gagnés</span>
+    ${(h.total_pass||0)>0?`<span style="background:var(--pitch);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:.74rem">🎟️ <b>${h.total_pass}</b></span>`:''}
+    ${(h.total_joker||0)>0?`<span style="background:var(--pitch);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:.74rem">🃏 <b>${h.total_joker}</b></span>`:''}
+  </div>`;
+  if(!rows.length){ box.innerHTML = recap + '<div class="hint" style="padding:8px;text-align:center">Aucun tour joué pour l\'instant.</div>'; return; }
+  const ligne = r => {
+    const ic = r.kind==='kora'?'🪙':r.kind==='pass'?'🎟️':r.kind==='joker'?'🃏':'😅';
+    const gagne = r.kind!=='none';
+    return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line);font-size:.8rem">
+      <span>${ic} ${vmEsc(r.label)} ${r.paid?'<span style="color:var(--muted);font-size:.68rem">(payant)</span>':''}</span>
+      <span style="color:var(--muted);font-size:.72rem;white-space:nowrap">${fmt(r.at)}</span>
+    </div>`;
+  };
+  box.innerHTML = recap + `<div style="border:1px solid var(--line);border-radius:10px;overflow:hidden;max-height:300px;overflow-y:auto;margin-top:4px">${rows.map(ligne).join('')}</div>`;
 }
 
 async function spinWheel(n, seg){
