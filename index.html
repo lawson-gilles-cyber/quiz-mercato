@@ -8597,6 +8597,11 @@ async function saveLineup(mdId, teamArg){
   }
   // Leader : seulement s'il est bien dans les 11 titulaires.
   const leader = (LINEUP_LEADER && LINEUP_SELECTED.has(LINEUP_LEADER)) ? LINEUP_LEADER : null;
+  // Garde-fou : prévenir si aucun capitaine n'est désigné (= perte du bonus +1/+2/+3).
+  if(!leader){
+    const ok = confirm("⚠️ Tu n'as pas désigné de capitaine (brassard 🅒).\n\nLe capitaine rapporte un bonus de points s'il joue bien (jusqu'à +3). Sans lui, tu perds ce bonus.\n\nEnregistrer quand même sans capitaine ?");
+    if(!ok) return;  // le coach retourne choisir son capitaine
+  }
   const btn = $('btnSaveLineup');
   if(btn){ btn.disabled = true; btn.textContent = 'Enregistrement…'; }
   const { error } = await api.setLineup(mdId, Array.from(LINEUP_SELECTED), bench, teamArg, leader);
