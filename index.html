@@ -9657,12 +9657,56 @@ async function renderWheel(){
   };
 }
 
-// === HISTORIQUE DES MATCHS VIRTUELS (db/431) ===============================
-let VMH_MGR = null, VMH_LIST = null;
+// === HISTORIQUE DES MATCHS VIRTUELS (db/431/432) ===========================
+let VMH_MGR = null, VMH_LIST = null, VMH_MODE = 'hist';
 let VMH_FILT = { type:'all', outcome:'all', opponent:null, days:0 };
 
 async function renderVmHistory(){
   const host = $('vmhistoryBody'); if(!host) return;
+  // Barre d'onglets Historique / Classement.
+  const tabs = `<div style="display:flex;gap:6px;margin-bottom:14px">
+    <button id="vmhTabHist" style="flex:1;padding:9px;border-radius:9px;border:1px solid ${VMH_MODE==='hist'?'var(--transfer)':'var(--line)'};background:${VMH_MODE==='hist'?'var(--transfer)':'var(--pitch)'};color:${VMH_MODE==='hist'?'#1a1a1a':'var(--muted)'};font-weight:800;cursor:pointer;font-size:.84rem">📊 Historique</button>
+    <button id="vmhTabRank" style="flex:1;padding:9px;border-radius:9px;border:1px solid ${VMH_MODE==='rank'?'var(--transfer)':'var(--line)'};background:${VMH_MODE==='rank'?'var(--transfer)':'var(--pitch)'};color:${VMH_MODE==='rank'?'#1a1a1a':'var(--muted)'};font-weight:800;cursor:pointer;font-size:.84rem">🏆 Classement</button>
+  </div>`;
+  if(VMH_MODE==='rank'){
+    host.innerHTML = tabs + '<div id="vmhRankBody"><div class="empty">Chargement…</div></div>';
+    $('vmhTabHist').onclick=()=>{ VMH_MODE='hist'; renderVmHistory(); };
+    $('vmhTabRank').onclick=()=>{};
+    await renderVmLeaderboard();
+    return;
+  }
+  host.innerHTML = tabs + '<div id="vmhInner"></div>';
+  $('vmhTabHist').onclick=()=>{};
+  $('vmhTabRank').onclick=()=>{ VMH_MODE='rank'; renderVmHistory(); };
+  await renderVmHistoryInner();
+}
+
+async function renderVmLeaderboard(){
+  const host = $('vmhRankBody'); if(!host) return;
+  host.innerHTML='<div class="empty" style="padding:12px">Chargement du classement…</div>';
+  let rows=null; try { rows = await api.vmatchLeaderboard(0); } catch(e){ rows=null; }
+  if(!rows || rows.__error){ host.innerHTML=`<div class="empty" style="padding:12px">${(rows&&rows.__error)||'Classement indisponible.'}</div>`; return; }
+  if(!rows.length){ host.innerHTML='<div class="empty" style="padding:12px">Aucun match joué.</div>'; return; }
+  const med = i => i===0?'🥇':i===1?'🥈':i===2?'🥉':(i+1)+'.';
+  host.innerHTML = `
+    <div style="font-size:.72rem;color:var(--muted);margin-bottom:8px">Classement sur tous les matchs virtuels (défis, prime, séries, rachats) — trié par victoires.</div>
+    <div style="border:1px solid var(--line);border-radius:10px;overflow:hidden">
+      <div style="display:flex;gap:6px;padding:7px 10px;background:var(--pitch);font-size:.64rem;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);font-weight:700">
+        <span style="width:28px">#</span><span style="flex:1">Équipe</span><span style="width:30px;text-align:center">J</span><span style="width:60px;text-align:center">V-N-D</span><span style="width:34px;text-align:center">%</span><span style="width:34px;text-align:center">Diff</span>
+      </div>
+      ${rows.map((r,i)=>`<div style="display:flex;gap:6px;align-items:center;padding:8px 10px;border-top:1px solid var(--line);font-size:.8rem;${r.equipe===(ME&&ME.team_name||ME&&ME.display_name)?'background:rgba(245,197,66,.06)':''}">
+        <span style="width:28px;font-weight:800">${med(i)}</span>
+        <span style="flex:1;font-weight:700">${vmEsc(r.equipe)}</span>
+        <span style="width:30px;text-align:center;color:var(--muted)">${r.played}</span>
+        <span style="width:60px;text-align:center;font-family:'Saira',monospace"><span style="color:#4ade80">${r.wins}</span>-${r.draws}-<span style="color:#e0574a">${r.losses}</span></span>
+        <span style="width:34px;text-align:center;color:var(--transfer);font-weight:700">${r.win_pct}</span>
+        <span style="width:34px;text-align:center;color:${r.diff>0?'#4ade80':r.diff<0?'#e0574a':'var(--muted)'}">${r.diff>0?'+':''}${r.diff}</span>
+      </div>`).join('')}
+    </div>`;
+}
+
+async function renderVmHistoryInner(){
+  const host = $('vmhInner'); if(!host) return;
   // Charger la liste des managers une fois.
   if(!VMH_LIST){
     try { VMH_LIST = await api.listManagers(); } catch(e){ VMH_LIST = []; }
@@ -9711,6 +9755,73 @@ async function renderVmHistory(){
   await renderVmHistoryResult();
 }
 
+// Mini-courbe SVG buts pour/contre sur les derniers matchs (chrono).
+function vmhCourbe(courbe){
+  const c = courbe||[];
+  if(c.length < 2) return '';
+  const W=300, H=70, pad=6, n=c.length;
+  const maxv = Math.max(2, ...c.map(p=>Math.max(p.gf||0,p.ga||0)));
+  const x = i => pad + i*(W-2*pad)/(n-1);
+  const y = v => H-pad - (v/maxv)*(H-2*pad);
+  const path = arr => arr.map((p,i)=>`${i?'L':'M'}${x(i).toFixed(1)},${y(p).toFixed(1)}`).join(' ');
+  const gfPath = path(c.map(p=>p.gf||0));
+  const gaPath = path(c.map(p=>p.ga||0));
+  const dots = c.map((p,i)=>{
+    const col = p.o==='win'?'#4ade80':(p.o==='draw'?'var(--muted)':'#e0574a');
+    return `<circle cx="${x(i).toFixed(1)}" cy="${y(p.gf||0).toFixed(1)}" r="3" fill="${col}"/>`;
+  }).join('');
+  return `<div style="background:var(--pitch);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px">
+    <div style="font-size:.72rem;color:var(--muted);margin-bottom:6px">📈 Courbe de forme (${n} derniers) · <span style="color:#4ade80">buts pour</span> / <span style="color:#e0574a">buts contre</span></div>
+    <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:${H}px">
+      <path d="${gaPath}" fill="none" stroke="#e0574a" stroke-width="1.5" opacity="0.6" stroke-dasharray="3 3"/>
+      <path d="${gfPath}" fill="none" stroke="#4ade80" stroke-width="2"/>
+      ${dots}
+    </svg>
+  </div>`;
+}
+
+// Tactique la plus efficace + records personnels.
+function vmhTacticAndRecords(s){
+  const mindLbl = m => m==='off'?'Offensif':m==='def'?'Défensif':'Équilibré';
+  const t = s.best_tactic;
+  const tactic = t ? `<div style="background:var(--pitch);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:.8rem">
+      <div style="color:var(--muted);margin-bottom:4px">🎯 Tactique la plus efficace</div>
+      <div><b style="color:var(--transfer)">${mindLbl(t.mind)} · ${vmEsc(t.form||'')}</b> — ${t.pct}% de victoires sur ${t.n} matchs</div>
+    </div>` : '';
+  const hasRec = (s.rec_large_v!=null)||(s.rec_buts!=null)||(s.rec_clean!=null);
+  const records = hasRec ? `<div style="background:var(--pitch);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:.8rem">
+      <div style="color:var(--muted);margin-bottom:6px">🏅 Records</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px">
+        ${s.rec_large_v>0?`<span style="background:rgba(74,222,128,.12);border:1px solid rgba(74,222,128,.4);color:#4ade80;border-radius:7px;padding:4px 9px;font-size:.74rem">Plus large V : +${s.rec_large_v}</span>`:''}
+        ${s.rec_lourde_d>0?`<span style="background:rgba(224,87,74,.12);border:1px solid rgba(224,87,74,.4);color:#e0574a;border-radius:7px;padding:4px 9px;font-size:.74rem">Plus lourde D : −${s.rec_lourde_d}</span>`:''}
+        ${s.rec_buts>0?`<span style="background:var(--pitch2,#13251a);border:1px solid var(--line);border-radius:7px;padding:4px 9px;font-size:.74rem">+ de buts : ${s.rec_buts} dans un match</span>`:''}
+        ${s.rec_clean>0?`<span style="background:var(--pitch2,#13251a);border:1px solid var(--line);border-radius:7px;padding:4px 9px;font-size:.74rem">🧤 ${s.rec_clean} clean sheet${s.rec_clean>1?'s':''}</span>`:''}
+        ${s.best_streak>0?`<span style="background:rgba(245,197,66,.12);border:1px solid rgba(245,197,66,.4);color:var(--transfer);border-radius:7px;padding:4px 9px;font-size:.74rem">🔥 ${s.best_streak} V d'affilée</span>`:''}
+      </div>
+    </div>` : '';
+  return tactic + records;
+}
+
+// Face-à-face détaillé : affiché seulement quand un adversaire est filtré.
+function vmhH2H(h){
+  if(!VMH_FILT.opponent) return '';
+  const s = h.stats||{};
+  if(!s.played) return '';
+  const lead = (s.wins||0) > (s.losses||0) ? 'tu mènes' : (s.wins||0) < (s.losses||0) ? 'tu es mené' : 'parfaitement à égalité';
+  const col = (s.wins||0) > (s.losses||0) ? '#4ade80' : (s.wins||0) < (s.losses||0) ? '#e0574a' : 'var(--muted)';
+  const oppName = (VMH_LIST||[]).find(m=>m.id===VMH_FILT.opponent);
+  const nom = oppName ? (oppName.team_name||oppName.display_name) : 'cet adversaire';
+  return `<div style="background:linear-gradient(135deg,rgba(245,197,66,.08),transparent);border:1px solid rgba(245,197,66,.35);border-radius:10px;padding:12px;margin-bottom:12px">
+    <div style="font-size:.82rem;font-weight:800;margin-bottom:6px">⚔️ Face-à-face vs ${vmEsc(nom)}</div>
+    <div style="display:flex;align-items:center;justify-content:center;gap:14px;font-family:'Saira Condensed',sans-serif;font-weight:900;font-size:1.6rem;margin-bottom:4px">
+      <span style="color:#4ade80">${s.wins||0}</span><span style="color:var(--muted);font-size:1rem">V</span>
+      <span style="color:var(--muted)">${s.draws||0}</span><span style="color:var(--muted);font-size:1rem">N</span>
+      <span style="color:#e0574a">${s.losses||0}</span><span style="color:var(--muted);font-size:1rem">D</span>
+    </div>
+    <div style="text-align:center;font-size:.78rem;color:${col};font-weight:700">Dans cette confrontation, ${lead} · buts ${s.gf||0}–${s.ga||0}</div>
+  </div>`;
+}
+
 async function renderVmHistoryResult(){
   const box = $('vmhResult'); if(!box) return;
   box.innerHTML = '<div class="empty" style="padding:12px">Chargement…</div>';
@@ -9749,6 +9860,9 @@ async function renderVmHistoryResult(){
       ${s.favori?`<div style="color:var(--muted)">😎 Adversaire favori : <b style="color:#4ade80">${vmEsc(s.favori)}</b> (${s.favori_w||0} V)</div>`:''}
       ${s.bete_noire?`<div style="color:var(--muted)">😤 Bête noire : <b style="color:#e0574a">${vmEsc(s.bete_noire)}</b> (${s.bete_noire_l||0} D)</div>`:''}
     </div>
+    ${vmhCourbe(s.courbe)}
+    ${vmhTacticAndRecords(s)}
+    ${vmhH2H(h)}
     <div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:700;margin-bottom:6px">${rows.length} match${rows.length>1?'s':''}</div>
     ${rows.length ? `<div style="border:1px solid var(--line);border-radius:10px;overflow:hidden">${rows.map(r=>{
       const col = r.outcome==='win'?'#4ade80':(r.outcome==='draw'?'var(--muted)':'#e0574a');

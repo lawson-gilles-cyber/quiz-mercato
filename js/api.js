@@ -2616,6 +2616,12 @@ export async function wheelHistory(limit = 30) {
   if (error) return { __error: error.message };
   return data ?? null;
 }
+// Classement général des matchs virtuels (db/432).
+export async function vmatchLeaderboard(days = 0) {
+  const { data, error } = await sb.rpc('qm_vmatch_leaderboard', { p_days: days });
+  if (error) return { __error: error.message };
+  return Array.isArray(data) ? data : (data ?? []);
+}
 // Historique des matchs virtuels d'un manager (db/431), filtrable, visible par tous.
 export async function vmatchHistory(managerId, opts = {}) {
   const { data, error } = await sb.rpc('qm_vmatch_history', {
