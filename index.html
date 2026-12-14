@@ -1647,6 +1647,7 @@
       <div id="lineupDraftHint" class="hint" style="font-size:.72rem;color:var(--muted);margin-top:6px">💾 Le <b>brouillon</b> est enregistré sur cet appareil et peut être <b>incomplet</b> : prépare ton onze tranquillement, reviens le modifier, puis clique <b>Valider</b> pour l'envoi définitif. Tant que tu n'as pas validé, rien n'est transmis.</div>
       <button id="btnViewMyFormation" class="bid-btn" style="margin-top:8px;width:100%;background:var(--pitch);border:1px solid var(--line);color:var(--chalk);display:none">👁️ Voir ma formation envoyée</button>
       <div id="myFormationView" style="margin-top:12px"></div>
+      <div id="lineupLeaderBadge" style="margin-top:10px"></div>
       <div id="lineupResult" style="margin-top:10px"></div>
     </div>
     <div id="lineupBreakdown" style="margin-top:26px"></div>
@@ -8450,6 +8451,27 @@ function renderLineupPlayers(mine){
   const sb = $('btnSuggestLineup');
   if(sb) sb.onclick = ()=> suggestLineup(mine);
   updateLineupCounter();
+  updateLineupLeaderBadge();
+}
+
+// Badge « capitaine » toujours visible sur l'écran compo : qui porte le brassard,
+// ou un rappel s'il manque (lié au bonus +1/+2/+3).
+function updateLineupLeaderBadge(){
+  const box = $('lineupLeaderBadge'); if(!box) return;
+  const has = LINEUP_LEADER && LINEUP_SELECTED.has(LINEUP_LEADER);
+  if(has){
+    const p = (LINEUP_MINE||[]).find(x=>x.id===LINEUP_LEADER);
+    const nom = p ? ((p.first_name?p.first_name+' ':'')+(p.name||'')) : 'joueur';
+    box.innerHTML = `<div style="display:flex;align-items:center;gap:8px;background:rgba(168,85,247,.12);border:1px solid rgba(168,85,247,.4);border-radius:10px;padding:9px 12px;font-size:.84rem">
+      <span style="background:#a855f7;color:#fff;border-radius:50%;width:20px;height:20px;display:flex;align-items:center;justify-content:center;font-size:.72rem;font-weight:800;flex-shrink:0">C</span>
+      <span>Capitaine : <b>${vmEsc(nom)}</b> <span style="color:var(--muted);font-size:.74rem">· bonus si bonne note (+1 à +3)</span></span>
+    </div>`;
+  } else {
+    box.innerHTML = `<div style="display:flex;align-items:center;gap:8px;background:rgba(245,197,66,.1);border:1px solid rgba(245,197,66,.4);border-radius:10px;padding:9px 12px;font-size:.84rem;color:var(--transfer)">
+      <span style="font-size:1.1rem">⚠️</span>
+      <span>Aucun capitaine désigné — touche le <b>brassard 🅒</b> d'un titulaire pour gagner un bonus de points.</span>
+    </div>`;
+  }
 }
 
 // Composition assistée : propose les 11 meilleurs en respectant une structure
