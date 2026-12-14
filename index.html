@@ -9684,7 +9684,7 @@ async function renderVmHistory(){
 async function renderVmLeaderboard(){
   const host = $('vmhRankBody'); if(!host) return;
   host.innerHTML='<div class="empty" style="padding:12px">Chargement du classement…</div>';
-  let rows=null; try { rows = await api.vmatchLeaderboard(0); } catch(e){ rows=null; }
+  let rows=null; try { rows = await api.vmatchLeaderboardRank(0); } catch(e){ rows=null; }
   if(!rows || rows.__error){ host.innerHTML=`<div class="empty" style="padding:12px">${(rows&&rows.__error)||'Classement indisponible.'}</div>`; return; }
   if(!rows.length){ host.innerHTML='<div class="empty" style="padding:12px">Aucun match joué.</div>'; return; }
 
@@ -9883,7 +9883,7 @@ function vmhH2H(h){
 async function renderVmHistoryResult(){
   const box = $('vmhResult'); if(!box) return;
   box.innerHTML = '<div class="empty" style="padding:12px">Chargement…</div>';
-  let h=null; try { h = await api.vmatchHistory(VMH_MGR, VMH_FILT); } catch(e){ h=null; }
+  let h=null; try { h = await api.vmatchHistoryFull(VMH_MGR, VMH_FILT); } catch(e){ h=null; }
   if(!h || h.__error){ box.innerHTML=`<div class="empty" style="padding:12px">${(h&&h.__error)||'Historique indisponible.'}</div>`; return; }
   const s = h.stats||{};
   const typeBadge = t => t==='prime'?'🏹':t==='serie'?'🏅':t==='rachat'?'💰':'⚔️';

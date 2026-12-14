@@ -2631,14 +2631,16 @@ export async function wheelHistory(limit = 30) {
   if (error) return { __error: error.message };
   return data ?? null;
 }
-// Classement général des matchs virtuels (db/432).
-export async function vmatchLeaderboard(days = 0) {
+// Classement général des matchs virtuels — NOUVELLE page Historique (db/432).
+// Renommé pour ne pas écraser l'ancien vmatchLeaderboard() utilisé par « Matchs virtuels ».
+export async function vmatchLeaderboardRank(days = 0) {
   const { data, error } = await sb.rpc('qm_vmatch_leaderboard', { p_days: days });
   if (error) return { __error: error.message };
   return Array.isArray(data) ? data : (data ?? []);
 }
-// Historique des matchs virtuels d'un manager (db/431), filtrable, visible par tous.
-export async function vmatchHistory(managerId, opts = {}) {
+// Historique filtrable d'un manager — NOUVELLE page Historique (db/431/432).
+// Renommé en vmatchHistoryFull pour ne pas écraser l'ancien vmatchHistory().
+export async function vmatchHistoryFull(managerId, opts = {}) {
   const { data, error } = await sb.rpc('qm_vmatch_history', {
     p_manager: managerId,
     p_type: opts.type || 'all',
@@ -2759,6 +2761,17 @@ export async function dailyMissionClaim() {
 export async function vmatchNews() {
   const { data, error } = await sb.rpc('qm_vmatch_news');
   if (error) return [];
+  return data ?? [];
+}
+// --- Fonctions ORIGINALES restaurées (utilisées par la vue « Matchs virtuels ») ---
+// L'ancienne vue appelle ces deux-là sans argument ; elles visent les surcharges
+// SQL no-arg historiques (distinctes des surcharges db/431/432 qui prennent des args).
+export async function vmatchHistory() {
+  const { data } = await sb.rpc('qm_vmatch_history');
+  return data ?? [];
+}
+export async function vmatchLeaderboard() {
+  const { data } = await sb.rpc('qm_vmatch_leaderboard');
   return data ?? [];
 }
 export async function vmatchGet(matchId) {
