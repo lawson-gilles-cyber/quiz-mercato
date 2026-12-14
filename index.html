@@ -1318,6 +1318,8 @@
     <div id="homeDeadlineAlert" style="display:none;margin-top:18px"></div>
     <!-- Défis virtuels reçus en attente -->
     <div id="homeVmatchChallenges" style="display:none;margin-top:18px"></div>
+    <!-- Défi du jour : adversaire de niveau proche -->
+    <div id="homeDailyDefi" style="display:none;margin-top:14px"></div>
     <!-- Mon duel (phase de jeu) : rivaux devant/derrière -->
     <div id="homeDuel" style="display:none;margin-top:18px"></div>
     <!-- Défi événementiel « tête mise à prix » (ex. Shaolin Soccer) -->
@@ -9475,6 +9477,23 @@ async function renderHome(){
   try { await renderHomeFestive(); } catch(e){ const b=$('homeFestive'); if(b) b.style.display='none'; }
   try { await renderHomeMission(); } catch(e){ const b=$('homeMission'); if(b) b.style.display='none'; }
   try { await renderHomeVmatchChallenges(); } catch(e){ const b=$('homeVmatchChallenges'); if(b) b.style.display='none'; }
+  try { await renderHomeDailyDefi(); } catch(e){ const b=$('homeDailyDefi'); if(b) b.style.display='none'; }
+}
+
+// Défi du jour : un adversaire de niveau proche conseillé (db/436).
+async function renderHomeDailyDefi(){
+  const host = $('homeDailyDefi'); if(!host) return;
+  if(!ME){ host.style.display='none'; return; }
+  let d=null; try { d = await api.vmatchDailyOpponent(); } catch(e){ d=null; }
+  if(!d || d.__error || !d.available){ host.style.display='none'; host.innerHTML=''; return; }
+  host.style.display='';
+  host.innerHTML = `<div class="card" style="background:rgba(20,184,166,.1);border:1px solid rgba(20,184,166,.4);border-radius:14px;padding:13px 16px">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><span style="font-size:1.2rem">🎯</span><b>Défi du jour</b></div>
+    <div style="font-size:.86rem;color:var(--chalk)">Adversaire de niveau proche : <b>${vmEsc(d.opponent_team||'un manager')}</b>. Bats-le pour un bonus de flair !</div>
+    <button id="btnDailyDefi" class="bid-btn" style="margin-top:10px;width:100%;background:#14b8a6;border:none;color:#fff;font-weight:800">Relever le défi du jour →</button>
+  </div>`;
+  const b = $('btnDailyDefi');
+  if(b) b.onclick = ()=>{ goView('vmatch'); setTimeout(()=>{ try{ openElevenPicker({kind:'create', opponentId:d.opponent_id, opponentName:d.opponent_team}); }catch(e){} }, 300); };
 }
 
 // Défis virtuels reçus en attente : encart accueil + pop-up (une fois par session).
@@ -9787,22 +9806,60 @@ let VMH_FILT = { type:'all', outcome:'all', opponent:null, days:0 };
 
 async function renderVmHistory(){
   const host = $('vmhistoryBody'); if(!host) return;
-  // Barre d'onglets Historique / Classement.
+  // Barre d'onglets Historique / Classement / Mois.
+  const tbtn = (mode,label)=>`<button data-vmhtab="${mode}" style="flex:1;padding:9px;border-radius:9px;border:1px solid ${VMH_MODE===mode?'var(--transfer)':'var(--line)'};background:${VMH_MODE===mode?'var(--transfer)':'var(--pitch)'};color:${VMH_MODE===mode?'#1a1a1a':'var(--muted)'};font-weight:800;cursor:pointer;font-size:.82rem">${label}</button>`;
   const tabs = `<div style="display:flex;gap:6px;margin-bottom:14px">
-    <button id="vmhTabHist" style="flex:1;padding:9px;border-radius:9px;border:1px solid ${VMH_MODE==='hist'?'var(--transfer)':'var(--line)'};background:${VMH_MODE==='hist'?'var(--transfer)':'var(--pitch)'};color:${VMH_MODE==='hist'?'#1a1a1a':'var(--muted)'};font-weight:800;cursor:pointer;font-size:.84rem">📊 Historique</button>
-    <button id="vmhTabRank" style="flex:1;padding:9px;border-radius:9px;border:1px solid ${VMH_MODE==='rank'?'var(--transfer)':'var(--line)'};background:${VMH_MODE==='rank'?'var(--transfer)':'var(--pitch)'};color:${VMH_MODE==='rank'?'#1a1a1a':'var(--muted)'};font-weight:800;cursor:pointer;font-size:.84rem">🏆 Classement</button>
+    ${tbtn('hist','📊 Historique')}${tbtn('rank','🏆 Général')}${tbtn('month','📅 Mois')}
   </div>`;
+  const wireTabs = ()=>{ host.querySelectorAll('[data-vmhtab]').forEach(b=>b.onclick=()=>{ VMH_MODE=b.dataset.vmhtab; renderVmHistory(); }); };
   if(VMH_MODE==='rank'){
     host.innerHTML = tabs + '<div id="vmhRankBody"><div class="empty">Chargement…</div></div>';
-    $('vmhTabHist').onclick=()=>{ VMH_MODE='hist'; renderVmHistory(); };
-    $('vmhTabRank').onclick=()=>{};
-    await renderVmLeaderboard();
-    return;
+    wireTabs(); await renderVmLeaderboard(); return;
+  }
+  if(VMH_MODE==='month'){
+    host.innerHTML = tabs + '<div id="vmhMonthBody"><div class="empty">Chargement…</div></div>';
+    wireTabs(); await renderVmMonth(); return;
   }
   host.innerHTML = tabs + '<div id="vmhInner"></div>';
-  $('vmhTabHist').onclick=()=>{};
-  $('vmhTabRank').onclick=()=>{ VMH_MODE='rank'; renderVmHistory(); };
+  wireTabs();
   await renderVmHistoryInner();
+}
+
+// Classement du MOIS en cours + champion du mois (db/436 + ELO existant).
+async function renderVmMonth(){
+  const host = $('vmhMonthBody'); if(!host) return;
+  host.innerHTML = '<div class="empty" style="padding:12px">Chargement…</div>';
+  let rows=null, title=null;
+  try { [rows, title] = await Promise.all([api.vmatchLeaderboardMonth(), api.vmatchEloMonthTitle().catch(()=>null)]); }
+  catch(e){ rows=null; }
+  if(!rows || rows.__error){ host.innerHTML=`<div class="empty" style="padding:12px">${(rows&&rows.__error)||'Classement mensuel indisponible.'}</div>`; return; }
+  const myName = (ME && (ME.team_name||ME.display_name)) || '';
+  const moisLabel = new Date().toLocaleDateString('fr-FR',{month:'long',year:'numeric'});
+  // Bandeau champion du mois (titre ELO existant).
+  let champHtml = '';
+  if(title && (title.champion || title.title || title.name)){
+    const champ = title.champion || title.name || '';
+    champHtml = `<div style="background:linear-gradient(135deg,rgba(245,197,66,.15),transparent);border:1px solid rgba(245,197,66,.4);border-radius:12px;padding:12px 14px;margin-bottom:14px;display:flex;align-items:center;gap:10px">
+      <span style="font-size:1.6rem">👑</span>
+      <div><div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:700">Champion du mois</div>
+      <div style="font-weight:800;font-size:1rem">${vmEsc(champ)}</div></div>
+    </div>`;
+  }
+  if(!rows.length){ host.innerHTML = champHtml + `<div class="empty" style="padding:12px">Aucun match virtuel joué en ${moisLabel}.</div>`; return; }
+  host.innerHTML = champHtml + `
+    <div style="font-size:.72rem;color:var(--muted);margin-bottom:10px">Victoires en <b style="color:var(--chalk)">${moisLabel}</b> — remis à zéro le 1er du mois.</div>
+    <div style="border:1px solid var(--line);border-radius:10px;overflow:hidden">
+      ${rows.map((r,i)=>{
+        const med = i===0?'🥇':i===1?'🥈':i===2?'🥉':(i+1)+'.';
+        const mine = r.equipe===myName;
+        return `<div style="display:flex;gap:8px;align-items:center;padding:9px 11px;${i>0?'border-top:1px solid var(--line);':''}${mine?'background:rgba(245,197,66,.07)':''};font-size:.82rem">
+          <span style="width:26px;font-weight:800">${med}</span>
+          <span style="flex:1;font-weight:700;color:${mine?'var(--transfer)':'var(--chalk)'}">${vmEsc(r.equipe)}</span>
+          <span style="font-family:'Saira',monospace"><span style="color:#4ade80">${r.wins}V</span> <span style="color:var(--muted)">${r.draws}N ${r.losses}D</span></span>
+          <span style="width:40px;text-align:right;color:${r.diff>0?'#4ade80':r.diff<0?'#e0574a':'var(--muted)'}">${r.diff>0?'+':''}${r.diff}</span>
+        </div>`;
+      }).join('')}
+    </div>`;
 }
 
 async function renderVmLeaderboard(){
@@ -13402,11 +13459,26 @@ async function renderVmatch(){
     </div>`;
   }
   if(Array.isArray(badges) && badges.length){
-    html += `<div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin:4px 0 8px">Mes badges</div>`;
-    html += `<div style="display:flex;flex-wrap:wrap;gap:7px;margin-bottom:10px">${badges.map(b=>{
+    const earnedN = badges.filter(b=>b.earned===true||b.earned==='true').length;
+    html += `<div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin:4px 0 8px">Mes hauts faits · ${earnedN}/${badges.length} débloqués</div>`;
+    const catMeta = { perf:{l:'⚡ Performance'}, regul:{l:'📆 Régularité'}, compet:{l:'🏆 Compétition'} };
+    const order = ['perf','regul','compet'];
+    const chip = b=>{
       const on = b.earned===true || b.earned==='true';
       return `<span style="display:inline-flex;align-items:center;gap:5px;background:${on?'rgba(74,222,128,.10)':'var(--pitch)'};border:1px solid ${on?'#4ade80':'var(--line)'};color:${on?'#4ade80':'var(--muted)'};border-radius:20px;padding:5px 11px;font-size:.78rem;${on?'':'opacity:.55'}">${on?'🏅':'🔒'} ${vmEsc(b.label)}</span>`;
-    }).join('')}</div>`;
+    };
+    // Si les badges portent une catégorie (db/436), on groupe ; sinon liste à plat.
+    const hasCat = badges.some(b=>b.cat);
+    if(hasCat){
+      order.forEach(cat=>{
+        const grp = badges.filter(b=>(b.cat||'perf')===cat);
+        if(!grp.length) return;
+        html += `<div style="font-size:.66rem;color:var(--muted);font-weight:700;margin:6px 0 4px">${catMeta[cat]?catMeta[cat].l:cat}</div>`;
+        html += `<div style="display:flex;flex-wrap:wrap;gap:7px;margin-bottom:8px">${grp.map(chip).join('')}</div>`;
+      });
+    } else {
+      html += `<div style="display:flex;flex-wrap:wrap;gap:7px;margin-bottom:10px">${badges.map(chip).join('')}</div>`;
+    }
   }
 
   body.innerHTML = html;

@@ -1775,6 +1775,18 @@ export async function vmatchMyLastEleven() {
   if (error) return null;
   return data ?? null;
 }
+// Classement du mois en cours (victoires du mois) — db/436.
+export async function vmatchLeaderboardMonth() {
+  const { data, error } = await sb.rpc('qm_vmatch_leaderboard_month');
+  if (error) return { __error: error.message };
+  return Array.isArray(data) ? data : (data ?? []);
+}
+// Défi du jour : adversaire de niveau proche (db/436).
+export async function vmatchDailyOpponent() {
+  const { data, error } = await sb.rpc('qm_vmatch_daily_opponent');
+  if (error) return null;
+  return data ?? null;
+}
 // Détail des compos : 11 titulaires + 3 remplaçants + reste de l'effectif (grisé), avec notes.
 export async function adminLineupDetail(matchdayId) {
   const { data } = await sb.rpc('qm_admin_lineup_detail', { p_matchday_id: matchdayId });
