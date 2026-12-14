@@ -9769,9 +9769,11 @@ async function renderVmHistoryInner(){
     const n = m.team_name||m.display_name||'';
     return (nameCount[n]>1 && m.display_name && m.display_name!==n) ? `${n} (${m.display_name})` : n;
   };
-  // Manager par défaut = moi.
+  // Manager par défaut = moi, SI je suis dans la liste (sinon le 1er manager).
   if(!VMH_MGR && ME) VMH_MGR = ME.id;
-  if(!VMH_MGR && mgrs.length) VMH_MGR = mgrs[0].id;
+  // Si VMH_MGR n'est pas un manager listé (ex. compte admin exclu, ou coach),
+  // on retombe sur le premier de la liste pour rester synchronisé avec le <select>.
+  if(mgrs.length && !mgrs.some(m=>m.id===VMH_MGR)) VMH_MGR = mgrs[0].id;
 
   const mgrName = id => { const m=mgrs.find(x=>x.id===id); return m?(m.team_name||m.display_name):'—'; };
 
