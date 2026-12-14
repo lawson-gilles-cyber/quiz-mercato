@@ -1740,6 +1740,17 @@ export async function adminLineupStatus(matchdayId) {
   const { data } = await sb.rpc('qm_admin_lineup_status', { p_matchday_id: matchdayId });
   return data ?? [];
 }
+// Compos sans capitaine pour une journée (db/433) — pour relances.
+export async function adminLineupsNoLeader(matchdayId) {
+  const { data } = await sb.rpc('qm_admin_lineups_no_leader', { p_matchday_id: matchdayId });
+  return data ?? [];
+}
+// Rattrapage en masse : reconduit le capitaine de la J précédente (db/433).
+export async function adminReconductLeaders(matchdayId) {
+  const { data, error } = await sb.rpc('qm_admin_reconduct_leaders', { p_matchday_id: matchdayId });
+  if (error) return { __error: error.message };
+  return data ?? 0;
+}
 // Détail des compos : 11 titulaires + 3 remplaçants + reste de l'effectif (grisé), avec notes.
 export async function adminLineupDetail(matchdayId) {
   const { data } = await sb.rpc('qm_admin_lineup_detail', { p_matchday_id: matchdayId });

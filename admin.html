@@ -704,6 +704,21 @@
     <div id="compoStatusList"></div>
   </div>
 
+  <!-- Capitaines : compos sans brassard + rattrapage en masse (db/433) -->
+  <div class="card" style="margin-bottom:14px">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+      <span style="font-size:1.1rem">🅒</span><h3 style="margin:0;font-size:1.05rem">Capitaines manquants</h3>
+    </div>
+    <p class="hint" style="margin:0 0 10px">Repère les équipes <b>sans capitaine</b> pour une journée (elles perdent le bonus +1/+2/+3). Tu peux <b>reconduire le capitaine</b> de la journée précédente en un clic pour celles qui en avaient un.</p>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+      <select id="capMissingMd" style="font-size:.86rem;flex:1;min-width:160px"><option value="">Choisis une journée…</option></select>
+      <button class="btn-ghost btn-sm" id="btnCapMissing" style="font-size:.78rem">Actualiser</button>
+      <button class="btn-primary btn-sm" id="btnCapReconduct" style="font-size:.78rem" disabled>↻ Rattraper les capitaines</button>
+    </div>
+    <div id="capMissingSummary" class="hint" style="font-size:.8rem;margin-bottom:8px"></div>
+    <div id="capMissingList"></div>
+  </div>
+
   <!-- Phase de test : comptes désignés -->
   <div class="card" style="margin-bottom:14px;border:1px solid rgba(224,90,77,.4)">
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
@@ -6493,6 +6508,18 @@ async function loadMatchdays(){
       ordered.filter(m=>!m.is_test).map(m=>`<option value="${m.id}">${(m.label||('Journée '+m.number))} — ${MD_STATUS[m.status]||m.status}</option>`).join('');
     if(ordered.some(m=>m.id===cur)) cs.value = cur;
   }
+  // Même liste pour le panneau « Capitaines manquants ».
+  const cm = $('capMissingMd');
+  if(cm){
+    const cur = cm.value;
+    const ordered = mds.slice().sort((a,b)=>{
+      const rk = s => s==='open'?0 : s==='scoring'?1 : s==='upcoming'?2 : 3;
+      return rk(a.status)-rk(b.status) || (b.number||0)-(a.number||0);
+    });
+    cm.innerHTML = '<option value="">Choisis une journée…</option>' +
+      ordered.filter(m=>!m.is_test).map(m=>`<option value="${m.id}">${(m.label||('Journée '+m.number))} — ${MD_STATUS[m.status]||m.status}</option>`).join('');
+    if(ordered.some(m=>m.id===cur)) cm.value = cur;
+  }
 }
 const MD_STATUS = {upcoming:'À venir', open:'Ouverte', scoring:'Notation', closed:'Clôturée'};
 
@@ -6608,6 +6635,48 @@ async function openBenchEditor(mdId, teamId, teamName){
 }
 if($('btnCompoStatus')) $('btnCompoStatus').onclick = renderCompoStatus;
 if($('compoStatusMd')) $('compoStatusMd').onchange = renderCompoStatus;
+
+// --- Capitaines manquants : liste + rattrapage en masse (db/433) ----------
+async function renderCapMissing(){
+  const mdId = $('capMissingMd') ? $('capMissingMd').value : '';
+  const box = $('capMissingList'), sum = $('capMissingSummary'), btn = $('btnCapReconduct');
+  if(!box) return;
+  if(btn) btn.disabled = true;
+  if(!mdId){ box.innerHTML = '<p class="hint">Choisis une journée ci-dessus.</p>'; if(sum) sum.textContent=''; return; }
+  box.innerHTML = '<p class="hint">Chargement…</p>';
+  let rows;
+  try { rows = await api.adminLineupsNoLeader(mdId); }
+  catch(e){ box.innerHTML = '<p class="hint">Passe le script db/433 pour activer cet outil.</p>'; return; }
+  const esc = s => String(s==null?'':s).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+  if(!rows.length){ box.innerHTML = '<p class="hint" style="color:#4ade80">✓ Toutes les équipes ont un capitaine pour cette journée.</p>'; if(sum) sum.textContent=''; return; }
+  const eligible = rows.filter(r=>r.prev_leader_eligible).length;
+  if(sum) sum.innerHTML = `<b style="color:var(--live,#e0574a)">${rows.length}</b> équipe(s) sans capitaine · <b style="color:#4ade80">${eligible}</b> rattrapable(s) (capitaine de la J-1 encore titulaire)`;
+  if(btn) btn.disabled = (eligible===0);
+  box.innerHTML = `<div style="border:1px solid var(--line);border-radius:8px;overflow:hidden">
+    ${rows.map(r=>`<div style="display:flex;align-items:center;gap:8px;padding:8px 10px;border-top:1px solid var(--line)">
+      <span style="flex:1;font-weight:600">${esc(r.equipe)}</span>
+      ${r.prev_leader_eligible
+        ? `<span style="font-size:.78rem;color:var(--muted)">J-1 : <b style="color:#4ade80">${esc(r.prev_leader_name||'—')}</b> ↻</span>`
+        : (r.prev_leader_name
+            ? `<span style="font-size:.76rem;color:var(--muted)">J-1 : ${esc(r.prev_leader_name)} (plus titulaire)</span>`
+            : `<span style="font-size:.76rem;color:var(--muted)">aucun capitaine en J-1</span>`)}
+    </div>`).join('')}
+  </div>`;
+}
+async function reconductLeaders(){
+  const mdId = $('capMissingMd') ? $('capMissingMd').value : '';
+  if(!mdId) return;
+  const btn = $('btnCapReconduct');
+  if(btn){ btn.disabled = true; btn.textContent = 'Rattrapage…'; }
+  const res = await api.adminReconductLeaders(mdId);
+  if(res && res.__error){ alert('Erreur : '+res.__error); }
+  else { alert(`✓ ${res} capitaine(s) reconduit(s).`); }
+  if(btn){ btn.textContent = '↻ Rattraper les capitaines'; }
+  renderCapMissing();
+}
+if($('btnCapMissing')) $('btnCapMissing').onclick = renderCapMissing;
+if($('capMissingMd')) $('capMissingMd').onchange = renderCapMissing;
+if($('btnCapReconduct')) $('btnCapReconduct').onclick = reconductLeaders;
 
 $('btnCreateMatchday').onclick = async ()=>{
   const num = parseInt($('mdNumber').value);
