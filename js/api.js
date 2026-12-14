@@ -2746,10 +2746,6 @@ export async function vmatchNews() {
   if (error) return [];
   return data ?? [];
 }
-export async function vmatchHistory() {
-  const { data } = await sb.rpc('qm_vmatch_history');
-  return data ?? [];
-}
 export async function vmatchGet(matchId) {
   const { data, error } = await sb.rpc('qm_vmatch_get', { p_id: matchId });
   if (error) return { __error: error.message };
@@ -3191,10 +3187,6 @@ export async function vmatchAcceptMind(matchId, eleven, mind = 'bal', form = '4-
 export async function vmatchHeadToHead(otherId) {
   const { data } = await sb.rpc('qm_vmatch_head_to_head', { p_other: otherId });
   return data ?? { wins:0, draws:0, losses:0, gf:0, ga:0, played:0 };
-}
-export async function vmatchLeaderboard() {
-  const { data } = await sb.rpc('qm_vmatch_leaderboard');
-  return data ?? [];
 }
 export async function vmatchBadges() {
   const { data } = await sb.rpc('qm_vmatch_badges');
