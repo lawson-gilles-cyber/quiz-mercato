@@ -1751,6 +1751,18 @@ export async function adminReconductLeaders(matchdayId) {
   if (error) return { __error: error.message };
   return data ?? 0;
 }
+// Historique des capitaines d'un manager (db/434).
+export async function captainHistory(managerId, limit = 20) {
+  const { data, error } = await sb.rpc('qm_captain_history', { p_manager: managerId, p_limit: limit });
+  if (error) return { __error: error.message };
+  return Array.isArray(data) ? data : (data ?? []);
+}
+// Forme récente de joueurs (db/434) : moyenne des N dernières notes.
+export async function playersRecentForm(playerIds, last = 3) {
+  const { data, error } = await sb.rpc('qm_players_recent_form', { p_player_ids: playerIds, p_last: last });
+  if (error) return [];
+  return data ?? [];
+}
 // Détail des compos : 11 titulaires + 3 remplaçants + reste de l'effectif (grisé), avec notes.
 export async function adminLineupDetail(matchdayId) {
   const { data } = await sb.rpc('qm_admin_lineup_detail', { p_matchday_id: matchdayId });

@@ -1314,6 +1314,8 @@
       <div class="news" id="homeCardPoints" style="display:none"><div class="k">Mes points</div><div class="v" id="homeMyPoints"><b>—</b></div></div>
       <div class="news"><div class="k" id="homeManagersK">Managers en lice</div><div class="v" id="homeManagers"><b>—</b></div></div>
     </div>
+    <!-- Alerte deadline : compo incomplète ou sans capitaine -->
+    <div id="homeDeadlineAlert" style="display:none;margin-top:18px"></div>
     <!-- Mon duel (phase de jeu) : rivaux devant/derrière -->
     <div id="homeDuel" style="display:none;margin-top:18px"></div>
     <!-- Défi événementiel « tête mise à prix » (ex. Shaolin Soccer) -->
@@ -7968,8 +7970,39 @@ async function checkLineupTabPulse(){
     if(!open){ setLineupPulse(false); return; }
     const lu = await api.myLineup(open.id).catch(()=>null);
     const selected = (lu?.player_ids||[]).length;
-    setLineupPulse(selected < 11 && CURRENT_VIEW!=='lineup');
+    const noCaptain = selected===11 && !lu?.leader_id;   // compo complète mais sans capitaine
+    const incomplete = selected < 11;
+    // Deadline proche (< 24 h) ?
+    let deadlineSoon = false;
+    if(open.lineup_deadline){
+      const left = new Date(open.lineup_deadline) - new Date();
+      deadlineSoon = left > 0 && left < 24*3600*1000;
+    }
+    const needsAttention = incomplete || noCaptain;
+    setLineupPulse(needsAttention && CURRENT_VIEW!=='lineup');
+    // Alerte accueil si la deadline approche et qu'il manque quelque chose.
+    try { showDeadlineCaptainAlert(open, incomplete, noCaptain, deadlineSoon); } catch(e){}
   } catch(e){ /* best-effort */ }
+}
+
+// Encart d'alerte sur l'accueil quand la deadline approche et que la compo
+// est incomplète ou sans capitaine. Discret, se range quand tout est bon.
+function showDeadlineCaptainAlert(open, incomplete, noCaptain, deadlineSoon){
+  const host = $('homeDeadlineAlert'); if(!host) return;
+  if(!(incomplete || noCaptain) || !deadlineSoon){ host.style.display='none'; host.innerHTML=''; return; }
+  const dl = open.lineup_deadline ? new Date(open.lineup_deadline) : null;
+  const dlTxt = dl ? dl.toLocaleString('fr-FR',{weekday:'long',hour:'2-digit',minute:'2-digit'}) : 'bientôt';
+  const msg = incomplete
+    ? `Ta composition n'est <b>pas complète</b> (il manque des titulaires).`
+    : `Ta compo est validée mais <b>sans capitaine</b> — tu perds le bonus (+1 à +3).`;
+  host.style.display='';
+  host.innerHTML = `<div class="card" style="background:rgba(245,197,66,.1);border:1px solid rgba(245,197,66,.45);border-radius:14px;padding:13px 16px">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><span style="font-size:1.2rem">⏰</span><b>Clôture ${vmEsc(dlTxt)}</b></div>
+    <div style="font-size:.86rem;color:var(--chalk)">${msg}</div>
+    <button id="btnGoLineupAlert" class="bid-btn" style="margin-top:10px;width:100%;background:var(--transfer);color:#1a1a1a;border:none;font-weight:800">Compléter ma composition →</button>
+  </div>`;
+  const b = $('btnGoLineupAlert');
+  if(b) b.onclick = ()=>{ try{ goView('lineup'); }catch(e){} };
 }
 function setLineupPulse(on){
   LINEUP_PULSE_ON = on;
@@ -8467,10 +8500,42 @@ function updateLineupLeaderBadge(){
       <span>Capitaine : <b>${vmEsc(nom)}</b> <span style="color:var(--muted);font-size:.74rem">· bonus si bonne note (+1 à +3)</span></span>
     </div>`;
   } else {
-    box.innerHTML = `<div style="display:flex;align-items:center;gap:8px;background:rgba(245,197,66,.1);border:1px solid rgba(245,197,66,.4);border-radius:10px;padding:9px 12px;font-size:.84rem;color:var(--transfer)">
-      <span style="font-size:1.1rem">⚠️</span>
-      <span>Aucun capitaine désigné — touche le <b>brassard 🅒</b> d'un titulaire pour gagner un bonus de points.</span>
+    box.innerHTML = `<div style="background:rgba(245,197,66,.1);border:1px solid rgba(245,197,66,.4);border-radius:10px;padding:9px 12px;font-size:.84rem;color:var(--transfer)">
+      <div style="display:flex;align-items:center;gap:8px"><span style="font-size:1.1rem">⚠️</span>
+      <span>Aucun capitaine désigné — touche le <b>brassard 🅒</b> d'un titulaire pour gagner un bonus de points.</span></div>
+      ${LINEUP_SELECTED.size===11 ? `<button id="btnSuggestCaptain" style="margin-top:8px;width:100%;background:var(--pitch);border:1px solid rgba(245,197,66,.5);color:var(--transfer);border-radius:8px;padding:7px;font-size:.8rem;font-weight:700;cursor:pointer">💡 Suggérer mon capitaine (le plus en forme)</button>` : ''}
     </div>`;
+    const sb = $('btnSuggestCaptain');
+    if(sb) sb.onclick = suggestCaptain;
+  }
+}
+
+// Suggère comme capitaine le titulaire avec la meilleure forme récente (db/434).
+async function suggestCaptain(){
+  const ids = Array.from(LINEUP_SELECTED);
+  if(ids.length!==11) return;
+  const btn = $('btnSuggestCaptain');
+  if(btn){ btn.disabled=true; btn.textContent='Analyse de la forme…'; }
+  let form=[];
+  try { form = await api.playersRecentForm(ids, 3); } catch(e){ form=[]; }
+  if(!form.length){
+    // Pas de données de forme : on retombe sur le joueur le plus cher.
+    const mine = LINEUP_MINE||[];
+    const best = ids.map(id=>mine.find(p=>p.id===id)).filter(Boolean)
+      .sort((a,b)=>Number(b.current_value)-Number(a.current_value))[0];
+    if(best){ LINEUP_LEADER = best.id; renderLineupPlayers(LINEUP_MINE); setLineupBtnSaved(false);
+      toast('Pas encore de données de forme — capitaine = ton joueur le plus coté.','info',4000); }
+    return;
+  }
+  // Meilleure moyenne récente (au moins 1 match joué).
+  const best = form.slice().sort((a,b)=> Number(b.avg_rating)-Number(a.avg_rating))[0];
+  if(best){
+    LINEUP_LEADER = best.player_id;
+    renderLineupPlayers(LINEUP_MINE);
+    setLineupBtnSaved(false);
+    const p = (LINEUP_MINE||[]).find(x=>x.id===best.player_id);
+    const nom = p ? ((p.first_name?p.first_name+' ':'')+(p.name||'')) : 'ton joueur';
+    toast(`🅒 Capitaine suggéré : ${nom} (forme ${Number(best.avg_rating).toFixed(1)} sur ${best.games} match${best.games>1?'s':''})`,'ok',4500);
   }
 }
 
@@ -12511,9 +12576,36 @@ async function renderMyStats(){
   </div>` : '';
 
   body.innerHTML = kpis + curve + trajectory + top + deal +
+    `<div id="mystatsCaptains" style="margin-top:22px"></div>` +
     `<p style="text-align:center;color:var(--muted);font-size:.76rem;margin-top:8px">Statistiques calculées sur les journées clôturées.</p>`;
 
   renderBilan(teamId||ME.id);
+  try { renderCaptainHistory(teamId||ME.id); } catch(e){}
+}
+
+// Historique des capitaines : par journée, le brassard porté + le bonus gagné/raté.
+async function renderCaptainHistory(managerId){
+  const box = $('mystatsCaptains'); if(!box) return;
+  let rows=[];
+  try { rows = await api.captainHistory(managerId, 20); } catch(e){ rows=[]; }
+  if(!rows || rows.__error || !rows.length){ box.innerHTML=''; return; }
+  const totBonus = rows.reduce((s,r)=>s+(Number(r.bonus)||0),0);
+  box.innerHTML = `
+    <div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin-bottom:8px">🅒 Mes capitaines · ${totBonus} pts de bonus au total</div>
+    <div style="border:1px solid var(--line);border-radius:10px;overflow:hidden">
+      ${rows.map(r=>{
+        const played = r.a_joue;
+        const bonus = Number(r.bonus)||0;
+        const bcol = bonus>0?'#4ade80':'var(--muted)';
+        const note = (r.note!=null) ? Number(r.note).toFixed(1) : '—';
+        return `<div style="display:flex;align-items:center;gap:8px;padding:8px 11px;border-top:1px solid var(--line);font-size:.82rem">
+          <span style="width:30px;color:var(--muted);font-weight:700">J${r.journee}</span>
+          <span style="flex:1">${r.capitaine?vmEsc(r.capitaine):'<span style="color:var(--transfer)">aucun capitaine</span>'}</span>
+          ${r.capitaine?`<span style="color:var(--muted);font-size:.76rem">${played?('note '+note):'n\'a pas joué'}</span>`:''}
+          <span style="width:42px;text-align:right;color:${bcol};font-weight:800">${bonus>0?'+'+bonus:'—'}</span>
+        </div>`;
+      }).join('')}
+    </div>`;
 }
 
 // ---------- Bilan de fin de mercato (carte partageable) ----------
@@ -17012,9 +17104,21 @@ async function loadGalerieMatchday(mdId){
       benchHtml = `<div style="margin:8px 0 0;padding-top:8px;border-top:1px dashed var(--line)"><div style="font-size:.68rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);font-weight:700;margin-bottom:2px">Remplaçants</div>${chips}</div>`;
     }
     const mine = team.is_me ? ' <span style="color:var(--transfer);font-size:.72rem">(toi)</span>' : '';
+    // Bonus capitaine : calculé depuis la note du leader (même barème que le serveur).
+    let capBadge = '';
+    if(team.leader_id){
+      const cap = players.find(p=>p.id===team.leader_id);
+      const n = cap && cap.note!=null ? Number(cap.note) : null;
+      const b = (n==null) ? 0 : (n>=8 ? 3 : n>=7 ? 2 : n>=6 ? 1 : 0);
+      if(cap){
+        capBadge = b>0
+          ? ` <span style="background:rgba(74,222,128,.14);border:1px solid rgba(74,222,128,.4);color:#4ade80;border-radius:20px;padding:2px 9px;font-size:.7rem;font-weight:800;margin-left:6px" title="Bonus capitaine (${vmEsc(cap.name)})">🅒 +${b}</span>`
+          : ` <span style="background:var(--pitch);border:1px solid var(--line);color:var(--muted);border-radius:20px;padding:2px 9px;font-size:.7rem;margin-left:6px" title="Capitaine : ${vmEsc(cap.name)}">🅒 +0</span>`;
+      }
+    }
     return `<div class="card" style="background:var(--pitch-2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:14px">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-        <div style="font-family:'Saira Condensed','Archivo Narrow',sans-serif;font-weight:800;font-size:1.05rem">${team.team_name||team.display_name}${mine}</div>
+        <div style="font-family:'Saira Condensed','Archivo Narrow',sans-serif;font-weight:800;font-size:1.05rem">${team.team_name||team.display_name}${mine}${capBadge}</div>
         <div style="font-family:'Saira',monospace;font-weight:800;color:var(--transfer);font-size:.95rem">${team.formation||'—'}</div>
       </div>
       ${lines}
