@@ -3462,3 +3462,20 @@ export async function betVoidMatch(matchId) {
   if (error) return { __error: error.message };
   return data;
 }
+
+// ---- Paris Lot A (db/444) : cash-out, limites ----
+export async function betCashoutValue(ticketId) {
+  const { data, error } = await sb.rpc('qm_bet_cashout_value', { p_ticket: ticketId });
+  if (error) return { available:false };
+  return data ?? { available:false };
+}
+export async function betCashout(ticketId) {
+  const { data, error } = await sb.rpc('qm_bet_cashout', { p_ticket: ticketId });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function betMyLimits() {
+  const { data, error } = await sb.rpc('qm_bet_my_limits');
+  if (error) { console.error('qm_bet_my_limits:', error.message); return {}; }
+  return data ?? {};
+}

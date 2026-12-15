@@ -9823,6 +9823,7 @@ function wheelSliceIcon(kind){
 // ============================================================
 let PARIS_TAB = 'board';
 const BET_SLIP = {};   // { [outcomeId]: {odds, selLabel, marketLabel, matchLabel} }
+let BET_LIMITS = {};   // état des limites (solde, plafond quotidien)
 const pEsc = s => String(s==null?'':s).replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
 
 async function renderParis(){
@@ -9848,11 +9849,29 @@ async function renderParis(){
 }
 
 async function renderParisBoard(body){
-  const bal = await api.managerBalance(ME.id).catch(()=>null);
-  let matches = [];
-  try { matches = await api.betBoard(); } catch(e){ body.innerHTML='<div class="empty">Paris indisponibles.</div>'; return; }
-  const balTxt = (bal!=null)?`<span style="font-size:.82rem;color:var(--muted)">Solde : <b style="color:var(--transfer)">${bal} K</b></span>`:'';
-  if(!matches.length){ body.innerHTML = `<div style="display:flex;justify-content:flex-end;margin-bottom:8px">${balTxt}</div><div class="empty">Aucun match ouvert aux paris pour le moment.</div>`; updateBetSlip(); return; }
+  const [lim, matchesRaw] = await Promise.all([
+    api.betMyLimits().catch(()=>({})), api.betBoard().catch(()=>null)
+  ]);
+  BET_LIMITS = lim || {};
+  let matches = matchesRaw;
+  if(matches==null){ body.innerHTML='<div class="empty">Paris indisponibles.</div>'; return; }
+  const bal = (lim && lim.balance!=null)?lim.balance:null;
+  // Jauge : mises du jour / plafond + alerte solde bas
+  const cap = lim && lim.daily_cap || 150, used = lim && lim.staked_today || 0;
+  const pct = Math.min(100, Math.round(used/cap*100));
+  const gauge = (lim && lim.daily_cap!=null) ? `
+    <div style="margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:.78rem;color:var(--muted)">
+        <span>Solde : <b style="color:var(--transfer)">${bal} K</b></span>
+        <span>Misé aujourd'hui : <b>${used}</b> / ${cap} K</span>
+      </div>
+      <div style="height:5px;background:var(--line);border-radius:3px;margin-top:4px;overflow:hidden">
+        <div style="height:100%;width:${pct}%;background:${pct>=100?'#f87171':pct>=80?'#fbbf24':'var(--transfer)'};transition:width .3s"></div>
+      </div>
+      ${lim.low_balance?`<div style="font-size:.74rem;color:#fbbf24;margin-top:5px">⚠️ Solde bas — mise avec prudence.</div>`:''}
+      ${lim.remaining_today<=0?`<div style="font-size:.74rem;color:#f87171;margin-top:5px">Plafond quotidien atteint. Reviens demain pour parier.</div>`:''}
+    </div>` : '';
+  if(!matches.length){ body.innerHTML = gauge+'<div class="empty">Aucun match ouvert aux paris pour le moment.</div>'; updateBetSlip(); return; }
   const oddsBtn = (o, matchLabel, marketLabel)=>{
     const picked = !!BET_SLIP[o.id];
     const bg = picked?'rgba(245,197,66,.2)':'var(--pitch)';
@@ -9881,7 +9900,7 @@ async function renderParisBoard(body){
       ${markets.map(k=>mkBlock(m,k)).join('')}
     </div>`;
   };
-  body.innerHTML = `<div style="display:flex;justify-content:flex-end;margin-bottom:8px">${balTxt}</div>` + matches.map(card).join('');
+  body.innerHTML = gauge + matches.map(card).join('');
   body.querySelectorAll('[data-bo]').forEach(b=>b.onclick=()=>{
     const id = b.dataset.bo;
     if(BET_SLIP[id]){ delete BET_SLIP[id]; }
@@ -9896,12 +9915,15 @@ async function renderParisBoard(body){
   updateBetSlip();
 }
 
+function betComboMult(nLegs){ return 1 + Math.min(0.50, Math.max(0, nLegs-3)*0.05); }
 function updateBetSlip(){
   const slip = $('betSlip'); if(!slip) return;
-  const ids = Object.keys(BET_SLIP);
+  const ids = Object.keys(BET_SLIP).filter(k=>k!=='__stake');
   if(!ids.length || CURRENT_VIEW!=='paris'){ slip.style.display='none'; return; }
   slip.style.display='block';
-  const combo = ids.reduce((p,id)=>p*BET_SLIP[id].odds, 1);
+  const rawCombo = ids.reduce((p,id)=>p*BET_SLIP[id].odds, 1);
+  const mult = betComboMult(ids.length);
+  const combo = rawCombo * mult;
   const isCombo = ids.length>1;
   const stake = Math.max(1, Math.min(50, BET_SLIP.__stake||5));
   const potential = Math.min(500, Math.floor(stake*combo));
@@ -9916,8 +9938,11 @@ function updateBetSlip(){
       <button id="betSlipClear" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:.74rem">tout effacer</button>
     </div>
     ${legs}
+    ${mult>1?`<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:.78rem;color:#4ade80">
+      <span>🎁 Bonus combiné (${ids.length} sélections)</span><b>+${Math.round((mult-1)*100)}%</b>
+    </div>`:''}
     <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:.8rem">
-      <span style="color:var(--muted)">Cote totale</span><b style="color:var(--transfer);font-family:'Space Mono'">${combo.toFixed(2)}</b>
+      <span style="color:var(--muted)">Cote totale${mult>1?' (bonus inclus)':''}</span><b style="color:var(--transfer);font-family:'Space Mono'">${combo.toFixed(2)}</b>
     </div>
     <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
       <span style="font-size:.78rem;color:var(--muted)">Mise</span>
@@ -9971,10 +9996,27 @@ async function renderParisTickets(body){
       ${legs}
       <div style="display:flex;justify-content:space-between;font-size:.74rem;color:var(--muted);margin-top:6px;border-top:1px solid var(--line);padding-top:5px">
         <span>Cote ${Number(t.combined_odds).toFixed(2)}</span>
-        <span>${t.status==='pending'?`Gain potentiel ${t.potential} K`:t.status==='won'?`Gain ${t.payout} K`:''}</span>
+        <span>${t.status==='pending'?`Gain potentiel ${t.potential} K`:t.status==='won'?`Gain ${t.payout} K`:t.status==='cashed'?`Encaissé ${t.payout} K`:''}</span>
       </div>
+      ${t.status==='pending'?`<div data-cashout="${t.id}" style="margin-top:8px"></div>`:''}
     </div>`;
   }).join('');
+  // Cash-out : on interroge la valeur de rachat pour chaque ticket en cours.
+  body.querySelectorAll('[data-cashout]').forEach(async slot=>{
+    const id = slot.dataset.cashout;
+    const info = await api.betCashoutValue(id).catch(()=>({available:false}));
+    if(!info || !info.available) return;
+    slot.innerHTML = `<button data-docash="${id}" data-val="${info.value}" class="bid-btn ghost" style="width:100%;padding:8px;font-size:.8rem;margin-top:0">💸 Encaisser maintenant : ${info.value} K <span style="opacity:.7;font-size:.72rem">(${info.legs_won}/${info.legs_total} gagné${info.legs_won>1?'s':''})</span></button>`;
+    const btn = slot.querySelector('[data-docash]');
+    btn.onclick = async ()=>{
+      if(!confirm(`Encaisser ce ticket pour ${info.value} K maintenant ? Tu renonces au gain complet si le reste passe.`)) return;
+      btn.disabled=true;
+      const r = await api.betCashout(id);
+      if(r && r.__error){ btn.disabled=false; return toast(r.__error,'err',4000); }
+      toast(`Encaissé : +${r.value} K`,'ok',3000);
+      renderParis();
+    };
+  });
 }
 
 async function renderParisRank(body){
