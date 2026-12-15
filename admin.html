@@ -996,6 +996,24 @@
     <div id="matchPronoList" style="margin-top:16px"></div>
   </div>
 
+  <!-- Pronostics en Koras (cagnotte mutuelle) -->
+  <h2 data-ic="dice">Pronostics en Koras</h2>
+  <div class="card" style="margin-bottom:14px">
+    <p class="hint" style="margin-bottom:12px">Crée un match réel à pronostiquer <b>en Koras</b> : les managers misent (1 à 20 K) sur <b>1 / N / 2</b>. Toutes les mises forment une <b>cagnotte mutuelle</b> partagée entre les bons pronostics, au prorata. 10% de la cagnotte est réservée à ceux qui trouvent le <b>score exact</b>. Si personne ne trouve l'issue, tout le monde est remboursé. Saisie 100% manuelle (aucune source externe).</p>
+    <div class="row c3" style="margin-bottom:8px">
+      <div><label>Équipe à domicile</label><input id="kpHome" type="text" placeholder="OM"></div>
+      <div><label>Équipe à l'extérieur</label><input id="kpAway" type="text" placeholder="PSG"></div>
+      <div><label>Compétition (optionnel)</label><input id="kpComp" type="text" placeholder="Ligue 1"></div>
+    </div>
+    <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:4px">
+      <div><label>Coup d'envoi (optionnel)</label><input id="kpKickoff" type="datetime-local"></div>
+      <div><label>Clôture des paris</label><input id="kpClose" type="datetime-local"></div>
+      <button class="btn-primary btn-sm" id="btnCreateKoraProno">Créer le match</button>
+    </div>
+    <div id="kpMsg" class="hint" style="font-size:.78rem;margin-top:8px"></div>
+    <div id="koraPronoList" style="margin-top:16px"></div>
+  </div>
+
   <!-- Notes des joueurs par journée (Sofascore) -->
   <h2 data-ic="layers">Harmoniser les clubs</h2>
   <div class="card" style="margin-bottom:14px">
@@ -1952,7 +1970,7 @@ async function refreshGate(){
   $('gate').classList.add('hidden'); $('console').classList.remove('hidden');
   maybeShowWelcome();
   makeSectionsCollapsible();   // replie chaque section (demande d'Audrey)
-  loadPhase(); loadPlayers(); loadProposals(); loadScheduled(); loadTransactions(); loadBonusSettings(); loadBonusTrace(); loadTheme(); loadReleases(); loadMatchdays(); loadTestPhase(); loadResumeDate(); loadCoaches(); loadDelegates(); loadScoringMatchdays(); loadWindows(); loadMarketDates(); loadQuizAdmin(); loadDailyQuizState(); loadAwards(); loadCompensations(); loadBounty(); loadInjuries(); loadAdminTools(); loadRanking(); loadSquadControl(); loadRetired(); loadDirectTest(); loadOverview(); loadFinance(); loadProposalHistory(); loadTradesHistory(); loadSeasons(); loadDivisions(); loadChallenges(); loadBaremes(); loadMuteList(); loadDeleteManagerSelect(); loadPronos(); loadMatchPronos(); loadPlayerNotes(); loadUnavail(); initUnavailPicker(); loadPolls(); loadVtournament(); loadVmwin(); loadRansomAdmin(); loadAnalytics(); loadDraftAdmin(); renderAdminFaq(); loadAnnonce(); loadHonor(); loadThanks(); loadAdminActions(); loadHealth(); loadConseilAdmin(); loadScoutLock(); loadClosedAuctions();
+  loadPhase(); loadPlayers(); loadProposals(); loadScheduled(); loadTransactions(); loadBonusSettings(); loadBonusTrace(); loadTheme(); loadReleases(); loadMatchdays(); loadTestPhase(); loadResumeDate(); loadCoaches(); loadDelegates(); loadScoringMatchdays(); loadWindows(); loadMarketDates(); loadQuizAdmin(); loadDailyQuizState(); loadAwards(); loadCompensations(); loadBounty(); loadInjuries(); loadAdminTools(); loadRanking(); loadSquadControl(); loadRetired(); loadDirectTest(); loadOverview(); loadFinance(); loadProposalHistory(); loadTradesHistory(); loadSeasons(); loadDivisions(); loadChallenges(); loadBaremes(); loadMuteList(); loadDeleteManagerSelect(); loadPronos(); loadMatchPronos(); loadKoraPronos(); loadPlayerNotes(); loadUnavail(); initUnavailPicker(); loadPolls(); loadVtournament(); loadVmwin(); loadRansomAdmin(); loadAnalytics(); loadDraftAdmin(); renderAdminFaq(); loadAnnonce(); loadHonor(); loadThanks(); loadAdminActions(); loadHealth(); loadConseilAdmin(); loadScoutLock(); loadClosedAuctions();
 }
 
 // Organise les sections (<h2> + contenu) en ONGLETS thématiques, pour ne
@@ -1973,7 +1991,7 @@ const ADMIN_TABS = [
       "Inviter des managers","Classement des managers","Contrôle des effectifs","Ligues & divisions","Modération du chat",
       "Supprimer un manager","Suspendre le dénichement","Récompenses de fin de saison","Compensations"] },
   { id:'jeu', label:'🎮 Jeu & animations', titles:[
-      "Journées & Compositions","Notes des joueurs — par journée","Pronostics — matchs","Pronostics",
+      "Journées & Compositions","Notes des joueurs — par journée","Pronostics — matchs","Pronostics en Koras","Pronostics",
       "Défis & objectifs","Sondages de ligue","🏆 Tournoi (coupe éclair)","⏳ Fenêtre des matchs virtuels","Mise à prix","Prise d'otage","Draft"] },
   { id:'config', label:'🎛️ Config', titles:[
       "Éditeur de barèmes","Barèmes","Bonus & Quiz","Apparence du site","Export","Récap de journée"] },
@@ -4289,6 +4307,81 @@ if($('btnCreateMatchProno')) $('btnCreateMatchProno').onclick = async ()=>{
   showMsg($('msg2'),'Match créé — les paris sont ouverts.',true);
   $('mpHome').value=''; $('mpAway').value=''; $('mpKickoff').value='';
   loadMatchPronos();
+};
+
+// ---------- Pronostics en Koras (cagnotte mutuelle) ----------
+async function loadKoraPronos(){
+  const el = $('koraPronoList'); if(!el) return;
+  let rows;
+  try { rows = await api.pronosAdminList(); }
+  catch(e){ el.innerHTML = '<p class="hint">Passe le script db/442 pour activer les pronos en Koras.</p>'; return; }
+  const esc = s => String(s==null?'':s).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+  const SL = {open:'🟢 Paris ouverts',closed:'🔒 Clôturé',settled:'✅ Réglé',cancelled:'✖ Annulé'};
+  const RESL = {H:'1 · domicile',D:'N · nul',A:'2 · extérieur'};
+  const row = (p)=>{
+    const ko = p.kickoff_at ? new Date(p.kickoff_at).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '—';
+    const cl = p.close_at ? new Date(p.close_at).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '—';
+    let action = '';
+    if(p.status==='settled'){
+      const win = (p.score_home>p.score_away)?'H':(p.score_home===p.score_away)?'D':'A';
+      action = `<span style="color:#4ade80;font-size:.82rem">Réglé : <b>${p.score_home}–${p.score_away}</b> (${RESL[win]}) · cagnotte ${p.pool} K</span>`;
+    } else if(p.status==='cancelled'){
+      action = `<span class="hint" style="font-size:.82rem">Annulé — mises remboursées.</span>`;
+    } else {
+      action = `<span class="hint" style="font-size:.74rem;margin-right:4px">Score réel :</span>
+        <input type="number" min="0" max="99" data-kph="${p.id}" style="width:48px;padding:5px;text-align:center" placeholder="0">
+        <span>–</span>
+        <input type="number" min="0" max="99" data-kpa="${p.id}" style="width:48px;padding:5px;text-align:center" placeholder="0">
+        <button class="btn-primary btn-sm" data-kpresolve="${p.id}" style="font-size:.72rem;margin-left:6px">Régler &amp; distribuer</button>
+        <button class="btn-ghost btn-sm" data-kpcancel="${p.id}" style="font-size:.72rem;margin-left:4px">Annuler (rembourser)</button>`;
+    }
+    return `<div style="padding:10px 0;border-top:1px solid var(--line)">
+      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <b style="font-size:.9rem">${esc(p.home)} – ${esc(p.away)}</b>
+        <span style="font-size:.74rem;color:var(--muted)">${p.competition?esc(p.competition)+' · ':''}⚽ ${ko} · ⏱ clôt. ${cl} · ${SL[p.status]||p.status} · 💰 ${p.pool} K · ${p.n_bets} pari(s)</span>
+      </div>
+      <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:4px;align-items:center">${action}</div>
+    </div>`;
+  };
+  if(!rows.length){ el.innerHTML = '<p class="hint">Aucun match pour le moment.</p>'; }
+  else el.innerHTML = rows.map(row).join('');
+
+  el.querySelectorAll('[data-kpresolve]').forEach(b=>b.onclick=async()=>{
+    const id = b.dataset.kpresolve;
+    const h = parseInt((el.querySelector(`[data-kph="${id}"]`)||{}).value,10);
+    const a = parseInt((el.querySelector(`[data-kpa="${id}"]`)||{}).value,10);
+    if(isNaN(h)||isNaN(a)) return showMsg($('msg2'),'Saisis le score réel (ex. 2 – 1).');
+    if(!confirm(`Régler le match ${h}–${a} et distribuer la cagnotte (1/N/2 au prorata + bonus score exact) ?\n\nCette action est définitive.`)) return;
+    const r = await api.pronosSettle(id, h, a);
+    if(r && r.__error) return showMsg($('msg2'), r.__error);
+    const msg = r.refunded_all
+      ? `Personne n'a trouvé l'issue — ${r.distributed} K remboursés.`
+      : `Réglé : ${r.distributed} K distribués · ${r.exact_winners} score(s) exact(s).`;
+    showMsg($('msg2'), msg, true);
+    loadKoraPronos();
+  });
+  el.querySelectorAll('[data-kpcancel]').forEach(b=>b.onclick=async()=>{
+    const id = b.dataset.kpcancel;
+    if(!confirm('Annuler ce match et rembourser toutes les mises ?')) return;
+    const r = await api.pronosAdminCancel(id);
+    if(r && r.__error) return showMsg($('msg2'), r.__error);
+    showMsg($('msg2'), `Annulé — ${r.refunded} mise(s) remboursée(s).`, true);
+    loadKoraPronos();
+  });
+}
+if($('btnCreateKoraProno')) $('btnCreateKoraProno').onclick = async ()=>{
+  const home = $('kpHome').value.trim(), away = $('kpAway').value.trim();
+  const comp = $('kpComp').value.trim() || null;
+  const koRaw = $('kpKickoff').value, clRaw = $('kpClose').value;
+  if(!home || !away) return showMsg($('msg2'),'Indique les deux équipes.');
+  if(!clRaw) return showMsg($('msg2'),'Indique l\'heure de clôture des paris.');
+  const kickoff = koRaw ? new Date(koRaw).toISOString() : null;
+  const close = new Date(clRaw).toISOString();
+  const r = await api.pronosAdminCreate(home, away, comp, kickoff, close);
+  if(r && r.__error) return showMsg($('msg2'), r.__error);
+  showMsg($('msg2'),'Match créé — les paris en Koras sont ouverts.',true);
+  $('kpHome').value=''; $('kpAway').value=''; $('kpComp').value=''; $('kpKickoff').value=''; $('kpClose').value='';
+  loadKoraPronos();
 };
 // Import / résolution automatique via l'Edge Function.
 function syncMatchdaySel(){

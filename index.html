@@ -1891,6 +1891,7 @@
         <div style="font-size:.9rem">Ton capital : <b id="pronosCapital" style="color:var(--transfer)">—</b> pts</div>
         <button id="pronosRankBtn" class="btn-ghost btn-sm" data-ic="trophy" style="font-size:.8rem;display:inline-flex;align-items:center;gap:5px">Classement pronostiqueurs</button>
       </div>
+      <div id="koraPronosSection" style="margin-bottom:22px"></div>
       <div id="matchPronosSection" style="margin-bottom:22px"></div>
       <div id="pronosList"></div>
       <div id="pronosRank" style="display:none;margin-top:18px"></div>
@@ -17625,7 +17626,8 @@ async function renderPronos(){
     api.pronosList().catch(()=>[]), api.myPronosPoints().catch(()=>0)
   ]);
   $('pronosCapital').textContent = capital;
-  await renderMatchPronos();   // section « Matchs de championnat » en tête
+  try { await renderKoraPronos(); } catch(e){ const b=$('koraPronosSection'); if(b) b.innerHTML=''; }  // Pronos en Koras (cagnotte mutuelle)
+  await renderMatchPronos();   // section « Matchs de championnat » (points pronos)
   const el = $('pronosList');
   if(!list.length){ el.innerHTML = '<div class="empty">Aucun pronostic ouvert pour le moment.</div>'; }
   else el.innerHTML = list.map(p=>{
@@ -17671,6 +17673,134 @@ async function renderPronos(){
       }</tbody></table>`;
     box.style.display='block';
   };
+}
+
+// ---------- Pronostics de championnat en KORAS (cagnotte mutuelle, db/442) ----------
+const KP_PICK = {};   // état local du choix en cours par match : { [id]: {pick, sh, sa, stake} }
+async function renderKoraPronos(){
+  const box = $('koraPronosSection'); if(!box) return;
+  const I=(typeof ic==='function')?ic:(()=>'');
+  const esc = s => String(s||'').replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
+  const RESL = {H:'1',D:'N',A:'2'};
+  const RESLBL = {H:'Domicile',D:'Nul',A:'Extérieur'};
+  const [matches, mine, bal] = await Promise.all([
+    api.pronosOpen().catch(()=>[]),
+    api.pronosMyBets(30).catch(()=>[]),
+    api.managerBalance(ME.id).catch(()=>null)
+  ]);
+  const myBal = (bal==null)?null:bal;
+  if(!matches.length && !(mine||[]).length){ box.innerHTML=''; return; }
+
+  const card = (m)=>{
+    const ko = m.kickoff_at ? new Date(m.kickoff_at) : null;
+    const close = m.close_at ? new Date(m.close_at) : null;
+    const koTxt = ko ? ko.toLocaleString('fr-FR',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '';
+    const closeTxt = close ? close.toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '';
+    const mb = m.my_bet;
+    const st = KP_PICK[m.id] || { pick: mb?mb.pick:null, sh: mb?mb.pred_home:'', sa: mb?mb.pred_away:'', stake: mb?mb.stake:5 };
+    KP_PICK[m.id] = st;
+    const pool = m.pool||0;
+    const poolBy = {H:m.pool_h||0, D:m.pool_d||0, A:m.pool_a||0};
+    // Boutons 1/N/2 avec part de cagnotte par issue
+    const btns = ['H','D','A'].map(k=>{
+      const sel = st.pick===k;
+      const bg = sel?'rgba(245,197,66,.18)':'var(--pitch)';
+      const bd = sel?'var(--transfer)':'var(--line)';
+      const share = pool>0 ? Math.round(poolBy[k]/pool*100) : 0;
+      return `<button data-kp="${m.id}" data-pick="${k}"
+        style="flex:1;min-width:72px;background:${bg};border:1px solid ${bd};border-radius:9px;padding:9px 6px;color:var(--chalk);cursor:pointer;font-size:.84rem;font-weight:800">
+        ${RESL[k]}<br><span style="font-size:.64rem;color:var(--muted);font-weight:500">${RESLBL[k]}</span>
+        <br><span style="font-size:.62rem;color:var(--transfer);font-weight:700">${poolBy[k]} K · ${share}%</span></button>`;
+    }).join('');
+    // Estimation de gain potentiel si mon issue gagne (cagnotte 1N2 au prorata, hors bonus exact)
+    let estim = '';
+    if(st.pick){
+      const stake = Math.max(1, parseInt(st.stake,10)||0);
+      const winPool = poolBy[st.pick] + (mb && mb.pick===st.pick ? 0 : stake); // ma mise rejoint la part
+      const total   = pool + (mb ? (stake-(mb.stake||0)) : stake);
+      const base1n2 = Math.floor(total*0.9); // ~90% (10% réservé bonus exact possible)
+      const est = winPool>0 ? Math.floor(base1n2 * stake / winPool) : stake;
+      estim = `<div style="font-size:.72rem;color:var(--muted);margin-top:7px">Gain estimé si <b style="color:var(--chalk)">${RESL[st.pick]}</b> passe : ~<b style="color:#4ade80">${est} K</b> <span style="opacity:.7">(+ bonus si score exact)</span></div>`;
+    }
+    const scoreRow = st.pick ? `
+      <div style="display:flex;align-items:center;gap:6px;margin-top:8px;font-size:.78rem;color:var(--muted);flex-wrap:wrap">
+        <span>Score exact (bonus) :</span>
+        <input type="number" min="0" max="99" value="${st.sh??''}" data-kpsh="${m.id}" style="width:46px;padding:5px;text-align:center;border:1px solid var(--line);border-radius:6px;background:var(--pitch);color:var(--chalk)">
+        <span>–</span>
+        <input type="number" min="0" max="99" value="${st.sa??''}" data-kpsa="${m.id}" style="width:46px;padding:5px;text-align:center;border:1px solid var(--line);border-radius:6px;background:var(--pitch);color:var(--chalk)">
+      </div>` : '';
+    const stakeRow = st.pick ? `
+      <div style="display:flex;align-items:center;gap:9px;margin-top:9px;flex-wrap:wrap">
+        <span style="font-size:.78rem;color:var(--muted)">Mise :</span>
+        <input type="range" min="1" max="20" value="${Math.min(20,Math.max(1,parseInt(st.stake,10)||5))}" data-kpstake="${m.id}" style="flex:1;min-width:120px;accent-color:var(--transfer)">
+        <b data-kpstakeval="${m.id}" style="color:var(--transfer);font-family:'Space Mono';min-width:46px;text-align:right">${st.stake} K</b>
+        <button data-kpsave="${m.id}" class="bid-btn" style="width:auto;padding:8px 18px;font-size:.84rem;font-weight:800">${mb?'Modifier':'Parier'}</button>
+      </div>` : '';
+    const mineTag = mb ? `<span style="color:var(--transfer);font-size:.7rem">· pari posé : ${RESL[mb.pick]} · ${mb.stake} K${(mb.pred_home!=null)?` · score ${mb.pred_home}–${mb.pred_away}`:''}</span>` : '';
+    return `<div style="border:1px solid var(--line);border-radius:12px;padding:13px 15px;margin-bottom:12px;background:var(--pitch-2)">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">
+        <b style="font-size:.95rem">${esc(m.home)} <span style="color:var(--muted)">vs</span> ${esc(m.away)}</b>
+        <span style="font-size:.72rem;color:var(--muted)">${m.competition?esc(m.competition)+' · ':''}💰 cagnotte <b style="color:var(--transfer)">${pool} K</b> · ${m.n_bets} pari${m.n_bets>1?'s':''}</span>
+      </div>
+      <div style="font-size:.72rem;color:var(--muted);margin-bottom:8px">${ko?('⚽ '+koTxt+' · '):''}⏱ paris jusqu'au ${closeTxt} ${mineTag}</div>
+      <div style="display:flex;gap:6px">${btns}</div>
+      ${scoreRow}${stakeRow}${estim}
+    </div>`;
+  };
+
+  const header = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+      <h3 style="font-family:'Archivo';font-weight:900;font-size:1.05rem;margin:0;display:flex;align-items:center;gap:7px">💰 Pronos en Koras <span style="font-size:.66rem;background:var(--transfer);color:#1a1205;padding:2px 8px;border-radius:9px;font-weight:800">CAGNOTTE</span></h3>
+      ${myBal!=null?`<span style="font-size:.8rem;color:var(--muted)">Solde : <b style="color:var(--transfer)">${myBal} K</b></span>`:''}
+    </div>
+    <p style="font-size:.76rem;color:var(--muted);margin:-4px 0 12px">Mise tes Koras sur le résultat (1/N/2). Toutes les mises forment une <b>cagnotte</b> partagée entre les bons pronostics, au prorata. Devine le <b>score exact</b> pour une part bonus. Si personne ne trouve l'issue, tout le monde est remboursé.</p>`;
+
+  const open = matches.length ? matches.map(card).join('')
+    : `<div class="empty" style="margin-bottom:14px">Aucun match ouvert aux paris pour le moment.</div>`;
+
+  // Historique de mes paris Koras (réglés)
+  const settled = (mine||[]).filter(b=>b.status==='settled' || b.status==='cancelled');
+  let hist = '';
+  if(settled.length){
+    hist = `<details style="margin-top:6px"><summary style="cursor:pointer;font-size:.82rem;color:var(--muted);font-weight:700">📜 Mes paris réglés (${settled.length})</summary>
+      <div style="margin-top:8px">${settled.map(b=>{
+        const r = b.result;
+        const tag = r==='win'?'<span style="color:#4ade80;font-weight:700">Gagné</span>'
+          : r==='refund'?'<span style="color:var(--muted)">Remboursé</span>'
+          : b.status==='cancelled'?'<span style="color:var(--muted)">Annulé</span>'
+          : '<span style="color:#f87171">Perdu</span>';
+        const net = (b.payout!=null) ? (b.payout - b.stake) : -b.stake;
+        const netTxt = net>0?`<span style="color:#4ade80">+${net} K</span>`:net<0?`<span style="color:#f87171">${net} K</span>`:'0 K';
+        return `<div style="display:flex;justify-content:space-between;gap:8px;font-size:.78rem;padding:6px 0;border-bottom:1px solid var(--line)">
+          <span>${esc(b.home)} ${b.score_home??'?'}–${b.score_away??'?'} ${esc(b.away)} · ${RESL[b.pick]} (${b.stake} K)${b.exact_hit?' 🎯':''}</span>
+          <span>${tag} · ${netTxt}</span></div>`;
+      }).join('')}</div></details>`;
+  }
+
+  box.innerHTML = header + open + hist;
+
+  // --- Câblage ---
+  box.querySelectorAll('[data-kp]').forEach(b=>b.onclick=()=>{
+    const id=b.dataset.kp; KP_PICK[id] = KP_PICK[id]||{}; KP_PICK[id].pick=b.dataset.pick;
+    renderKoraPronos();
+  });
+  box.querySelectorAll('[data-kpsh]').forEach(el=>el.oninput=()=>{ const id=el.dataset.kpsh; KP_PICK[id].sh=el.value; });
+  box.querySelectorAll('[data-kpsa]').forEach(el=>el.oninput=()=>{ const id=el.dataset.kpsa; KP_PICK[id].sa=el.value; });
+  box.querySelectorAll('[data-kpstake]').forEach(el=>el.oninput=()=>{
+    const id=el.dataset.kpstake; KP_PICK[id].stake=parseInt(el.value,10);
+    const lbl=box.querySelector(`[data-kpstakeval="${id}"]`); if(lbl) lbl.textContent=el.value+' K';
+  });
+  box.querySelectorAll('[data-kpsave]').forEach(b=>b.onclick=async()=>{
+    const id=b.dataset.kpsave; const st=KP_PICK[id];
+    if(!st||!st.pick) return toast('Choisis d\'abord 1, N ou 2.','err');
+    const stake=Math.max(1,Math.min(20,parseInt(st.stake,10)||0));
+    const sh = (st.sh===''||st.sh==null)?null:parseInt(st.sh,10);
+    const sa = (st.sa===''||st.sa==null)?null:parseInt(st.sa,10);
+    b.disabled=true; b.textContent='…';
+    const r = await api.pronosPlaceBet(id, st.pick, sh, sa, stake);
+    if(r && r.__error){ b.disabled=false; return toast(r.__error,'err',4500); }
+    toast('Pari enregistré ! '+(sh!=null&&sa!=null?'Score exact tenté 🎯':''),'ok',3000);
+    renderKoraPronos();
+  });
 }
 
 // ---------- Pronostics sur les matchs de championnat ----------

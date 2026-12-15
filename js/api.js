@@ -3351,3 +3351,48 @@ export async function vmatchNarrative(matchId) {
   if (error) return { __error: error.message };
   return data;
 }
+
+// ============================================================
+//  Pronostics de championnat en Koras (db/442)
+// ============================================================
+export async function pronosOpen() {
+  const { data, error } = await sb.rpc('qm_pronos_open');
+  if (error) { console.error('qm_pronos_open:', error.message); return []; }
+  return data ?? [];
+}
+export async function pronosPlaceBet(matchId, pick, predHome, predAway, stake) {
+  const { data, error } = await sb.rpc('qm_pronos_place_bet', {
+    p_match: matchId, p_pick: pick,
+    p_pred_home: (predHome ?? null), p_pred_away: (predAway ?? null), p_stake: stake });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function pronosMyBets(limit = 40) {
+  const { data, error } = await sb.rpc('qm_pronos_my_bets', { p_limit: limit });
+  if (error) { console.error('qm_pronos_my_bets:', error.message); return []; }
+  return data ?? [];
+}
+// --- Admin ---
+export async function pronosAdminList() {
+  const { data, error } = await sb.rpc('qm_pronos_admin_list');
+  if (error) { console.error('qm_pronos_admin_list:', error.message); return []; }
+  return data ?? [];
+}
+export async function pronosAdminCreate(home, away, competition, kickoffAt, closeAt) {
+  const { data, error } = await sb.rpc('qm_pronos_admin_create', {
+    p_home: home, p_away: away, p_competition: (competition ?? null),
+    p_kickoff: (kickoffAt ?? null), p_close: closeAt });
+  if (error) return { __error: error.message };
+  return { id: data };
+}
+export async function pronosAdminCancel(matchId) {
+  const { data, error } = await sb.rpc('qm_pronos_admin_cancel', { p_match: matchId });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function pronosSettle(matchId, scoreHome, scoreAway) {
+  const { data, error } = await sb.rpc('qm_pronos_settle', {
+    p_match: matchId, p_score_home: scoreHome, p_score_away: scoreAway });
+  if (error) return { __error: error.message };
+  return data;
+}
