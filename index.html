@@ -866,6 +866,8 @@
   .bid-btn:disabled{opacity:.7;cursor:default;transform:none;box-shadow:none}
   .bid-btn.owned{background:transparent;color:var(--muted);border:1px solid var(--line);cursor:default}
   .bid-btn.ghost{background:transparent;color:var(--transfer);border:1px solid var(--transfer)}
+  .pstab{padding:8px 14px;border-radius:9px;border:1px solid var(--line);background:var(--pitch);color:var(--muted);font-weight:800;cursor:pointer;font-size:.82rem}
+  .pstab.on{border-color:var(--transfer);background:var(--transfer);color:#1a1a1a}
   .bid-btn.ghost:hover{background:var(--transfer);color:var(--pitch)}
   /* Enchère rapide (un clic) : vert, compacte, mise en avant */
   .bid-btn.quick{background:linear-gradient(180deg,#5de88a,#2fbf63);color:#07210f;border:none;
@@ -1143,6 +1145,7 @@
         <button data-v="managers" id="mgrMenuBtn" data-ic="users">Managers <span id="mgrMenuBadge" style="display:none;background:var(--live);color:#fff;font-size:.66rem;font-weight:800;padding:1px 7px;border-radius:9px;margin-left:4px"></span></button>
 
         <div class="more-sec">🎲 Jeux & défis</div>
+        <button data-v="paris" data-ic="dice">Paris <span style="font-size:.6rem;background:var(--transfer);color:#1a1205;padding:1px 6px;border-radius:8px;font-weight:800;margin-left:3px">KORAS</span></button>
         <button data-v="pronos" data-ic="dice">Pronos</button>
         <button id="dailyQuizMenuBtn" data-ic="calendar">Quiz du jour</button>
         <button id="quizMenuBtn" data-ic="trophy">Quiz mercato</button>
@@ -1835,6 +1838,23 @@
     <div id="vmhistoryBody"><div class="empty">Chargement…</div></div>
   </section>
 
+  <!-- PARIS FOOTBALL EN KORAS -->
+  <section class="view" id="paris">
+    <div class="eyebrow">Paris sportifs</div>
+    <h1>Les <em>paris</em> en Koras</h1>
+    <p style="color:var(--muted);max-width:680px;margin-bottom:6px">Mise tes Koras sur de vrais matchs : résultat, double chance, buts, score exact, buteur. Les <b>cotes évoluent</b> selon les mises de tous. Combine plusieurs paris pour multiplier le gain — mais il faut tout gagner.</p>
+    <div id="parisChampBanner"></div>
+    <div id="parisTabs" style="display:flex;gap:6px;margin:10px 0 14px;flex-wrap:wrap">
+      <button class="pstab on" data-ptab="board">🎯 Matchs</button>
+      <button class="pstab" data-ptab="tickets">🎟️ Mes tickets</button>
+      <button class="pstab" data-ptab="rank">🏆 Classement</button>
+      <button class="pstab" data-ptab="stats">📊 Mes stats</button>
+    </div>
+    <div id="parisBody"><div class="empty">Chargement…</div></div>
+    <!-- Panier de pari (bet slip) -->
+    <div id="betSlip" style="display:none;position:fixed;right:16px;bottom:16px;z-index:40;width:min(340px,92vw);background:var(--pitch-2);border:1px solid var(--transfer);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.4);padding:14px"></div>
+  </section>
+
   <!-- ROUE DE LA FORTUNE (bouton dédié) -->
   <section class="view" id="wheel">
     <div class="eyebrow">Récompense quotidienne</div>
@@ -1891,8 +1911,6 @@
         <div style="font-size:.9rem">Ton capital : <b id="pronosCapital" style="color:var(--transfer)">—</b> pts</div>
         <button id="pronosRankBtn" class="btn-ghost btn-sm" data-ic="trophy" style="font-size:.8rem;display:inline-flex;align-items:center;gap:5px">Classement pronostiqueurs</button>
       </div>
-      <div id="koraPronosSection" style="margin-bottom:22px"></div>
-      <div id="matchPronosSection" style="margin-bottom:22px"></div>
       <div id="pronosList"></div>
       <div id="pronosRank" style="display:none;margin-top:18px"></div>
     </div>
@@ -2832,7 +2850,7 @@ let ME = null;         // manager connecté (ou null)
 let PLAYERS = [];      // cache des joueurs
 
 // ---------- Navigation (centralisée : nav haut, menu Plus, barre du bas) ----------
-const SECONDARY_VIEWS = ['league','bonus','penalty','rank','feed','chat','messages','managers','pronos','achievements','mystats','scouts','alerts','gazette','polls','calendar','draft','rules','faq','records','palmares','galerie','vmatch','tactics','vtournament'];
+const SECONDARY_VIEWS = ['league','bonus','penalty','rank','feed','chat','messages','managers','pronos','achievements','mystats','scouts','alerts','gazette','polls','calendar','draft','rules','faq','records','palmares','galerie','vmatch','tactics','vtournament','paris'];
 let CURRENT_VIEW = 'home';
 // --- Analytics : identifiant de session + traçage des vues ---
 let ANALYTICS_SESSION = null;
@@ -2881,8 +2899,9 @@ function goView(v){
              rank:renderRank, feed:renderFeed, home:renderHome, lineup:renderLineup, auctions:renderAuctions,
              rules:renderLiveRules, chat:renderChat, messages:renderMessages, managers:renderManagers, pronos:renderPronos, calendar:renderCalendar, achievements:renderAchievements, gazette:renderGazette, polls:renderPolls, mystats:renderMyStats, draft:renderDraft, faq:renderFaq, records:renderRecords, alerts:renderAlerts, scouts:renderScouts, palmares:renderPalmares, galerie:renderGalerie, vmatch:renderVmatch, tactics:renderTactics, vtournament:renderVtournament,
              league:()=>{ renderLeagueBanner(); fillCompteursBox('leagueCompteursBox'); },
-             wheel:renderWheel, vmhistory:renderVmHistory};
+             wheel:renderWheel, vmhistory:renderVmHistory, paris:renderParis};
   if(R[v]) R[v]();
+  if(v!=='paris'){ const bs=$('betSlip'); if(bs) bs.style.display='none'; }  // masque le panier hors de Paris
   if(v==='auctions' && typeof clearAuctionPulse==='function') clearAuctionPulse();
   if(v==='lineup' && typeof setLineupPulse==='function') setLineupPulse(false);
   // Barre d'enchère flottante : on la ré-arme en entrant, on la masque en sortant.
@@ -9798,6 +9817,202 @@ const WHEEL_COLORS = ['#f5c542','#2a6f4e','#e0574a','#3b82f6','#a855f7','#14b8a6
 function wheelSliceIcon(kind){
   return kind==='kora' ? '🪙' : kind==='pass' ? '🎟️' : kind==='joker' ? '🃏' : '😅';
 }
+
+// ============================================================
+//  PARIS FOOTBALL EN KORAS (db/443)
+// ============================================================
+let PARIS_TAB = 'board';
+const BET_SLIP = {};   // { [outcomeId]: {odds, selLabel, marketLabel, matchLabel} }
+const pEsc = s => String(s==null?'':s).replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
+
+async function renderParis(){
+  const body = $('parisBody'); if(!body) return;
+  if(!ME){ body.innerHTML = '<div class="empty">Connecte-toi pour parier.</div>'; return; }
+  // Bannière champion du mois
+  try {
+    const champ = await api.betLastMonthChampion();
+    const bn = $('parisChampBanner');
+    if(bn && champ && champ.team){
+      bn.innerHTML = `<div style="background:linear-gradient(90deg,rgba(245,197,66,.16),transparent);border:1px solid var(--transfer);border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:.82rem">🏆 Meilleur pronostiqueur de ${pEsc(champ.period||'')} : <b style="color:var(--transfer)">${pEsc(champ.team)}</b> (+${champ.net} K nets)</div>`;
+    } else if(bn){ bn.innerHTML=''; }
+  } catch(e){}
+  // Onglets
+  document.querySelectorAll('#parisTabs .pstab').forEach(b=>{
+    b.classList.toggle('on', b.dataset.ptab===PARIS_TAB);
+    b.onclick = ()=>{ PARIS_TAB=b.dataset.ptab; renderParis(); };
+  });
+  if(PARIS_TAB==='board') return renderParisBoard(body);
+  if(PARIS_TAB==='tickets') return renderParisTickets(body);
+  if(PARIS_TAB==='rank') return renderParisRank(body);
+  if(PARIS_TAB==='stats') return renderParisStats(body);
+}
+
+async function renderParisBoard(body){
+  const bal = await api.managerBalance(ME.id).catch(()=>null);
+  let matches = [];
+  try { matches = await api.betBoard(); } catch(e){ body.innerHTML='<div class="empty">Paris indisponibles.</div>'; return; }
+  const balTxt = (bal!=null)?`<span style="font-size:.82rem;color:var(--muted)">Solde : <b style="color:var(--transfer)">${bal} K</b></span>`:'';
+  if(!matches.length){ body.innerHTML = `<div style="display:flex;justify-content:flex-end;margin-bottom:8px">${balTxt}</div><div class="empty">Aucun match ouvert aux paris pour le moment.</div>`; updateBetSlip(); return; }
+  const oddsBtn = (o, matchLabel, marketLabel)=>{
+    const picked = !!BET_SLIP[o.id];
+    const bg = picked?'rgba(245,197,66,.2)':'var(--pitch)';
+    const bd = picked?'var(--transfer)':'var(--line)';
+    return `<button data-bo="${o.id}" data-odds="${o.odds}"
+      data-sel="${pEsc(o.label)}" data-mk="${pEsc(marketLabel)}" data-mt="${pEsc(matchLabel)}"
+      style="flex:1;min-width:0;background:${bg};border:1px solid ${bd};border-radius:8px;padding:8px 6px;color:var(--chalk);cursor:pointer;font-size:.78rem;font-weight:600;text-align:center">
+      <span style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${pEsc(o.label)}</span>
+      <b style="color:var(--transfer);font-family:'Space Mono';font-size:.86rem">${Number(o.odds).toFixed(2)}</b></button>`;
+  };
+  const mkBlock = (m, k)=>{
+    const ml = m.home+' – '+m.away;
+    return `<div style="margin-top:8px">
+      <div style="font-size:.72rem;color:var(--muted);margin-bottom:4px">${pEsc(k.label)}</div>
+      <div style="display:flex;gap:5px;flex-wrap:wrap">${(k.outcomes||[]).map(o=>oddsBtn(o,ml,k.label)).join('')}</div>
+    </div>`;
+  };
+  const card = (m)=>{
+    const close = m.close_at? new Date(m.close_at).toLocaleString('fr-FR',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
+    const markets = (m.markets||[]);
+    return `<div style="border:1px solid var(--line);border-radius:12px;padding:13px 15px;margin-bottom:12px;background:var(--pitch-2)">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <b style="font-size:.96rem">${pEsc(m.home)} <span style="color:var(--muted)">vs</span> ${pEsc(m.away)}</b>
+        <span style="font-size:.72rem;color:var(--muted)">${m.competition?pEsc(m.competition)+' · ':''}⏱ ${close}</span>
+      </div>
+      ${markets.map(k=>mkBlock(m,k)).join('')}
+    </div>`;
+  };
+  body.innerHTML = `<div style="display:flex;justify-content:flex-end;margin-bottom:8px">${balTxt}</div>` + matches.map(card).join('');
+  body.querySelectorAll('[data-bo]').forEach(b=>b.onclick=()=>{
+    const id = b.dataset.bo;
+    if(BET_SLIP[id]){ delete BET_SLIP[id]; }
+    else {
+      // Un seul choix par match dans le panier : retire une sélection existante du même match.
+      const mt = b.dataset.mt;
+      Object.keys(BET_SLIP).forEach(k=>{ if(BET_SLIP[k].matchLabel===mt) delete BET_SLIP[k]; });
+      BET_SLIP[id] = { odds:parseFloat(b.dataset.odds), selLabel:b.dataset.sel, marketLabel:b.dataset.mk, matchLabel:mt };
+    }
+    renderParisBoard(body);
+  });
+  updateBetSlip();
+}
+
+function updateBetSlip(){
+  const slip = $('betSlip'); if(!slip) return;
+  const ids = Object.keys(BET_SLIP);
+  if(!ids.length || CURRENT_VIEW!=='paris'){ slip.style.display='none'; return; }
+  slip.style.display='block';
+  const combo = ids.reduce((p,id)=>p*BET_SLIP[id].odds, 1);
+  const isCombo = ids.length>1;
+  const stake = Math.max(1, Math.min(50, BET_SLIP.__stake||5));
+  const potential = Math.min(500, Math.floor(stake*combo));
+  const legs = ids.map(id=>`<div style="display:flex;justify-content:space-between;gap:8px;font-size:.76rem;padding:5px 0;border-bottom:1px solid var(--line)">
+      <span style="flex:1;overflow:hidden">${pEsc(BET_SLIP[id].selLabel)}<br><span style="color:var(--muted);font-size:.68rem">${pEsc(BET_SLIP[id].matchLabel)}</span></span>
+      <span style="white-space:nowrap"><b style="color:var(--transfer);font-family:'Space Mono'">${BET_SLIP[id].odds.toFixed(2)}</b>
+      <button data-rmbo="${id}" style="background:none;border:none;color:#f87171;cursor:pointer;font-size:1rem;margin-left:4px">×</button></span>
+    </div>`).join('');
+  slip.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+      <b style="font-size:.9rem">🎟️ ${isCombo?`Combiné (${ids.length})`:'Pari simple'}</b>
+      <button id="betSlipClear" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:.74rem">tout effacer</button>
+    </div>
+    ${legs}
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:.8rem">
+      <span style="color:var(--muted)">Cote totale</span><b style="color:var(--transfer);font-family:'Space Mono'">${combo.toFixed(2)}</b>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
+      <span style="font-size:.78rem;color:var(--muted)">Mise</span>
+      <input type="range" min="1" max="50" value="${stake}" id="betSlipStake" style="flex:1;accent-color:var(--transfer)">
+      <b id="betSlipStakeVal" style="color:var(--transfer);font-family:'Space Mono';min-width:44px;text-align:right">${stake} K</b>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:.82rem">
+      <span style="color:var(--muted)">Gain potentiel</span>
+      <b style="color:#4ade80">${potential} K${potential>=500?' (max)':''}</b>
+    </div>
+    <button id="betSlipGo" class="bid-btn" style="width:100%;margin-top:10px;padding:10px;font-weight:800">Valider le ticket · ${stake} K</button>
+    <div id="betSlipMsg" style="font-size:.74rem;text-align:center;margin-top:6px;min-height:14px"></div>`;
+  slip.querySelectorAll('[data-rmbo]').forEach(b=>b.onclick=()=>{ delete BET_SLIP[b.dataset.rmbo]; renderParisBoard($('parisBody')); });
+  if($('betSlipClear')) $('betSlipClear').onclick=()=>{ Object.keys(BET_SLIP).forEach(k=>delete BET_SLIP[k]); renderParisBoard($('parisBody')); };
+  const sr=$('betSlipStake');
+  if(sr) sr.oninput=()=>{ BET_SLIP.__stake=parseInt(sr.value,10); updateBetSlip(); };
+  if($('betSlipGo')) $('betSlipGo').onclick=async()=>{
+    const outs = Object.keys(BET_SLIP).filter(k=>k!=='__stake').map(Number);
+    if(!outs.length) return;
+    const st = Math.max(1,Math.min(50,BET_SLIP.__stake||5));
+    const go=$('betSlipGo'); go.disabled=true;
+    const r = await api.betPlace(outs, st);
+    if(r && r.__error){ go.disabled=false; const m=$('betSlipMsg'); if(m){m.style.color='#f87171';m.textContent=r.__error;} return; }
+    toast(`Ticket validé ! Cote ${Number(r.combined_odds).toFixed(2)} · gain potentiel ${r.potential} K`,'ok',4000);
+    Object.keys(BET_SLIP).forEach(k=>delete BET_SLIP[k]);
+    renderParis();
+  };
+}
+
+async function renderParisTickets(body){
+  let tickets = [];
+  try { tickets = await api.betMyTickets(40); } catch(e){ body.innerHTML='<div class="empty">—</div>'; return; }
+  if(!tickets.length){ body.innerHTML='<div class="empty">Tu n\'as pas encore de ticket. Va dans « Matchs » pour parier.</div>'; return; }
+  const ST = {pending:['En cours','var(--muted)'],won:['Gagné','#4ade80'],lost:['Perdu','#f87171'],void:['Remboursé','var(--muted)'],cashed:['Encaissé','#4ade80']};
+  body.innerHTML = tickets.map(t=>{
+    const [lbl,col] = ST[t.status]||['?','var(--muted)'];
+    const legs = (t.legs||[]).map(l=>{
+      const rc = l.result==='won'?'#4ade80':l.result==='lost'?'#f87171':l.result==='void'?'var(--muted)':'var(--chalk)';
+      const mark = l.result==='won'?'✓':l.result==='lost'?'✗':l.result==='void'?'↺':'•';
+      return `<div style="display:flex;justify-content:space-between;gap:8px;font-size:.76rem;padding:3px 0">
+        <span style="color:${rc}">${mark} ${pEsc(l.sel)} <span style="color:var(--muted);font-size:.68rem">· ${pEsc(l.match)}${l.score?' ('+l.score+')':''}</span></span>
+        <b style="font-family:'Space Mono';color:var(--transfer)">${Number(l.odds).toFixed(2)}</b></div>`;
+    }).join('');
+    const net = (t.payout!=null && t.status!=='pending') ? (t.payout - t.stake) : null;
+    const netTxt = net==null?'':(net>0?`<span style="color:#4ade80">+${net} K</span>`:net<0?`<span style="color:#f87171">${net} K</span>`:'0 K');
+    return `<div style="border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;background:var(--pitch-2)">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <b style="font-size:.84rem">${t.is_combo?`Combiné ×${(t.legs||[]).length}`:'Pari simple'} · ${t.stake} K</b>
+        <span style="font-size:.76rem;color:${col};font-weight:700">${lbl} ${netTxt}</span>
+      </div>
+      ${legs}
+      <div style="display:flex;justify-content:space-between;font-size:.74rem;color:var(--muted);margin-top:6px;border-top:1px solid var(--line);padding-top:5px">
+        <span>Cote ${Number(t.combined_odds).toFixed(2)}</span>
+        <span>${t.status==='pending'?`Gain potentiel ${t.potential} K`:t.status==='won'?`Gain ${t.payout} K`:''}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function renderParisRank(body){
+  let rows = [];
+  try { rows = await api.betLeaderboard(20); } catch(e){ body.innerHTML='<div class="empty">—</div>'; return; }
+  if(!rows.length){ body.innerHTML='<div class="empty">Pas encore de pronostiqueur classé.</div>'; return; }
+  body.innerHTML = `<table style="width:100%"><thead><tr>
+      <th>#</th><th>Équipe</th><th>Net</th><th>Réussite</th><th>Tickets</th></tr></thead><tbody>${
+    rows.map((r,i)=>`<tr>
+      <td>${i===0?'🥇':i===1?'🥈':i===2?'🥉':(i+1)}</td>
+      <td>${pEsc(r.team)}</td>
+      <td style="font-family:'Space Mono';color:${r.net>0?'#4ade80':r.net<0?'#f87171':'var(--muted)'}">${r.net>0?'+':''}${r.net} K</td>
+      <td>${r.hit_rate}%</td>
+      <td style="color:var(--muted)">${r.won}/${r.tickets}</td></tr>`).join('')
+  }</tbody></table>`;
+}
+
+async function renderParisStats(body){
+  let s = {};
+  try { s = await api.betMyStats(); } catch(e){ body.innerHTML='<div class="empty">—</div>'; return; }
+  if(!s || !s.tickets){ body.innerHTML='<div class="empty">Place ton premier pari pour voir tes stats.</div>'; return; }
+  const tile = (lbl,val,col)=>`<div style="flex:1;min-width:100px;background:var(--pitch-2);border:1px solid var(--line);border-radius:10px;padding:12px;text-align:center">
+    <div style="font-size:1.4rem;font-weight:900;font-family:'Space Mono';color:${col||'var(--chalk)'}">${val}</div>
+    <div style="font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em">${lbl}</div></div>`;
+  body.innerHTML = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+    ${tile('Net', (s.net>0?'+':'')+s.net+' K', s.net>0?'#4ade80':s.net<0?'#f87171':'var(--chalk)')}
+    ${tile('Réussite', s.hit_rate+'%')}
+    ${tile('Série', '🔥 '+s.streak)}
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    ${tile('Tickets', s.tickets)}
+    ${tile('Gagnés', s.won,'#4ade80')}
+    ${tile('En cours', s.pending)}
+    ${tile('Meilleur gain', s.best_win+' K','#4ade80')}
+    ${tile('Meilleure cote', Number(s.best_odds||0).toFixed(2))}
+  </div>`;
+}
+
 
 async function renderWheel(){
   const host = $('wheelBody'); if(!host) return;
@@ -17626,8 +17841,7 @@ async function renderPronos(){
     api.pronosList().catch(()=>[]), api.myPronosPoints().catch(()=>0)
   ]);
   $('pronosCapital').textContent = capital;
-  try { await renderKoraPronos(); } catch(e){ const b=$('koraPronosSection'); if(b) b.innerHTML=''; }  // Pronos en Koras (cagnotte mutuelle)
-  await renderMatchPronos();   // section « Matchs de championnat » (points pronos)
+  // Les paris sur matchs (Koras) ont migré vers l'onglet dédié « Paris ». Ici restent les pronos sur questions ouvertes (points pronos).
   const el = $('pronosList');
   if(!list.length){ el.innerHTML = '<div class="empty">Aucun pronostic ouvert pour le moment.</div>'; }
   else el.innerHTML = list.map(p=>{

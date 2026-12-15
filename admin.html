@@ -952,66 +952,33 @@
     <div id="pronoList" style="margin-top:16px"></div>
   </div>
 
-  <!-- Pronostics sur les matchs de championnat -->
-  <h2 data-ic="dice">Pronostics — matchs de championnat</h2>
-  <div class="card" style="margin-bottom:14px">
-    <p class="hint" style="margin-bottom:12px">Crée un match réel : les managers pronostiquent <b>1 / N / 2</b> (domicile / nul / extérieur) et gagnent des points pronos s'ils voient juste. Les paris ferment au <b>coup d'envoi</b>. Résous après le match pour distribuer les points.</p>
 
-    <!-- Import automatique (Edge Function football-data.org) -->
-    <div style="background:var(--pitch);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:14px">
-      <div style="font-weight:700;font-size:.85rem;margin-bottom:8px">⚡ Import automatique <span class="hint" style="font-weight:400;font-size:.76rem">(football-data.org — nécessite l'Edge Function déployée)</span></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end">
-        <div><label>Championnat</label><select id="syncComp">
-          <option value="FL1">Ligue 1</option>
-          <option value="PL">Premier League</option>
-          <option value="PD">Liga</option>
-          <option value="SA">Serie A</option>
-          <option value="BL1">Bundesliga</option>
-          <option value="DED">Eredivisie</option>
-          <option value="PPL">Primeira Liga</option>
-          <option value="ELC">Championship (D2 ang.)</option>
-          <option value="BSA">Brasileirão Série A</option>
-          <option value="CL">Ligue des Champions</option>
-          <option value="WC">Coupe du Monde</option>
-          <option value="EC">Euro</option>
-        </select></div>
-        <div><label>Du</label><input id="syncFrom" type="date"></div>
-        <div><label>Au</label><input id="syncTo" type="date"></div>
-        <div><label>Journée (optionnel)</label><select id="syncMatchday" style="min-width:150px"><option value="">— Aucune —</option></select></div>
-        <button class="btn-primary btn-sm" id="btnSyncImport">Importer les matchs</button>
-        <button class="btn-ghost btn-sm" id="btnSyncResolve">Récupérer les résultats</button>
+  <!-- Paris football en Koras (système complet, db/443) -->
+  <h2 data-ic="dice">Paris football</h2>
+  <div class="card" style="margin-bottom:14px">
+    <p class="hint" style="margin-bottom:12px">Crée un match réel et ses <b>marchés de paris en Koras</b>. Les cotes se calculent toutes seules selon les mises. Saisis le score après le match : tous les marchés auto (1N2, double chance, +/−2,5, BTTS, score exact) se règlent et les tickets sont distribués. Le marché <b>buteur</b> se règle à part. Saisie 100% manuelle (aucune source externe).</p>
+    <div class="row c3" style="margin-bottom:8px">
+      <div><label>Équipe à domicile</label><input id="bfHome" type="text" placeholder="OM"></div>
+      <div><label>Équipe à l'extérieur</label><input id="bfAway" type="text" placeholder="PSG"></div>
+      <div><label>Compétition (optionnel)</label><input id="bfComp" type="text" placeholder="Ligue 1"></div>
+    </div>
+    <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:4px">
+      <div><label>Coup d'envoi (optionnel)</label><input id="bfKickoff" type="datetime-local"></div>
+      <div><label>Clôture des paris</label><input id="bfClose" type="datetime-local"></div>
+    </div>
+    <div style="margin-top:10px">
+      <label style="display:block;margin-bottom:5px">Marchés à ouvrir</label>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;font-size:.84rem">
+        <label style="display:flex;align-items:center;gap:4px"><input type="checkbox" class="bfMk" value="1N2" checked> Résultat 1/N/2</label>
+        <label style="display:flex;align-items:center;gap:4px"><input type="checkbox" class="bfMk" value="DC"> Double chance</label>
+        <label style="display:flex;align-items:center;gap:4px"><input type="checkbox" class="bfMk" value="OU25"> +/− 2,5 buts</label>
+        <label style="display:flex;align-items:center;gap:4px"><input type="checkbox" class="bfMk" value="BTTS"> Les deux marquent</label>
+        <label style="display:flex;align-items:center;gap:4px"><input type="checkbox" class="bfMk" value="SCORE"> Score exact</label>
       </div>
-      <div id="syncMsg" class="hint" style="font-size:.78rem;margin-top:8px"></div>
     </div>
-    <div class="row c3" style="margin-bottom:8px">
-      <div><label>Équipe à domicile</label><input id="mpHome" type="text" placeholder="OM"></div>
-      <div><label>Équipe à l'extérieur</label><input id="mpAway" type="text" placeholder="PSG"></div>
-      <div><label>Championnat</label><input id="mpChamp" type="text" placeholder="Ligue 1"></div>
-    </div>
-    <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:4px">
-      <div><label>Coup d'envoi</label><input id="mpKickoff" type="datetime-local"></div>
-      <div><label>Journée (optionnel)</label><select id="mpMatchday" style="min-width:160px"><option value="">— Aucune —</option></select></div>
-      <button class="btn-primary btn-sm" id="btnCreateMatchProno">Créer le match</button>
-    </div>
-    <div id="matchPronoList" style="margin-top:16px"></div>
-  </div>
-
-  <!-- Pronostics en Koras (cagnotte mutuelle) -->
-  <h2 data-ic="dice">Pronostics en Koras</h2>
-  <div class="card" style="margin-bottom:14px">
-    <p class="hint" style="margin-bottom:12px">Crée un match réel à pronostiquer <b>en Koras</b> : les managers misent (1 à 20 K) sur <b>1 / N / 2</b>. Toutes les mises forment une <b>cagnotte mutuelle</b> partagée entre les bons pronostics, au prorata. 10% de la cagnotte est réservée à ceux qui trouvent le <b>score exact</b>. Si personne ne trouve l'issue, tout le monde est remboursé. Saisie 100% manuelle (aucune source externe).</p>
-    <div class="row c3" style="margin-bottom:8px">
-      <div><label>Équipe à domicile</label><input id="kpHome" type="text" placeholder="OM"></div>
-      <div><label>Équipe à l'extérieur</label><input id="kpAway" type="text" placeholder="PSG"></div>
-      <div><label>Compétition (optionnel)</label><input id="kpComp" type="text" placeholder="Ligue 1"></div>
-    </div>
-    <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:4px">
-      <div><label>Coup d'envoi (optionnel)</label><input id="kpKickoff" type="datetime-local"></div>
-      <div><label>Clôture des paris</label><input id="kpClose" type="datetime-local"></div>
-      <button class="btn-primary btn-sm" id="btnCreateKoraProno">Créer le match</button>
-    </div>
-    <div id="kpMsg" class="hint" style="font-size:.78rem;margin-top:8px"></div>
-    <div id="koraPronoList" style="margin-top:16px"></div>
+    <div style="margin-top:12px"><button class="btn-primary btn-sm" id="btnCreateBetMatch">Créer le match &amp; ses marchés</button></div>
+    <div id="bfMsg" class="hint" style="font-size:.78rem;margin-top:8px"></div>
+    <div id="betMatchList" style="margin-top:16px"></div>
   </div>
 
   <!-- Notes des joueurs par journée (Sofascore) -->
@@ -1970,7 +1937,7 @@ async function refreshGate(){
   $('gate').classList.add('hidden'); $('console').classList.remove('hidden');
   maybeShowWelcome();
   makeSectionsCollapsible();   // replie chaque section (demande d'Audrey)
-  loadPhase(); loadPlayers(); loadProposals(); loadScheduled(); loadTransactions(); loadBonusSettings(); loadBonusTrace(); loadTheme(); loadReleases(); loadMatchdays(); loadTestPhase(); loadResumeDate(); loadCoaches(); loadDelegates(); loadScoringMatchdays(); loadWindows(); loadMarketDates(); loadQuizAdmin(); loadDailyQuizState(); loadAwards(); loadCompensations(); loadBounty(); loadInjuries(); loadAdminTools(); loadRanking(); loadSquadControl(); loadRetired(); loadDirectTest(); loadOverview(); loadFinance(); loadProposalHistory(); loadTradesHistory(); loadSeasons(); loadDivisions(); loadChallenges(); loadBaremes(); loadMuteList(); loadDeleteManagerSelect(); loadPronos(); loadMatchPronos(); loadKoraPronos(); loadPlayerNotes(); loadUnavail(); initUnavailPicker(); loadPolls(); loadVtournament(); loadVmwin(); loadRansomAdmin(); loadAnalytics(); loadDraftAdmin(); renderAdminFaq(); loadAnnonce(); loadHonor(); loadThanks(); loadAdminActions(); loadHealth(); loadConseilAdmin(); loadScoutLock(); loadClosedAuctions();
+  loadPhase(); loadPlayers(); loadProposals(); loadScheduled(); loadTransactions(); loadBonusSettings(); loadBonusTrace(); loadTheme(); loadReleases(); loadMatchdays(); loadTestPhase(); loadResumeDate(); loadCoaches(); loadDelegates(); loadScoringMatchdays(); loadWindows(); loadMarketDates(); loadQuizAdmin(); loadDailyQuizState(); loadAwards(); loadCompensations(); loadBounty(); loadInjuries(); loadAdminTools(); loadRanking(); loadSquadControl(); loadRetired(); loadDirectTest(); loadOverview(); loadFinance(); loadProposalHistory(); loadTradesHistory(); loadSeasons(); loadDivisions(); loadChallenges(); loadBaremes(); loadMuteList(); loadDeleteManagerSelect(); loadPronos(); loadBetMatch(); loadPlayerNotes(); loadUnavail(); initUnavailPicker(); loadPolls(); loadVtournament(); loadVmwin(); loadRansomAdmin(); loadAnalytics(); loadDraftAdmin(); renderAdminFaq(); loadAnnonce(); loadHonor(); loadThanks(); loadAdminActions(); loadHealth(); loadConseilAdmin(); loadScoutLock(); loadClosedAuctions();
 }
 
 // Organise les sections (<h2> + contenu) en ONGLETS thématiques, pour ne
@@ -1991,7 +1958,7 @@ const ADMIN_TABS = [
       "Inviter des managers","Classement des managers","Contrôle des effectifs","Ligues & divisions","Modération du chat",
       "Supprimer un manager","Suspendre le dénichement","Récompenses de fin de saison","Compensations"] },
   { id:'jeu', label:'🎮 Jeu & animations', titles:[
-      "Journées & Compositions","Notes des joueurs — par journée","Pronostics — matchs","Pronostics en Koras","Pronostics",
+      "Journées & Compositions","Notes des joueurs — par journée","Paris football","Pronostics",
       "Défis & objectifs","Sondages de ligue","🏆 Tournoi (coupe éclair)","⏳ Fenêtre des matchs virtuels","Mise à prix","Prise d'otage","Draft"] },
   { id:'config', label:'🎛️ Config', titles:[
       "Éditeur de barèmes","Barèmes","Bonus & Quiz","Apparence du site","Export","Récap de journée"] },
@@ -4238,177 +4205,106 @@ if($('btnCreateProno')) $('btnCreateProno').onclick = async ()=>{
   $('pronoQ').value=''; $('pronoOpts').value=''; loadPronos();
 };
 
-// ---------- Pronostics sur les matchs ----------
-async function loadMatchPronos(){
-  const el = $('matchPronoList'); if(!el) return;
-  // Remplit le sélecteur de journée (une fois).
-  const sel = $('mpMatchday');
-  if(sel && sel.options.length <= 1){
-    try {
-      const mds = await api.listMatchdays();
-      mds.forEach(md=>{ const o=document.createElement('option'); o.value=md.id; o.textContent = md.label || ('Journée '+md.number); sel.appendChild(o); });
-    } catch(e){}
-  }
+// ---------- Paris football en Koras (db/443) ----------
+async function loadBetMatch(){
+  const el = $('betMatchList'); if(!el) return;
   let rows;
-  try { rows = await api.adminMatchPronos(); }
-  catch(e){ el.innerHTML = '<p class="hint">Passe les scripts 224 et 224b (pronos-matchs) pour activer cette section.</p>'; return; }
-  const esc = s => String(s==null?'':s).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
-  const SL = {open:'🟢 Paris ouverts',closed:'🔒 Fermé',resolved:'✅ Résolu'};
-  const RES = ['1 · domicile','N · nul','2 · extérieur'];
-  const row = (p)=>{
-    const ko = p.kickoff_at ? new Date(p.kickoff_at).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '—';
-    const resolveBlock = (p.status!=='resolved')
-      ? `<span class="hint" style="font-size:.74rem;margin-right:4px">Score réel :</span>
-         <input type="number" min="0" max="99" data-rh="${p.id}" style="width:48px;padding:5px;text-align:center" placeholder="0">
-         <span>–</span>
-         <input type="number" min="0" max="99" data-ra="${p.id}" style="width:48px;padding:5px;text-align:center" placeholder="0">
-         <button class="btn-primary btn-sm" data-mresolve="${p.id}" style="font-size:.72rem;margin-left:6px">Valider le résultat</button>`
-      : `<span style="color:#4ade80;font-size:.82rem">Résultat : <b>${esc((p.home_team||''))} ${p.final_home??'?'}–${p.final_away??'?'} ${esc((p.away_team||''))}</b> (${RES[p.winner_idx]||'?'})</span>`;
-    return `<div style="padding:10px 0;border-top:1px solid var(--line)">
-      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
-        <b style="font-size:.9rem">${esc(p.home_team)} – ${esc(p.away_team)}</b>
-        <span style="font-size:.74rem;color:var(--muted)">${p.championship?esc(p.championship)+' · ':''}⏱ ${ko} · ${SL[p.status]||p.status} · ${p.bets} pari(s)</span>
-      </div>
-      <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:4px;align-items:center">${resolveBlock}</div>
-    </div>`;
-  };
-  if(!rows.length){ el.innerHTML = '<p class="hint">Aucun match pour le moment.</p>'; }
-  else {
-    // Groupage par journée.
-    const groups = {};
-    rows.forEach(p=>{ const k = p.matchday_id || '_none'; (groups[k]=groups[k]||{label:p.matchday_label||(p.matchday_number?('Journée '+p.matchday_number):'Hors journée'), num:p.matchday_number??999, items:[]}).items.push(p); });
-    el.innerHTML = Object.values(groups).sort((a,b)=>a.num-b.num).map(g=>
-      `<div style="margin-top:14px"><div style="font-weight:800;font-size:.82rem;color:var(--transfer);text-transform:uppercase;letter-spacing:.5px">${esc(g.label)}</div>${g.items.map(row).join('')}</div>`
-    ).join('');
-  }
-  el.querySelectorAll('[data-mresolve]').forEach(b=>b.onclick=async()=>{
-    const id = b.dataset.mresolve;
-    const h = parseInt((el.querySelector(`[data-rh="${id}"]`)||{}).value,10);
-    const a = parseInt((el.querySelector(`[data-ra="${id}"]`)||{}).value,10);
-    if(isNaN(h)||isNaN(a)) return showMsg($('msg2'),'Saisis le score réel (ex. 2 – 1).');
-    if(!confirm(`Valider le résultat ${h}–${a} et distribuer les points (1/N/2 + bonus score exact) ?`)) return;
-    const { data, error } = await api.adminResolveMatch(id, h, a);
-    if(error) return showMsg($('msg2'), error.message);
-    const res = Array.isArray(data) ? data[0] : data;
-    showMsg($('msg2'), `Match résolu : ${res?.winners_1n2??0} bon(s) 1/N/2, ${res?.winners_exact??0} score(s) exact(s).`, true);
-    loadMatchPronos();
-  });
-}
-if($('btnCreateMatchProno')) $('btnCreateMatchProno').onclick = async ()=>{
-  const home = $('mpHome').value.trim(), away = $('mpAway').value.trim();
-  const champ = $('mpChamp').value.trim() || null;
-  const koRaw = $('mpKickoff').value;
-  if(!home || !away) return showMsg($('msg2'),'Indique les deux équipes.');
-  if(!koRaw) return showMsg($('msg2'),'Indique le coup d\'envoi.');
-  const kickoff = new Date(koRaw).toISOString();
-  const matchdayId = ($('mpMatchday') && $('mpMatchday').value) || null;
-  const { error } = await api.adminCreateMatchProno({ home, away, championship:champ, kickoff, matchdayId });
-  if(error) return showMsg($('msg2'), error.message);
-  showMsg($('msg2'),'Match créé — les paris sont ouverts.',true);
-  $('mpHome').value=''; $('mpAway').value=''; $('mpKickoff').value='';
-  loadMatchPronos();
-};
-
-// ---------- Pronostics en Koras (cagnotte mutuelle) ----------
-async function loadKoraPronos(){
-  const el = $('koraPronoList'); if(!el) return;
-  let rows;
-  try { rows = await api.pronosAdminList(); }
-  catch(e){ el.innerHTML = '<p class="hint">Passe le script db/442 pour activer les pronos en Koras.</p>'; return; }
+  try { rows = await api.betAdminList(); }
+  catch(e){ el.innerHTML = '<p class="hint">Passe le script db/443 pour activer les paris football.</p>'; return; }
   const esc = s => String(s==null?'':s).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
   const SL = {open:'🟢 Paris ouverts',closed:'🔒 Clôturé',settled:'✅ Réglé',cancelled:'✖ Annulé'};
-  const RESL = {H:'1 · domicile',D:'N · nul',A:'2 · extérieur'};
   const row = (p)=>{
     const ko = p.kickoff_at ? new Date(p.kickoff_at).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '—';
     const cl = p.close_at ? new Date(p.close_at).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '—';
+    const scorer = (p.markets||[]).filter(m=>m.kind==='SCORER' && m.status!=='settled');
     let action = '';
     if(p.status==='settled'){
-      const win = (p.score_home>p.score_away)?'H':(p.score_home===p.score_away)?'D':'A';
-      action = `<span style="color:#4ade80;font-size:.82rem">Réglé : <b>${p.score_home}–${p.score_away}</b> (${RESL[win]}) · cagnotte ${p.pool} K</span>`;
+      action = `<span style="color:#4ade80;font-size:.82rem">Réglé : <b>${p.score_home}–${p.score_away}</b></span>`;
     } else if(p.status==='cancelled'){
       action = `<span class="hint" style="font-size:.82rem">Annulé — mises remboursées.</span>`;
     } else {
       action = `<span class="hint" style="font-size:.74rem;margin-right:4px">Score réel :</span>
-        <input type="number" min="0" max="99" data-kph="${p.id}" style="width:48px;padding:5px;text-align:center" placeholder="0">
+        <input type="number" min="0" max="99" data-bsh="${p.id}" style="width:48px;padding:5px;text-align:center" placeholder="0">
         <span>–</span>
-        <input type="number" min="0" max="99" data-kpa="${p.id}" style="width:48px;padding:5px;text-align:center" placeholder="0">
-        <button class="btn-primary btn-sm" data-kpresolve="${p.id}" style="font-size:.72rem;margin-left:6px">Régler &amp; distribuer</button>
-        <button class="btn-ghost btn-sm" data-kpcancel="${p.id}" style="font-size:.72rem;margin-left:4px">Annuler (rembourser)</button>`;
+        <input type="number" min="0" max="99" data-bsa="${p.id}" style="width:48px;padding:5px;text-align:center" placeholder="0">
+        <button class="btn-primary btn-sm" data-bsettle="${p.id}" style="font-size:.72rem;margin-left:6px">Régler &amp; distribuer</button>
+        <button class="btn-ghost btn-sm" data-bvoid="${p.id}" style="font-size:.72rem;margin-left:4px">Annuler (rembourser)</button>`;
     }
+    // Règlement du marché buteur (à part)
+    const scorerBlocks = (p.markets||[]).filter(m=>m.kind==='SCORER').map(m=>{
+      if(m.status==='settled') return `<div class="hint" style="font-size:.74rem;margin-top:6px">Buteur : réglé ✅</div>`;
+      return `<div style="margin-top:8px;border-top:1px dashed var(--line);padding-top:6px">
+        <div class="hint" style="font-size:.74rem;margin-bottom:4px">Marché buteur — choisis le gagnant :</div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+          <select data-scorersel="${m.id}" style="min-width:160px"><option value="">— Chargement… —</option></select>
+          <button class="btn-primary btn-sm" data-scorergo="${m.id}" style="font-size:.72rem">Régler buteur</button>
+        </div></div>`;
+    }).join('');
+    const mkTags = (p.markets||[]).map(m=>`<span style="font-size:.66rem;background:var(--pitch);border:1px solid var(--line);border-radius:6px;padding:1px 6px">${esc(m.label)}</span>`).join(' ');
     return `<div style="padding:10px 0;border-top:1px solid var(--line)">
       <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
         <b style="font-size:.9rem">${esc(p.home)} – ${esc(p.away)}</b>
-        <span style="font-size:.74rem;color:var(--muted)">${p.competition?esc(p.competition)+' · ':''}⚽ ${ko} · ⏱ clôt. ${cl} · ${SL[p.status]||p.status} · 💰 ${p.pool} K · ${p.n_bets} pari(s)</span>
+        <span style="font-size:.74rem;color:var(--muted)">${p.competition?esc(p.competition)+' · ':''}⚽ ${ko} · ⏱ clôt. ${cl} · ${SL[p.status]||p.status} · ${p.n_tickets} ticket(s)</span>
       </div>
-      <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:4px;align-items:center">${action}</div>
+      <div style="margin:5px 0;display:flex;gap:4px;flex-wrap:wrap">${mkTags}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center">${action}</div>
+      ${scorerBlocks}
     </div>`;
   };
   if(!rows.length){ el.innerHTML = '<p class="hint">Aucun match pour le moment.</p>'; }
   else el.innerHTML = rows.map(row).join('');
 
-  el.querySelectorAll('[data-kpresolve]').forEach(b=>b.onclick=async()=>{
-    const id = b.dataset.kpresolve;
-    const h = parseInt((el.querySelector(`[data-kph="${id}"]`)||{}).value,10);
-    const a = parseInt((el.querySelector(`[data-kpa="${id}"]`)||{}).value,10);
+  el.querySelectorAll('[data-bsettle]').forEach(b=>b.onclick=async()=>{
+    const id = b.dataset.bsettle;
+    const h = parseInt((el.querySelector(`[data-bsh="${id}"]`)||{}).value,10);
+    const a = parseInt((el.querySelector(`[data-bsa="${id}"]`)||{}).value,10);
     if(isNaN(h)||isNaN(a)) return showMsg($('msg2'),'Saisis le score réel (ex. 2 – 1).');
-    if(!confirm(`Régler le match ${h}–${a} et distribuer la cagnotte (1/N/2 au prorata + bonus score exact) ?\n\nCette action est définitive.`)) return;
-    const r = await api.pronosSettle(id, h, a);
+    if(!confirm(`Régler le match ${h}–${a} ? Tous les marchés auto se règlent et les tickets sont distribués. Action définitive.`)) return;
+    const r = await api.betSettleMatch(id, h, a);
     if(r && r.__error) return showMsg($('msg2'), r.__error);
-    const msg = r.refunded_all
-      ? `Personne n'a trouvé l'issue — ${r.distributed} K remboursés.`
-      : `Réglé : ${r.distributed} K distribués · ${r.exact_winners} score(s) exact(s).`;
-    showMsg($('msg2'), msg, true);
-    loadKoraPronos();
+    showMsg($('msg2'), `Match réglé : ${r.score}.`+(r.note?' Pense à régler le marché buteur.':''), true);
+    loadBetMatch();
   });
-  el.querySelectorAll('[data-kpcancel]').forEach(b=>b.onclick=async()=>{
-    const id = b.dataset.kpcancel;
-    if(!confirm('Annuler ce match et rembourser toutes les mises ?')) return;
-    const r = await api.pronosAdminCancel(id);
+  el.querySelectorAll('[data-bvoid]').forEach(b=>b.onclick=async()=>{
+    if(!confirm('Annuler ce match et rembourser tous les tickets concernés ?')) return;
+    const r = await api.betVoidMatch(b.dataset.bvoid);
     if(r && r.__error) return showMsg($('msg2'), r.__error);
-    showMsg($('msg2'), `Annulé — ${r.refunded} mise(s) remboursée(s).`, true);
-    loadKoraPronos();
+    showMsg($('msg2'), `Annulé — ${r.refunded} ticket(s) remboursé(s).`, true);
+    loadBetMatch();
+  });
+  // Peupler les selects buteur (issues du marché)
+  el.querySelectorAll('[data-scorersel]').forEach(async sel=>{
+    const mid = sel.dataset.scorersel;
+    const { data } = await sb.from('qm_bet_outcome').select('id,label').eq('market_id', mid).order('id');
+    sel.innerHTML = (data||[]).map(o=>`<option value="${o.id}">${esc(o.label)}</option>`).join('') || '<option value="">—</option>';
+  });
+  el.querySelectorAll('[data-scorergo]').forEach(b=>b.onclick=async()=>{
+    const mid = b.dataset.scorergo;
+    const sel = el.querySelector(`[data-scorersel="${mid}"]`);
+    const out = sel && sel.value; if(!out) return showMsg($('msg2'),'Choisis le buteur gagnant.');
+    if(!confirm('Régler le marché buteur avec cette issue ?')) return;
+    const r = await api.betSettleScorer(mid, parseInt(out,10));
+    if(r && r.__error) return showMsg($('msg2'), r.__error);
+    showMsg($('msg2'), 'Marché buteur réglé.', true);
+    loadBetMatch();
   });
 }
-if($('btnCreateKoraProno')) $('btnCreateKoraProno').onclick = async ()=>{
-  const home = $('kpHome').value.trim(), away = $('kpAway').value.trim();
-  const comp = $('kpComp').value.trim() || null;
-  const koRaw = $('kpKickoff').value, clRaw = $('kpClose').value;
+if($('btnCreateBetMatch')) $('btnCreateBetMatch').onclick = async ()=>{
+  const home = $('bfHome').value.trim(), away = $('bfAway').value.trim();
+  const comp = $('bfComp').value.trim() || null;
+  const koRaw = $('bfKickoff').value, clRaw = $('bfClose').value;
   if(!home || !away) return showMsg($('msg2'),'Indique les deux équipes.');
   if(!clRaw) return showMsg($('msg2'),'Indique l\'heure de clôture des paris.');
+  const markets = Array.from(document.querySelectorAll('.bfMk:checked')).map(c=>c.value);
+  if(!markets.length) return showMsg($('msg2'),'Choisis au moins un marché.');
   const kickoff = koRaw ? new Date(koRaw).toISOString() : null;
   const close = new Date(clRaw).toISOString();
-  const r = await api.pronosAdminCreate(home, away, comp, kickoff, close);
+  const r = await api.betAdminCreate(home, away, comp, kickoff, close, markets);
   if(r && r.__error) return showMsg($('msg2'), r.__error);
-  showMsg($('msg2'),'Match créé — les paris en Koras sont ouverts.',true);
-  $('kpHome').value=''; $('kpAway').value=''; $('kpComp').value=''; $('kpKickoff').value=''; $('kpClose').value='';
-  loadKoraPronos();
+  showMsg($('msg2'),'Match créé — les paris sont ouverts.',true);
+  $('bfHome').value=''; $('bfAway').value=''; $('bfComp').value=''; $('bfKickoff').value=''; $('bfClose').value='';
+  loadBetMatch();
 };
-// Import / résolution automatique via l'Edge Function.
-function syncMatchdaySel(){
-  const sel = $('syncMatchday');
-  if(sel && sel.options.length <= 1){
-    api.listMatchdays().then(mds=>{ (mds||[]).forEach(md=>{ const o=document.createElement('option'); o.value=md.id; o.textContent=md.label||('Journée '+md.number); sel.appendChild(o); }); }).catch(()=>{});
-  }
-}
-syncMatchdaySel();
-async function runSync(action){
-  const msg = $('syncMsg');
-  const competition = $('syncComp').value;
-  const dateFrom = $('syncFrom').value || undefined;
-  const dateTo = $('syncTo').value || undefined;
-  const matchdayId = $('syncMatchday').value || null;
-  if(msg) msg.textContent = (action==='import'?'Import':'Récupération des résultats')+' en cours…';
-  const { data, error } = await api.adminSyncMatches({ action, competition, matchdayId, dateFrom, dateTo });
-  if(error){ if(msg) msg.innerHTML = `<span style="color:var(--live)">Échec : ${error.message||'Edge Function indisponible (déployée ?).'}</span>`; return; }
-  if(action==='import'){
-    if(msg) msg.innerHTML = `<span style="color:#4ade80">${data?.created??0} match(s) importé(s)</span> · ${data?.skipped??0} ignoré(s).`;
-  } else {
-    if(msg) msg.innerHTML = `<span style="color:#4ade80">${data?.resolved??0} match(s) réglé(s)</span> · ${data?.notFound??0} non trouvé(s) · ${data?.notFinished??0} pas terminé(s).`;
-  }
-  loadMatchPronos();
-}
-if($('btnSyncImport'))  $('btnSyncImport').onclick  = ()=> runSync('import');
-if($('btnSyncResolve')) $('btnSyncResolve').onclick = ()=> runSync('resolve');
 
 // ---------- Notes des joueurs par journée (Sofascore) ----------
 let _noteGridData = [];

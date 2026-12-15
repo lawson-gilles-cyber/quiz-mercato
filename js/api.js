@@ -3396,3 +3396,69 @@ export async function pronosSettle(matchId, scoreHome, scoreAway) {
   if (error) return { __error: error.message };
   return data;
 }
+
+// ============================================================
+//  Paris football en Koras — système complet (db/443)
+// ============================================================
+export async function betBoard() {
+  const { data, error } = await sb.rpc('qm_bet_board');
+  if (error) { console.error('qm_bet_board:', error.message); return []; }
+  return data ?? [];
+}
+export async function betPlace(outcomeIds, stake) {
+  const { data, error } = await sb.rpc('qm_bet_place', { p_legs: outcomeIds, p_stake: stake });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function betMyTickets(limit = 40) {
+  const { data, error } = await sb.rpc('qm_bet_my_tickets', { p_limit: limit });
+  if (error) { console.error('qm_bet_my_tickets:', error.message); return []; }
+  return data ?? [];
+}
+export async function betMyStats() {
+  const { data, error } = await sb.rpc('qm_bet_my_stats');
+  if (error) { console.error('qm_bet_my_stats:', error.message); return {}; }
+  return data ?? {};
+}
+export async function betLeaderboard(limit = 20) {
+  const { data, error } = await sb.rpc('qm_bet_leaderboard', { p_limit: limit });
+  if (error) { console.error('qm_bet_leaderboard:', error.message); return []; }
+  return data ?? [];
+}
+export async function betLastMonthChampion() {
+  const { data } = await sb.rpc('qm_bet_last_month_champion');
+  return data ?? null;
+}
+// --- Admin ---
+export async function betAdminList() {
+  const { data, error } = await sb.rpc('qm_bet_admin_list');
+  if (error) { console.error('qm_bet_admin_list:', error.message); return []; }
+  return data ?? [];
+}
+export async function betAdminCreate(home, away, competition, kickoffAt, closeAt, markets) {
+  const { data, error } = await sb.rpc('qm_bet_admin_create', {
+    p_home: home, p_away: away, p_competition: (competition ?? null),
+    p_kickoff: (kickoffAt ?? null), p_close: closeAt, p_markets: markets });
+  if (error) return { __error: error.message };
+  return { id: data };
+}
+export async function betAdminAddScorer(matchId, names) {
+  const { data, error } = await sb.rpc('qm_bet_admin_add_scorer', { p_match: matchId, p_names: names });
+  if (error) return { __error: error.message };
+  return { id: data };
+}
+export async function betSettleMatch(matchId, sh, sa) {
+  const { data, error } = await sb.rpc('qm_bet_settle_match', { p_match: matchId, p_sh: sh, p_sa: sa });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function betSettleScorer(marketId, winnerOutcomeId) {
+  const { data, error } = await sb.rpc('qm_bet_settle_scorer', { p_market: marketId, p_winner_outcome: winnerOutcomeId });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function betVoidMatch(matchId) {
+  const { data, error } = await sb.rpc('qm_bet_void_match', { p_match: matchId });
+  if (error) return { __error: error.message };
+  return data;
+}
