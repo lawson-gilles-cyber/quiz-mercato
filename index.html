@@ -9483,9 +9483,13 @@ async function renderHome(){
   try { await renderHomeFestive(); } catch(e){ const b=$('homeFestive'); if(b) b.style.display='none'; }
   try { await renderHomeMission(); } catch(e){ const b=$('homeMission'); if(b) b.style.display='none'; }
   try { await renderHomeVmatchChallenges(); } catch(e){ const b=$('homeVmatchChallenges'); if(b) b.style.display='none'; }
-  try { await renderHomeDailyDefi(); } catch(e){ const b=$('homeDailyDefi'); if(b) b.style.display='none'; }
-  try { await renderHomeLoginStreak(); } catch(e){ const b=$('homeLoginStreak'); if(b) b.style.display='none'; }
-  try { await renderHomeHighlights(); } catch(e){ const b=$('homeHighlights'); if(b) b.style.display='none'; }
+  // ⚠️ DÉSACTIVÉ TEMPORAIREMENT (surcharge Disk I/O) : ces encarts appellent des
+  // fonctions lourdes (qm_vmatch_rows, écriture login_streak) au chargement de
+  // l'accueil, ce qui épuisait le budget I/O du plan gratuit. À réactiver une fois
+  // les fonctions optimisées (index + mise en cache).
+  // try { await renderHomeDailyDefi(); } catch(e){ const b=$('homeDailyDefi'); if(b) b.style.display='none'; }
+  // try { await renderHomeLoginStreak(); } catch(e){ const b=$('homeLoginStreak'); if(b) b.style.display='none'; }
+  // try { await renderHomeHighlights(); } catch(e){ const b=$('homeHighlights'); if(b) b.style.display='none'; }
 }
 
 // Temps forts du jour : faits marquants des dernières 24h (db/439).
