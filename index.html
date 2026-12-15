@@ -1145,7 +1145,7 @@
         <button data-v="managers" id="mgrMenuBtn" data-ic="users">Managers <span id="mgrMenuBadge" style="display:none;background:var(--live);color:#fff;font-size:.66rem;font-weight:800;padding:1px 7px;border-radius:9px;margin-left:4px"></span></button>
 
         <div class="more-sec">🎲 Jeux & défis</div>
-        <button data-v="paris" data-ic="dice">Paris <span style="font-size:.6rem;background:var(--transfer);color:#1a1205;padding:1px 6px;border-radius:8px;font-weight:800;margin-left:3px">KORAS</span></button>
+        <button data-v="paris" data-ic="dice">Paris <span style="font-size:.6rem;background:var(--transfer);color:#1a1205;padding:1px 6px;border-radius:8px;font-weight:800;margin-left:3px">KORAS</span><span id="parisMenuBadge" style="display:none;background:#f87171;color:#fff;font-size:.62rem;font-weight:800;padding:1px 6px;border-radius:9px;margin-left:4px">🔔</span></button>
         <button data-v="pronos" data-ic="dice">Pronos</button>
         <button id="dailyQuizMenuBtn" data-ic="calendar">Quiz du jour</button>
         <button id="quizMenuBtn" data-ic="trophy">Quiz mercato</button>
@@ -1847,6 +1847,7 @@
     <div id="parisTabs" style="display:flex;gap:6px;margin:10px 0 14px;flex-wrap:wrap">
       <button class="pstab on" data-ptab="board">🎯 Matchs</button>
       <button class="pstab" data-ptab="duels">⚔️ Duels</button>
+      <button class="pstab" data-ptab="round">📅 Journée</button>
       <button class="pstab" data-ptab="tickets">🎟️ Mes tickets</button>
       <button class="pstab" data-ptab="rank">🏆 Classement</button>
       <button class="pstab" data-ptab="stats">📊 Mes stats</button>
@@ -9825,6 +9826,8 @@ function wheelSliceIcon(kind){
 let PARIS_TAB = 'board';
 const BET_SLIP = {};   // { [outcomeId]: {odds, selLabel, marketLabel, matchLabel} }
 let BET_LIMITS = {};   // état des limites (solde, plafond quotidien)
+let BET_FREEBET = {available:false};
+let FREEBET_MODE = false;  // quand actif, un clic sur une issue pose le pari gratuit
 const pEsc = s => String(s==null?'':s).replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
 
 async function renderParis(){
@@ -9843,18 +9846,21 @@ async function renderParis(){
     b.classList.toggle('on', b.dataset.ptab===PARIS_TAB);
     b.onclick = ()=>{ PARIS_TAB=b.dataset.ptab; renderParis(); };
   });
+  try { await api.betMarkSeen(); updateBetBadge(); } catch(e){}  // #10 : vue ouverte = notifs lues
   if(PARIS_TAB==='board') return renderParisBoard(body);
   if(PARIS_TAB==='duels') return renderParisDuels(body);
+  if(PARIS_TAB==='round') return renderParisRound(body);
   if(PARIS_TAB==='tickets') return renderParisTickets(body);
   if(PARIS_TAB==='rank') return renderParisRank(body);
   if(PARIS_TAB==='stats') return renderParisStats(body);
 }
 
 async function renderParisBoard(body){
-  const [lim, matchesRaw] = await Promise.all([
-    api.betMyLimits().catch(()=>({})), api.betBoard().catch(()=>null)
+  const [lim, matchesRaw, fb] = await Promise.all([
+    api.betMyLimits().catch(()=>({})), api.betBoard().catch(()=>null), api.betFreebetState().catch(()=>({available:false}))
   ]);
   BET_LIMITS = lim || {};
+  BET_FREEBET = fb || {available:false};
   let matches = matchesRaw;
   if(matches==null){ body.innerHTML='<div class="empty">Paris indisponibles.</div>'; return; }
   const bal = (lim && lim.balance!=null)?lim.balance:null;
@@ -9873,7 +9879,13 @@ async function renderParisBoard(body){
       ${lim.low_balance?`<div style="font-size:.74rem;color:#fbbf24;margin-top:5px">⚠️ Solde bas — mise avec prudence.</div>`:''}
       ${lim.remaining_today<=0?`<div style="font-size:.74rem;color:#f87171;margin-top:5px">Plafond quotidien atteint. Reviens demain pour parier.</div>`:''}
     </div>` : '';
-  if(!matches.length){ body.innerHTML = gauge+'<div class="empty">Aucun match ouvert aux paris pour le moment.</div>'; updateBetSlip(); return; }
+  // #5 Bannière pari gratuit
+  const freebetBanner = BET_FREEBET.available ? `
+    <div style="background:linear-gradient(90deg,rgba(74,222,128,.16),transparent);border:1px solid #4ade80;border-radius:10px;padding:9px 12px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+      <span style="font-size:.82rem">🎁 <b>Pari gratuit du jour</b> dispo (${BET_FREEBET.stake} K offerts)</span>
+      <button id="freebetToggle" class="bid-btn ${FREEBET_MODE?'':'ghost'}" style="width:auto;margin-top:0;padding:6px 14px;font-size:.78rem">${FREEBET_MODE?'✓ Mode gratuit actif — choisis une issue':'Utiliser'}</button>
+    </div>` : (FREEBET_MODE ? (FREEBET_MODE=false, '') : '');
+  if(!matches.length){ body.innerHTML = gauge+freebetBanner+'<div class="empty">Aucun match ouvert aux paris pour le moment.</div>'; updateBetSlip(); return; }
   const oddsBtn = (o, matchLabel, marketLabel, split)=>{
     const picked = !!BET_SLIP[o.id];
     const bg = picked?'rgba(245,197,66,.2)':'var(--pitch)';
@@ -9915,12 +9927,20 @@ async function renderParisBoard(body){
       ${markets.map(k=>mkBlock(m,k)).join('')}
     </div>`;
   };
-  body.innerHTML = gauge + matches.map(card).join('');
-  body.querySelectorAll('[data-bo]').forEach(b=>b.onclick=()=>{
+  body.innerHTML = gauge + freebetBanner + matches.map(card).join('');
+  if($('freebetToggle')) $('freebetToggle').onclick=()=>{ FREEBET_MODE=!FREEBET_MODE; renderParisBoard(body); };
+  body.querySelectorAll('[data-bo]').forEach(b=>b.onclick=async()=>{
     const id = b.dataset.bo;
+    // #5 Mode pari gratuit : un clic pose directement le freebet (pari simple).
+    if(FREEBET_MODE && BET_FREEBET.available){
+      if(!confirm(`Placer ton pari gratuit sur « ${b.dataset.sel} » (cote ${Number(b.dataset.odds).toFixed(2)}) ? Un seul par jour.`)) return;
+      const r = await api.betPlaceFreebet(parseInt(id,10));
+      if(r && r.__error) return toast(r.__error,'err',4000);
+      toast(`Pari gratuit placé ! Gain potentiel net ${Math.max(0,r.potential - (BET_FREEBET.stake||5))} K`,'ok',4000);
+      FREEBET_MODE=false; renderParisBoard(body); return;
+    }
     if(BET_SLIP[id]){ delete BET_SLIP[id]; }
     else {
-      // Un seul choix par match dans le panier : retire une sélection existante du même match.
       const mt = b.dataset.mt;
       Object.keys(BET_SLIP).forEach(k=>{ if(BET_SLIP[k].matchLabel===mt) delete BET_SLIP[k]; });
       BET_SLIP[id] = { odds:parseFloat(b.dataset.odds), selLabel:b.dataset.sel, marketLabel:b.dataset.mk, matchLabel:mt };
@@ -10154,6 +10174,38 @@ async function renderParisStats(body){
     ${tile('Meilleur gain', s.best_win+' K','#4ade80')}
     ${tile('Meilleure cote', Number(s.best_odds||0).toFixed(2))}
   </div>`;
+}
+
+// ---- #8 Journée de paris : classement + bonus sans-faute ----
+let PARIS_ROUND = null;
+async function renderParisRound(body){
+  let rounds = [];
+  try { rounds = await api.betRoundsList(); } catch(e){}
+  if(!rounds.length){ body.innerHTML='<div class="empty">Aucune journée de paris pour le moment. L\'organisateur peut en créer une et y rattacher des matchs.</div>'; return; }
+  if(!PARIS_ROUND || !rounds.some(r=>r.id===PARIS_ROUND)) PARIS_ROUND = rounds[0].id;
+  const sel = `<select id="roundSel" style="padding:7px;border:1px solid var(--line);border-radius:7px;background:var(--pitch);color:var(--chalk);margin-bottom:12px">
+    ${rounds.map(r=>`<option value="${r.id}" ${r.id===PARIS_ROUND?'selected':''}>${pEsc(r.name)}${r.status==='settled'?' ✅':''}</option>`).join('')}</select>`;
+  let rows = [];
+  try { rows = await api.betRoundLeaderboard(PARIS_ROUND); } catch(e){}
+  const table = rows.length ? `<table style="width:100%"><thead><tr><th>#</th><th>Équipe</th><th>Net</th><th>Gagnés</th></tr></thead><tbody>${
+    rows.map((r,i)=>`<tr><td>${i===0?'🥇':i===1?'🥈':i===2?'🥉':(i+1)}</td><td>${pEsc(r.team)}</td>
+      <td style="font-family:'Space Mono';color:${r.net>0?'#4ade80':r.net<0?'#f87171':'var(--muted)'}">${r.net>0?'+':''}${r.net} K</td>
+      <td style="color:var(--muted)">${r.won}/${r.tickets}</td></tr>`).join('')
+  }</tbody></table>` : '<div class="empty">Pas encore de paris réglés sur cette journée.</div>';
+  body.innerHTML = sel + `<p style="font-size:.76rem;color:var(--muted);margin-bottom:10px">Classement de la journée (net Koras). Bonus <b>sans-faute</b> : +30 K si tu as parié ≥3 matchs de la journée et tout gagné.</p>` + table;
+  if($('roundSel')) $('roundSel').onchange=()=>{ PARIS_ROUND=parseInt($('roundSel').value,10); renderParisRound(body); };
+}
+
+// ---- #10 Badge de notification sur le menu Paris ----
+async function updateBetBadge(){
+  const badge = $('parisMenuBadge'); if(!badge) return;
+  if(!ME){ badge.style.display='none'; return; }
+  let n=null; try { n = await api.betNotif(); } catch(e){ n=null; }
+  if(n && (n.settled>0 || n.soon>0)){
+    badge.style.display='inline-block';
+    badge.textContent = n.settled>0 ? `🔔 ${n.settled}` : '⏱';
+    badge.title = n.settled>0 ? `${n.settled} ticket(s) réglé(s)` : `${n.soon} match(s) ferment bientôt`;
+  } else { badge.style.display='none'; }
 }
 
 
@@ -13913,6 +13965,7 @@ async function renderVmatch(){
   // rafraîchit que l'encart d'incitation qui y renvoie.
   try { updateLeagueTodo(); } catch(e){}
   try { updateWheelBadge(); } catch(e){}
+  try { updateBetBadge(); } catch(e){}
   try { renderSeriesPanel(opponents, winOpen); } catch(e){}
   try { renderTourneyPanel(winOpen); } catch(e){}
   try { renderAmbushPanel(winOpen); } catch(e){}

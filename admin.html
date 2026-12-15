@@ -983,6 +983,17 @@
     <div style="margin-top:12px"><button class="btn-primary btn-sm" id="btnCreateBetMatch">Créer le match &amp; ses marchés</button></div>
     <div id="bfMsg" class="hint" style="font-size:.78rem;margin-top:8px"></div>
     <div id="betMatchList" style="margin-top:16px"></div>
+
+    <!-- Journées de paris (#8) -->
+    <div style="margin-top:16px;border-top:1px solid var(--line);padding-top:12px">
+      <div style="font-weight:700;font-size:.9rem;margin-bottom:6px">📅 Journées de paris</div>
+      <p class="hint" style="font-size:.78rem;margin-bottom:8px">Regroupe des matchs sous une « journée » pour un classement dédié et un bonus sans-faute (+30 K à qui a parié ≥3 matchs de la journée et tout gagné). Règle la journée une fois tous ses matchs réglés.</p>
+      <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-bottom:10px">
+        <div style="flex:1;min-width:160px"><label>Nouvelle journée</label><input id="roundName" type="text" placeholder="Journée 12 — Ligue 1"></div>
+        <button class="btn-primary btn-sm" id="btnCreateRound">Créer la journée</button>
+      </div>
+      <div id="roundAdminList"></div>
+    </div>
   </div>
 
   <!-- Notes des joueurs par journée (Sofascore) -->
@@ -1941,7 +1952,7 @@ async function refreshGate(){
   $('gate').classList.add('hidden'); $('console').classList.remove('hidden');
   maybeShowWelcome();
   makeSectionsCollapsible();   // replie chaque section (demande d'Audrey)
-  loadPhase(); loadPlayers(); loadProposals(); loadScheduled(); loadTransactions(); loadBonusSettings(); loadBonusTrace(); loadTheme(); loadReleases(); loadMatchdays(); loadTestPhase(); loadResumeDate(); loadCoaches(); loadDelegates(); loadScoringMatchdays(); loadWindows(); loadMarketDates(); loadQuizAdmin(); loadDailyQuizState(); loadAwards(); loadCompensations(); loadBounty(); loadInjuries(); loadAdminTools(); loadRanking(); loadSquadControl(); loadRetired(); loadDirectTest(); loadOverview(); loadFinance(); loadProposalHistory(); loadTradesHistory(); loadSeasons(); loadDivisions(); loadChallenges(); loadBaremes(); loadMuteList(); loadDeleteManagerSelect(); loadPronos(); loadBetMatch(); loadPlayerNotes(); loadUnavail(); initUnavailPicker(); loadPolls(); loadVtournament(); loadVmwin(); loadRansomAdmin(); loadAnalytics(); loadDraftAdmin(); renderAdminFaq(); loadAnnonce(); loadHonor(); loadThanks(); loadAdminActions(); loadHealth(); loadConseilAdmin(); loadScoutLock(); loadClosedAuctions();
+  loadPhase(); loadPlayers(); loadProposals(); loadScheduled(); loadTransactions(); loadBonusSettings(); loadBonusTrace(); loadTheme(); loadReleases(); loadMatchdays(); loadTestPhase(); loadResumeDate(); loadCoaches(); loadDelegates(); loadScoringMatchdays(); loadWindows(); loadMarketDates(); loadQuizAdmin(); loadDailyQuizState(); loadAwards(); loadCompensations(); loadBounty(); loadInjuries(); loadAdminTools(); loadRanking(); loadSquadControl(); loadRetired(); loadDirectTest(); loadOverview(); loadFinance(); loadProposalHistory(); loadTradesHistory(); loadSeasons(); loadDivisions(); loadChallenges(); loadBaremes(); loadMuteList(); loadDeleteManagerSelect(); loadPronos(); loadBetMatch(); loadBetRounds(); loadPlayerNotes(); loadUnavail(); initUnavailPicker(); loadPolls(); loadVtournament(); loadVmwin(); loadRansomAdmin(); loadAnalytics(); loadDraftAdmin(); renderAdminFaq(); loadAnnonce(); loadHonor(); loadThanks(); loadAdminActions(); loadHealth(); loadConseilAdmin(); loadScoutLock(); loadClosedAuctions();
 }
 
 // Organise les sections (<h2> + contenu) en ONGLETS thématiques, pour ne
@@ -4251,6 +4262,7 @@ async function loadBetMatch(){
         <span style="font-size:.74rem;color:var(--muted)">${p.competition?esc(p.competition)+' · ':''}⚽ ${ko} · ⏱ clôt. ${cl} · ${SL[p.status]||p.status} · ${p.n_tickets} ticket(s)</span>
       </div>
       <div style="margin:5px 0;display:flex;gap:4px;flex-wrap:wrap">${mkTags}</div>
+      ${p.status!=='cancelled'?`<div style="display:flex;gap:6px;align-items:center;margin:4px 0;font-size:.74rem;color:var(--muted)">📅 Journée : <select data-roundof="${p.id}" style="font-size:.74rem"><option value="0">— Aucune —</option>${(_betRounds||[]).map(r=>`<option value="${r.id}" ${p.round_id===r.id?'selected':''}>${esc(r.name)}</option>`).join('')}</select></div>`:''}
       <div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center">${action}</div>
       ${scorerBlocks}
     </div>`;
@@ -4292,6 +4304,12 @@ async function loadBetMatch(){
     showMsg($('msg2'), 'Marché buteur réglé.', true);
     loadBetMatch();
   });
+  // Affecter un match à une journée
+  el.querySelectorAll('[data-roundof]').forEach(sel=>sel.onchange=async()=>{
+    const r = await api.betMatchSetRound(parseInt(sel.dataset.roundof,10), parseInt(sel.value,10));
+    if(r && r.__error) return showMsg($('msg2'), r.__error);
+    showMsg($('msg2'), 'Match rattaché à la journée.', true);
+  });
 }
 if($('btnCreateBetMatch')) $('btnCreateBetMatch').onclick = async ()=>{
   const home = $('bfHome').value.trim(), away = $('bfAway').value.trim();
@@ -4311,6 +4329,35 @@ if($('btnCreateBetMatch')) $('btnCreateBetMatch').onclick = async ()=>{
   $('bfHome').value=''; $('bfAway').value=''; $('bfComp').value=''; $('bfKickoff').value=''; $('bfClose').value='';
   if($('bfFormHome'))$('bfFormHome').value=''; if($('bfFormAway'))$('bfFormAway').value='';
   loadBetMatch();
+};
+
+// ---------- Journées de paris (#8) ----------
+let _betRounds = [];
+async function loadBetRounds(){
+  const el = $('roundAdminList'); if(!el) return;
+  try { _betRounds = await api.betRoundsList(); } catch(e){ _betRounds=[]; }
+  if(!_betRounds.length){ el.innerHTML='<p class="hint" style="font-size:.78rem">Aucune journée créée.</p>'; return; }
+  const esc = s => String(s==null?'':s).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+  el.innerHTML = _betRounds.map(r=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line);font-size:.84rem">
+    <span><b>${esc(r.name)}</b> ${r.status==='settled'?'<span style="color:#4ade80">✅ réglée</span>':'<span class="hint">ouverte</span>'}</span>
+    ${r.status!=='settled'?`<button class="btn-ghost btn-sm" data-settleround="${r.id}" style="font-size:.72rem">Régler la journée</button>`:''}
+  </div>`).join('');
+  el.querySelectorAll('[data-settleround]').forEach(b=>b.onclick=async()=>{
+    if(!confirm('Régler cette journée ? (tous ses matchs doivent déjà être réglés) — attribue les bonus sans-faute.')) return;
+    const r = await api.betRoundSettle(parseInt(b.dataset.settleround,10));
+    if(r && r.__error) return showMsg($('msg2'), r.__error);
+    showMsg($('msg2'), `Journée réglée — ${r.perfect_awarded} bonus sans-faute (+${r.bonus} K).`, true);
+    loadBetRounds();
+  });
+}
+if($('btnCreateRound')) $('btnCreateRound').onclick = async ()=>{
+  const name = ($('roundName').value||'').trim();
+  if(!name) return showMsg($('msg2'),'Donne un nom à la journée.');
+  const r = await api.betRoundCreate(name);
+  if(r && r.__error) return showMsg($('msg2'), r.__error);
+  $('roundName').value='';
+  showMsg($('msg2'),'Journée créée.',true);
+  loadBetRounds(); loadBetMatch();
 };
 
 // ---------- Notes des joueurs par journée (Sofascore) ----------

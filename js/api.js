@@ -3507,3 +3507,47 @@ export async function betDuelsMine(limit = 30) {
   if (error) { console.error('qm_bet_duels_mine:', error.message); return []; }
   return data ?? [];
 }
+
+// ---- Paris Lot C (db/446) : freebet, journée, notifs ----
+export async function betFreebetState() {
+  const { data, error } = await sb.rpc('qm_bet_freebet_state');
+  if (error) return { available:false };
+  return data ?? { available:false };
+}
+export async function betPlaceFreebet(outcomeId) {
+  const { data, error } = await sb.rpc('qm_bet_place_freebet', { p_outcome: outcomeId });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function betRoundsList() {
+  const { data, error } = await sb.rpc('qm_bet_rounds_list');
+  if (error) { console.error('qm_bet_rounds_list:', error.message); return []; }
+  return data ?? [];
+}
+export async function betRoundCreate(name) {
+  const { data, error } = await sb.rpc('qm_bet_round_create', { p_name: name });
+  if (error) return { __error: error.message };
+  return { id: data };
+}
+export async function betRoundSettle(roundId) {
+  const { data, error } = await sb.rpc('qm_bet_round_settle', { p_round: roundId });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function betRoundLeaderboard(roundId) {
+  const { data, error } = await sb.rpc('qm_bet_round_leaderboard', { p_round: roundId });
+  if (error) { console.error('qm_bet_round_leaderboard:', error.message); return []; }
+  return data ?? [];
+}
+export async function betMatchSetRound(matchId, roundId) {
+  const { data, error } = await sb.rpc('qm_bet_match_set_round', { p_match: matchId, p_round: roundId });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function betNotif() {
+  const { data } = await sb.rpc('qm_bet_notif');
+  return data ?? { settled:0, soon:0 };
+}
+export async function betMarkSeen() {
+  await sb.rpc('qm_bet_mark_seen');
+}
