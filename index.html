@@ -19715,18 +19715,26 @@ if ('serviceWorker' in navigator) {
   });
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('service-worker.js').then(reg => {
-      // Si une version est déjà en attente au chargement → bannière tout de suite.
-      if (reg.waiting && navigator.serviceWorker.controller) showUpdateBanner(reg.waiting);
+      // Si une version est déjà en attente au chargement → on l'active tout de suite.
+      if (reg.waiting && navigator.serviceWorker.controller) {
+        try { reg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch(e){}
+        setTimeout(() => { if (!swReloaded) { swReloaded = true; location.reload(); } }, 1500);
+      }
       // Vérifie les mises à jour au lancement et toutes les 60 s.
       reg.update().catch(()=>{});
       setInterval(() => reg.update().catch(()=>{}), 60000);
-      // Nouvelle version détectée : on attend qu'elle soit installée, puis bannière.
+      // Nouvelle version détectée : activation AUTOMATIQUE (plus de bannière à cliquer).
+      // -> la nouvelle version prend la main tout de suite et la page se recharge via
+      //    controllerchange. Garantit que tous les managers voient la dernière version
+      //    (et donc le bon solde) sans avoir à fermer/rouvrir l'app.
       reg.addEventListener('updatefound', () => {
         const nw = reg.installing;
         if (!nw) return;
         nw.addEventListener('statechange', () => {
           if (nw.state === 'installed' && navigator.serviceWorker.controller) {
-            showUpdateBanner(nw);   // une MAJ (pas la 1re install) → on propose de recharger
+            try { nw.postMessage({ type: 'SKIP_WAITING' }); } catch(e){}
+            // Filet de sécurité si controllerchange ne se déclenche pas.
+            setTimeout(() => { if (!swReloaded) { swReloaded = true; location.reload(); } }, 1500);
           }
         });
       });
