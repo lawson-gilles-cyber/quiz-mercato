@@ -887,6 +887,10 @@
   .pm-odds .o-lbl{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.72rem}
   .pm-odds .o-val{color:var(--transfer);font-family:'Space Mono',monospace;font-size:.9rem;font-weight:800}
   .pm-odds .o-pc{display:block;font-size:.58rem;color:var(--muted);margin-top:1px}
+  .pm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:5px}
+  .pm-odds--c{padding:7px 4px}
+  .pm-odds--c .o-lbl{font-size:.68rem;font-weight:700}
+  .pm-odds--c .o-val{font-size:.8rem}
   .bid-btn.ghost:hover{background:var(--transfer);color:var(--pitch)}
   /* Enchère rapide (un clic) : vert, compacte, mise en avant */
   .bid-btn.quick{background:linear-gradient(180deg,#5de88a,#2fbf63);color:#07210f;border:none;
@@ -9908,26 +9912,37 @@ async function renderParisBoard(body){
       <button id="freebetToggle" class="bid-btn ${FREEBET_MODE?'':'ghost'}" style="width:auto;margin-top:0;padding:6px 14px;font-size:.78rem">${FREEBET_MODE?'✓ Mode gratuit actif — choisis une issue':'Utiliser'}</button>
     </div>` : (FREEBET_MODE ? (FREEBET_MODE=false, '') : '');
   if(!matches.length){ body.innerHTML = gauge+freebetBanner+'<div class="empty">Aucun match ouvert aux paris pour le moment.</div>'; updateBetSlip(); return; }
-  const oddsBtn = (o, matchLabel, marketLabel, split)=>{
+  // Libellé court pour les marchés à beaucoup d'issues (score exact, buteur)
+  const shortLabel = (o, kind)=>{
+    if(kind==='SCORE') return o.code==='OTHER' ? 'Autre' : o.code.replace('-','–');
+    if(kind==='SCORER') return o.code==='NOGOAL' ? 'Aucun' : o.label;
+    return o.label;
+  };
+  const oddsBtn = (o, matchLabel, marketLabel, split, kind, compact)=>{
     const picked = !!BET_SLIP[o.id];
     const pc = (split && split[o.code]!=null) ? split[o.code] : null;
-    // #3 flèche d'évolution de la cote
     const prev = BET_ODDS_PREV[o.id];
     let arrow = '';
     if(prev!=null && Math.abs(prev - o.odds) >= 0.01){
-      arrow = o.odds>prev ? '<span style="color:#4ade80;font-size:.68rem">▲</span>' : '<span style="color:#f87171;font-size:.68rem">▼</span>';
+      arrow = o.odds>prev ? '<span style="color:#4ade80;font-size:.62rem">▲</span>' : '<span style="color:#f87171;font-size:.62rem">▼</span>';
     }
-    return `<button class="pm-odds ${picked?'on':''}" data-bo="${o.id}" data-odds="${o.odds}"
-      data-sel="${pEsc(o.label)}" data-mk="${pEsc(marketLabel)}" data-mt="${pEsc(matchLabel)}">
-      <span class="o-lbl">${pEsc(o.label)}</span>
+    const lbl = compact ? shortLabel(o, kind) : o.label;
+    // la cote complète va dans le title (survol) pour les boutons compacts
+    return `<button class="pm-odds ${picked?'on':''} ${compact?'pm-odds--c':''}" data-bo="${o.id}" data-odds="${o.odds}"
+      data-sel="${pEsc(o.label)}" data-mk="${pEsc(marketLabel)}" data-mt="${pEsc(matchLabel)}" title="${pEsc(o.label)} · ${Number(o.odds).toFixed(2)}">
+      <span class="o-lbl">${pEsc(lbl)}</span>
       <span class="o-val">${Number(o.odds).toFixed(2)} ${arrow}</span>
-      ${pc!=null?`<span class="o-pc">👥 ${pc}%</span>`:''}</button>`;
+      ${(pc!=null && !compact)?`<span class="o-pc">👥 ${pc}%</span>`:''}</button>`;
   };
   const mkBlock = (m, k)=>{
     const ml = m.home+' – '+m.away;
+    const many = (k.kind==='SCORE' || k.kind==='SCORER') && (k.outcomes||[]).length>4;
+    const wrap = many
+      ? `<div class="pm-grid">${(k.outcomes||[]).map(o=>oddsBtn(o,ml,k.label,k.split,k.kind,true)).join('')}</div>`
+      : `<div style="display:flex;gap:5px;flex-wrap:wrap">${(k.outcomes||[]).map(o=>oddsBtn(o,ml,k.label,k.split,k.kind,false)).join('')}</div>`;
     return `<div class="pm-mkt">
-      <div class="pm-mkt__lbl">${pEsc(k.label)}</div>
-      <div style="display:flex;gap:5px;flex-wrap:wrap">${(k.outcomes||[]).map(o=>oddsBtn(o,ml,k.label,k.split)).join('')}</div>
+      <div class="pm-mkt__lbl">${pEsc(k.label)}${many?` <span style="color:var(--muted);font-weight:400;text-transform:none;letter-spacing:0">(${(k.outcomes||[]).length} issues)</span>`:''}</div>
+      ${wrap}
     </div>`;
   };
   const formPills = (f)=>{
