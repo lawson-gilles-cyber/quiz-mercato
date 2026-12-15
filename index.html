@@ -1320,6 +1320,10 @@
     <div id="homeVmatchChallenges" style="display:none;margin-top:18px"></div>
     <!-- Défi du jour : adversaire de niveau proche -->
     <div id="homeDailyDefi" style="display:none;margin-top:14px"></div>
+    <!-- Série de connexion -->
+    <div id="homeLoginStreak" style="display:none;margin-top:14px"></div>
+    <!-- Temps forts du jour -->
+    <div id="homeHighlights" style="display:none;margin-top:14px"></div>
     <!-- Mon duel (phase de jeu) : rivaux devant/derrière -->
     <div id="homeDuel" style="display:none;margin-top:18px"></div>
     <!-- Défi événementiel « tête mise à prix » (ex. Shaolin Soccer) -->
@@ -9478,6 +9482,61 @@ async function renderHome(){
   try { await renderHomeMission(); } catch(e){ const b=$('homeMission'); if(b) b.style.display='none'; }
   try { await renderHomeVmatchChallenges(); } catch(e){ const b=$('homeVmatchChallenges'); if(b) b.style.display='none'; }
   try { await renderHomeDailyDefi(); } catch(e){ const b=$('homeDailyDefi'); if(b) b.style.display='none'; }
+  try { await renderHomeLoginStreak(); } catch(e){ const b=$('homeLoginStreak'); if(b) b.style.display='none'; }
+  try { await renderHomeHighlights(); } catch(e){ const b=$('homeHighlights'); if(b) b.style.display='none'; }
+}
+
+// Temps forts du jour : faits marquants des dernières 24h (db/439).
+async function renderHomeHighlights(){
+  const host = $('homeHighlights'); if(!host) return;
+  if(!ME){ host.style.display='none'; return; }
+  let h=null; try { h = await api.dailyHighlights(); } catch(e){ h=null; }
+  if(!h || h.__error || (!h.big_vm && !h.big_deal)){ host.style.display='none'; host.innerHTML=''; return; }
+  const items = [];
+  if(h.big_vm){
+    items.push(`<div style="display:flex;align-items:center;gap:8px;font-size:.84rem;padding:5px 0">
+      <span style="font-size:1.05rem">⚽</span><span>Plus gros score : <b>${vmEsc(h.big_vm.winner)}</b> ${h.big_vm.gf}–${h.big_vm.ga} <span style="color:var(--muted)">${vmEsc(h.big_vm.loser)}</span></span></div>`);
+  }
+  if(h.big_deal){
+    const amt = (h.big_deal.amount>=1000000) ? (h.big_deal.amount/1000000).toFixed(1)+' M€' : (h.big_deal.amount||0).toLocaleString('fr-FR')+' €';
+    items.push(`<div style="display:flex;align-items:center;gap:8px;font-size:.84rem;padding:5px 0">
+      <span style="font-size:1.05rem">💰</span><span>Plus gros transfert : <b>${vmEsc(h.big_deal.player)}</b> → ${vmEsc(h.big_deal.buyer)} <span style="color:var(--transfer)">${amt}</span></span></div>`);
+  }
+  host.style.display='';
+  host.innerHTML = `<div class="card" style="background:rgba(168,85,247,.08);border:1px solid rgba(168,85,247,.35);border-radius:14px;padding:12px 16px">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><span style="font-size:1.1rem">⚡</span><b>Temps forts du jour</b></div>
+    ${items.join('')}
+  </div>`;
+}
+
+// Série de connexion : compteur « 🔥 X jours » + bonus Koras aux paliers (db/438).
+let LOGIN_STREAK_DONE = false;
+async function renderHomeLoginStreak(){
+  const host = $('homeLoginStreak'); if(!host) return;
+  if(!ME){ host.style.display='none'; return; }
+  let st=null;
+  // On n'appelle touchLogin qu'une fois par session (il incrémente la série).
+  if(!LOGIN_STREAK_DONE){
+    LOGIN_STREAK_DONE = true;
+    try { st = await api.touchLogin(); } catch(e){ st=null; }
+    if(st && st.reward>0 && typeof toast==='function'){
+      toast(`🔥 ${st.streak} jours d'affilée ! +${st.reward} Koras de bonus 🪙`, 'ok', 5000);
+    }
+  } else {
+    try { st = await api.touchLogin(); } catch(e){ st=null; }
+  }
+  if(!st || st.__error || !st.streak){ host.style.display='none'; return; }
+  const next = st.next_milestone;
+  const toNext = next ? (next - st.streak) : null;
+  host.style.display='';
+  host.innerHTML = `<div class="card" style="background:rgba(245,120,66,.1);border:1px solid rgba(245,120,66,.4);border-radius:14px;padding:11px 15px;display:flex;align-items:center;gap:12px">
+    <span style="font-size:1.6rem">🔥</span>
+    <div style="flex:1">
+      <div style="font-weight:800;font-size:.95rem">${st.streak} jour${st.streak>1?'s':''} d'affilée</div>
+      <div style="font-size:.74rem;color:var(--muted)">${toNext && toNext>0 ? `Encore ${toNext} jour${toNext>1?'s':''} pour un bonus Koras` : 'Record personnel : '+st.best+' jours'}</div>
+    </div>
+    ${st.best>st.streak?`<span style="font-size:.7rem;color:var(--muted)">record ${st.best}</span>`:''}
+  </div>`;
 }
 
 // Défi du jour : un adversaire de niveau proche conseillé (db/436).

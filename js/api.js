@@ -1793,6 +1793,18 @@ export async function vmatchLastMonthChampion() {
   if (error) return null;
   return data ?? null;
 }
+// Série de connexion : à appeler au chargement (db/438).
+export async function touchLogin() {
+  const { data, error } = await sb.rpc('qm_touch_login');
+  if (error) return null;
+  return data ?? null;
+}
+// Temps forts du jour (db/439).
+export async function dailyHighlights() {
+  const { data, error } = await sb.rpc('qm_daily_highlights');
+  if (error) return null;
+  return data ?? null;
+}
 // Détail des compos : 11 titulaires + 3 remplaçants + reste de l'effectif (grisé), avec notes.
 export async function adminLineupDetail(matchdayId) {
   const { data } = await sb.rpc('qm_admin_lineup_detail', { p_matchday_id: matchdayId });
