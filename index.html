@@ -9841,7 +9841,7 @@ let WHEEL_STATE = null, WHEEL_SPINNING = false, WHEEL_ANGLE = 0;
 const WHEEL_COLORS = ['#f5c542','#2a6f4e','#e0574a','#3b82f6','#a855f7','#14b8a6','#f59e0b','#4ade80'];
 
 function wheelSliceIcon(kind){
-  return kind==='kora' ? '🪙' : kind==='pass' ? '🎟️' : kind==='joker' ? '🃏' : '😅';
+  return kind==='kora' ? '🪙' : kind==='pass' ? '🎫' : kind==='joker' ? '🃏' : kind==='freebet' ? '🎟️' : '😅';
 }
 
 // ============================================================
@@ -9905,10 +9905,16 @@ async function renderParisBoard(body){
       ${lim.low_balance?`<div style="font-size:.74rem;color:#fbbf24;margin-top:5px">⚠️ Solde bas — mise avec prudence.</div>`:''}
       ${lim.remaining_today<=0?`<div style="font-size:.74rem;color:#f87171;margin-top:5px">Plafond quotidien atteint. Reviens demain pour parier.</div>`:''}
     </div>` : '';
-  // #5 Bannière pari gratuit
+  // #5 Bannière pari gratuit (quotidien + réserve gagnée à la roue)
+  const fbCred = BET_FREEBET.wallet_credits||0;
+  const fbDaily = BET_FREEBET.daily_available;
+  let fbDesc = '';
+  if(fbDaily && fbCred>0) fbDesc = `<b>Pari gratuit du jour</b> (${BET_FREEBET.stake} K) + <b>${fbCred} ticket${fbCred>1?'s':''}</b> en réserve 🎟️`;
+  else if(fbDaily) fbDesc = `<b>Pari gratuit du jour</b> dispo (${BET_FREEBET.stake} K offerts)`;
+  else if(fbCred>0) fbDesc = `<b>${fbCred} pari${fbCred>1?'s':''} gratuit${fbCred>1?'s':''}</b> en réserve 🎟️ (${BET_FREEBET.wallet_value} K, gagné à la roue)`;
   const freebetBanner = BET_FREEBET.available ? `
     <div style="background:linear-gradient(90deg,rgba(74,222,128,.16),transparent);border:1px solid #4ade80;border-radius:10px;padding:9px 12px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-      <span style="font-size:.82rem">🎁 <b>Pari gratuit du jour</b> dispo (${BET_FREEBET.stake} K offerts)</span>
+      <span style="font-size:.82rem">🎁 ${fbDesc}</span>
       <button id="freebetToggle" class="bid-btn ${FREEBET_MODE?'':'ghost'}" style="width:auto;margin-top:0;padding:6px 14px;font-size:.78rem">${FREEBET_MODE?'✓ Mode gratuit actif — choisis une issue':'Utiliser'}</button>
     </div>` : (FREEBET_MODE ? (FREEBET_MODE=false, '') : '');
   if(!matches.length){ body.innerHTML = gauge+freebetBanner+'<div class="empty">Aucun match ouvert aux paris pour le moment.</div>'; updateBetSlip(); return; }
@@ -9982,7 +9988,7 @@ async function renderParisBoard(body){
       if(!confirm(`Placer ton pari gratuit sur « ${b.dataset.sel} » (cote ${Number(b.dataset.odds).toFixed(2)}) ? Un seul par jour.`)) return;
       const r = await api.betPlaceFreebet(parseInt(id,10));
       if(r && r.__error) return toast(r.__error,'err',4000);
-      toast(`Pari gratuit placé ! Gain potentiel net ${Math.max(0,r.potential - (BET_FREEBET.stake||5))} K`,'ok',4000);
+      toast(`Pari gratuit placé ! Gain potentiel net ${Math.max(0,r.potential - (r.stake||BET_FREEBET.stake||5))} K`,'ok',4000);
       FREEBET_MODE=false; renderParisBoard(body); return;
     }
     if(BET_SLIP[id]){ delete BET_SLIP[id]; }
@@ -10764,7 +10770,7 @@ async function renderWheelHistory(box){
   </div>`;
   if(!rows.length){ box.innerHTML = recap + '<div class="hint" style="padding:8px;text-align:center">Aucun tour joué pour l\'instant.</div>'; return; }
   const ligne = r => {
-    const ic = r.kind==='kora'?'🪙':r.kind==='pass'?'🎟️':r.kind==='joker'?'🃏':'😅';
+    const ic = r.kind==='kora'?'🪙':r.kind==='pass'?'🎫':r.kind==='joker'?'🃏':r.kind==='freebet'?'🎟️':'😅';
     const gagne = r.kind!=='none';
     return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line);font-size:.8rem">
       <span>${ic} ${vmEsc(r.label)} ${r.paid?'<span style="color:var(--muted);font-size:.68rem">(payant)</span>':''}</span>
@@ -10810,9 +10816,10 @@ async function spinWheel(n, seg){
   setTimeout(()=>{
     const gagne = r.kind==='none';
     const emoji = wheelSliceIcon(r.kind);
+    const extra = (r.kind==='freebet') ? `<div style="font-size:.78rem;color:var(--muted);margin-top:4px">À utiliser dans l'onglet <b>Paris</b> 🎯</div>` : '';
     const msg = gagne
       ? `<div style="font-size:1.1rem;color:var(--muted)">${emoji} ${vmEsc(r.label)} — pas de chance cette fois !</div>`
-      : `<div style="font-size:1.2rem;font-weight:800;color:#4ade80">${emoji} Tu gagnes : ${vmEsc(r.label)} !</div>`;
+      : `<div style="font-size:1.2rem;font-weight:800;color:#4ade80">${emoji} Tu gagnes : ${vmEsc(r.label)} !</div>${extra}`;
     if(resBox) resBox.innerHTML = msg;
     if(!gagne){ try { toast(`${emoji} Roue : ${r.label} !`,'ok',4000); } catch(e){} }
     WHEEL_SPINNING = false;
