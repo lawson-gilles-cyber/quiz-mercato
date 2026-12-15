@@ -3563,3 +3563,10 @@ export async function betMyByMarket() {
   if (error) { console.error('qm_bet_my_by_market:', error.message); return []; }
   return data ?? [];
 }
+
+// ---- Paris : résultats (matchs fermés/réglés) db/448 ----
+export async function betResults(limit = 40) {
+  const { data, error } = await sb.rpc('qm_bet_results', { p_limit: limit });
+  if (error) { console.error('qm_bet_results:', error.message); return []; }
+  return data ?? [];
+}

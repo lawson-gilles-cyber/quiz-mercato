@@ -1846,6 +1846,7 @@
     <div id="parisChampBanner"></div>
     <div id="parisTabs" style="display:flex;gap:6px;margin:10px 0 14px;flex-wrap:wrap">
       <button class="pstab on" data-ptab="board">🎯 Matchs</button>
+      <button class="pstab" data-ptab="results">📋 Résultats</button>
       <button class="pstab" data-ptab="duels">⚔️ Duels</button>
       <button class="pstab" data-ptab="round">📅 Journée</button>
       <button class="pstab" data-ptab="tickets">🎟️ Mes tickets</button>
@@ -9849,6 +9850,7 @@ async function renderParis(){
   });
   try { await api.betMarkSeen(); updateBetBadge(); } catch(e){}  // #10 : vue ouverte = notifs lues
   if(PARIS_TAB==='board') return renderParisBoard(body);
+  if(PARIS_TAB==='results') return renderParisResults(body);
   if(PARIS_TAB==='duels') return renderParisDuels(body);
   if(PARIS_TAB==='round') return renderParisRound(body);
   if(PARIS_TAB==='tickets') return renderParisTickets(body);
@@ -10243,6 +10245,39 @@ async function renderParisRound(body){
   }</tbody></table>` : '<div class="empty">Pas encore de paris réglés sur cette journée.</div>';
   body.innerHTML = sel + `<p style="font-size:.76rem;color:var(--muted);margin-bottom:10px">Classement de la journée (net Koras). Bonus <b>sans-faute</b> : +30 K si tu as parié ≥3 matchs de la journée et tout gagné.</p>` + table;
   if($('roundSel')) $('roundSel').onchange=()=>{ PARIS_ROUND=parseInt($('roundSel').value,10); renderParisRound(body); };
+}
+
+// ---- Onglet Résultats : matchs fermés / réglés ----
+async function renderParisResults(body){
+  let rows = [];
+  try { rows = await api.betResults(40); } catch(e){ body.innerHTML='<div class="empty">—</div>'; return; }
+  if(!rows.length){ body.innerHTML='<div class="empty">Aucun match fermé ou réglé pour le moment.</div>'; return; }
+  const ST = {closed:['🔒 Paris fermés — en attente du résultat','var(--muted)'],
+              settled:['✅ Réglé','#4ade80'], cancelled:['✖ Annulé','#f87171']};
+  const card = (m)=>{
+    const [lbl,col] = ST[m.status]||['?','var(--muted)'];
+    const ko = m.kickoff_at ? new Date(m.kickoff_at).toLocaleString('fr-FR',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '';
+    const score = m.status==='settled'
+      ? `<b style="font-family:'Space Mono';font-size:1.05rem;color:var(--chalk)">${m.score_home} – ${m.score_away}</b>`
+      : `<span style="color:var(--muted);font-size:.9rem">vs</span>`;
+    return `<div style="border:1px solid var(--line);border-radius:12px;padding:12px 15px;margin-bottom:10px;background:var(--pitch-2)">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+          <b style="font-size:.92rem">${pEsc(m.home)}</b> ${score} <b style="font-size:.92rem">${pEsc(m.away)}</b>
+          ${m.result_1n2?`<span style="font-size:.7rem;background:var(--transfer);color:#1a1205;padding:1px 7px;border-radius:8px;font-weight:800">${m.result_1n2}</span>`:''}
+        </div>
+        <span style="font-size:.72rem;color:${col};font-weight:600">${lbl}</span>
+      </div>
+      <div style="font-size:.7rem;color:var(--muted);margin-top:5px">${m.competition?pEsc(m.competition)+' · ':''}${ko?'⚽ '+ko+' · ':''}${m.n_tickets} ticket(s)</div>
+    </div>`;
+  };
+  // Groupage : en attente (fermés) puis réglés.
+  const closed = rows.filter(m=>m.status==='closed');
+  const done = rows.filter(m=>m.status!=='closed');
+  let html = '';
+  if(closed.length) html += `<div style="font-weight:800;font-size:.8rem;color:var(--transfer);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">En attente du résultat</div>${closed.map(card).join('')}`;
+  if(done.length) html += `<div style="font-weight:800;font-size:.8rem;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:10px 0 8px">Matchs réglés</div>${done.map(card).join('')}`;
+  body.innerHTML = html;
 }
 
 // ---- #10 Badge de notification sur le menu Paris ----
