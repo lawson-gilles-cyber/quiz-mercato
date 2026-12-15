@@ -2979,11 +2979,13 @@ if($('ttList')) $('ttList').onclick = ()=>{
 
 // ---------- AUTH ----------
 let signupMode = false;
-$('authBtn').onclick = ()=>{
+// Garde-fou : si authBtn manque (ex. HTML mal déployé), on ne casse pas tout le
+// module — le reste des handlers se câble quand même.
+if($('authBtn')) $('authBtn').onclick = ()=>{
   if(ME){ // déconnexion
     sb.auth.signOut().then(()=>location.reload());
   } else {
-    $('authModal').style.display='flex';
+    const am = $('authModal'); if(am) am.style.display='flex';
   }
 };
 
