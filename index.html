@@ -868,6 +868,25 @@
   .bid-btn.ghost{background:transparent;color:var(--transfer);border:1px solid var(--transfer)}
   .pstab{padding:8px 14px;border-radius:9px;border:1px solid var(--line);background:var(--pitch);color:var(--muted);font-weight:800;cursor:pointer;font-size:.82rem}
   .pstab.on{border-color:var(--transfer);background:var(--transfer);color:#1a1a1a}
+  /* ---- Paris football : cartes manager (harmonisé avec l'admin) ---- */
+  .pm-match{background:var(--pitch-2);border:1px solid var(--line);border-radius:14px;margin-bottom:12px;overflow:hidden}
+  .pm-match__head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 15px;border-bottom:1px solid var(--line)}
+  .pm-match__teams{font-size:.98rem;font-weight:800}
+  .pm-match__teams .vs{color:var(--muted);font-weight:500;margin:0 6px;font-size:.8rem}
+  .pm-stat{font-size:.64rem;font-weight:800;text-transform:uppercase;letter-spacing:.04em;padding:3px 9px;border-radius:20px}
+  .pm-stat.open{background:rgba(74,222,128,.14);color:#4ade80;border:1px solid rgba(74,222,128,.4)}
+  .pm-stat.closed{background:rgba(251,191,36,.14);color:#fbbf24;border:1px solid rgba(251,191,36,.4)}
+  .pm-stat.settled{background:rgba(96,165,250,.14);color:#60a5fa;border:1px solid rgba(96,165,250,.4)}
+  .pm-meta{font-size:.7rem;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:7px 15px}
+  .pm-markets{padding:4px 15px 12px}
+  .pm-mkt{margin-top:9px}
+  .pm-mkt__lbl{font-size:.68rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-bottom:5px;font-weight:700}
+  .pm-odds{flex:1;min-width:0;background:var(--pitch);border:1px solid var(--line);border-radius:9px;padding:8px 6px;color:var(--chalk);cursor:pointer;font-size:.78rem;font-weight:600;text-align:center;transition:.14s}
+  .pm-odds:hover{border-color:var(--muted)}
+  .pm-odds.on{background:rgba(245,197,66,.18);border-color:var(--transfer)}
+  .pm-odds .o-lbl{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.72rem}
+  .pm-odds .o-val{color:var(--transfer);font-family:'Space Mono',monospace;font-size:.9rem;font-weight:800}
+  .pm-odds .o-pc{display:block;font-size:.58rem;color:var(--muted);margin-top:1px}
   .bid-btn.ghost:hover{background:var(--transfer);color:var(--pitch)}
   /* Enchère rapide (un clic) : vert, compacte, mise en avant */
   .bid-btn.quick{background:linear-gradient(180deg,#5de88a,#2fbf63);color:#07210f;border:none;
@@ -9891,26 +9910,23 @@ async function renderParisBoard(body){
   if(!matches.length){ body.innerHTML = gauge+freebetBanner+'<div class="empty">Aucun match ouvert aux paris pour le moment.</div>'; updateBetSlip(); return; }
   const oddsBtn = (o, matchLabel, marketLabel, split)=>{
     const picked = !!BET_SLIP[o.id];
-    const bg = picked?'rgba(245,197,66,.2)':'var(--pitch)';
-    const bd = picked?'var(--transfer)':'var(--line)';
     const pc = (split && split[o.code]!=null) ? split[o.code] : null;
     // #3 flèche d'évolution de la cote
     const prev = BET_ODDS_PREV[o.id];
     let arrow = '';
     if(prev!=null && Math.abs(prev - o.odds) >= 0.01){
-      arrow = o.odds>prev ? '<span style="color:#4ade80;font-size:.7rem">▲</span>' : '<span style="color:#f87171;font-size:.7rem">▼</span>';
+      arrow = o.odds>prev ? '<span style="color:#4ade80;font-size:.68rem">▲</span>' : '<span style="color:#f87171;font-size:.68rem">▼</span>';
     }
-    return `<button data-bo="${o.id}" data-odds="${o.odds}"
-      data-sel="${pEsc(o.label)}" data-mk="${pEsc(marketLabel)}" data-mt="${pEsc(matchLabel)}"
-      style="flex:1;min-width:0;background:${bg};border:1px solid ${bd};border-radius:8px;padding:8px 6px;color:var(--chalk);cursor:pointer;font-size:.78rem;font-weight:600;text-align:center">
-      <span style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${pEsc(o.label)}</span>
-      <b style="color:var(--transfer);font-family:'Space Mono';font-size:.86rem">${Number(o.odds).toFixed(2)} ${arrow}</b>
-      ${pc!=null?`<span style="display:block;font-size:.6rem;color:var(--muted)">👥 ${pc}%</span>`:''}</button>`;
+    return `<button class="pm-odds ${picked?'on':''}" data-bo="${o.id}" data-odds="${o.odds}"
+      data-sel="${pEsc(o.label)}" data-mk="${pEsc(marketLabel)}" data-mt="${pEsc(matchLabel)}">
+      <span class="o-lbl">${pEsc(o.label)}</span>
+      <span class="o-val">${Number(o.odds).toFixed(2)} ${arrow}</span>
+      ${pc!=null?`<span class="o-pc">👥 ${pc}%</span>`:''}</button>`;
   };
   const mkBlock = (m, k)=>{
     const ml = m.home+' – '+m.away;
-    return `<div style="margin-top:8px">
-      <div style="font-size:.72rem;color:var(--muted);margin-bottom:4px">${pEsc(k.label)}</div>
+    return `<div class="pm-mkt">
+      <div class="pm-mkt__lbl">${pEsc(k.label)}</div>
       <div style="display:flex;gap:5px;flex-wrap:wrap">${(k.outcomes||[]).map(o=>oddsBtn(o,ml,k.label,k.split)).join('')}</div>
     </div>`;
   };
@@ -9918,22 +9934,28 @@ async function renderParisBoard(body){
     if(!f) return '';
     return [...String(f)].slice(0,5).map(c=>{
       const col = c==='V'?'#4ade80':c==='D'?'#f87171':'#fbbf24';
-      return `<span style="display:inline-block;width:14px;height:14px;line-height:14px;text-align:center;border-radius:3px;font-size:.6rem;font-weight:800;background:${col};color:#0c140c;margin-left:2px">${pEsc(c)}</span>`;
+      return `<span style="display:inline-block;width:15px;height:15px;line-height:15px;text-align:center;border-radius:3px;font-size:.6rem;font-weight:800;background:${col};color:#0c140c;margin-left:2px">${pEsc(c)}</span>`;
     }).join('');
   };
   const card = (m)=>{
     const close = m.close_at? new Date(m.close_at).toLocaleString('fr-FR',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
+    const ko = m.kickoff_at? new Date(m.kickoff_at).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
     const markets = (m.markets||[]);
-    const formLine = (m.form_home || m.form_away) ? `<div style="display:flex;justify-content:space-between;font-size:.68rem;color:var(--muted);margin-top:5px">
+    const formLine = (m.form_home || m.form_away) ? `<div style="display:flex;justify-content:space-between;font-size:.68rem;color:var(--muted);padding:0 15px 8px">
         <span>${pEsc(m.home)} ${formPills(m.form_home)}</span>
         <span>${formPills(m.form_away)} ${pEsc(m.away)}</span></div>` : '';
-    return `<div style="border:1px solid var(--line);border-radius:12px;padding:13px 15px;margin-bottom:12px;background:var(--pitch-2)">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-        <b style="font-size:.96rem">${pEsc(m.home)} <span style="color:var(--muted)">vs</span> ${pEsc(m.away)}</b>
-        <span style="font-size:.72rem;color:var(--muted)">${m.competition?pEsc(m.competition)+' · ':''}⏱ ${close}</span>
+    return `<div class="pm-match">
+      <div class="pm-match__head">
+        <div class="pm-match__teams">${pEsc(m.home)}<span class="vs">vs</span>${pEsc(m.away)}</div>
+        <span class="pm-stat open">🟢 Ouvert</span>
+      </div>
+      <div class="pm-meta">
+        ${m.competition?`<span>🏆 ${pEsc(m.competition)}</span>`:''}
+        ${ko?`<span>⚽ ${ko}</span>`:''}
+        <span>⏱ clôt. ${close}</span>
       </div>
       ${formLine}
-      ${markets.map(k=>mkBlock(m,k)).join('')}
+      <div class="pm-markets">${markets.map(k=>mkBlock(m,k)).join('')}</div>
     </div>`;
   };
   body.innerHTML = gauge + freebetBanner + matches.map(card).join('');
@@ -10252,23 +10274,24 @@ async function renderParisResults(body){
   let rows = [];
   try { rows = await api.betResults(40); } catch(e){ body.innerHTML='<div class="empty">—</div>'; return; }
   if(!rows.length){ body.innerHTML='<div class="empty">Aucun match fermé ou réglé pour le moment.</div>'; return; }
-  const ST = {closed:['🔒 Paris fermés — en attente du résultat','var(--muted)'],
-              settled:['✅ Réglé','#4ade80'], cancelled:['✖ Annulé','#f87171']};
+  const ST = {closed:['closed','🔒 En attente'], settled:['settled','✅ Réglé'], cancelled:['closed','✖ Annulé']};
   const card = (m)=>{
-    const [lbl,col] = ST[m.status]||['?','var(--muted)'];
-    const ko = m.kickoff_at ? new Date(m.kickoff_at).toLocaleString('fr-FR',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '';
+    const [scls,lbl] = ST[m.status]||['closed','?'];
+    const ko = m.kickoff_at ? new Date(m.kickoff_at).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '';
     const score = m.status==='settled'
-      ? `<b style="font-family:'Space Mono';font-size:1.05rem;color:var(--chalk)">${m.score_home} – ${m.score_away}</b>`
-      : `<span style="color:var(--muted);font-size:.9rem">vs</span>`;
-    return `<div style="border:1px solid var(--line);border-radius:12px;padding:12px 15px;margin-bottom:10px;background:var(--pitch-2)">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-        <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-          <b style="font-size:.92rem">${pEsc(m.home)}</b> ${score} <b style="font-size:.92rem">${pEsc(m.away)}</b>
-          ${m.result_1n2?`<span style="font-size:.7rem;background:var(--transfer);color:#1a1205;padding:1px 7px;border-radius:8px;font-weight:800">${m.result_1n2}</span>`:''}
-        </div>
-        <span style="font-size:.72rem;color:${col};font-weight:600">${lbl}</span>
+      ? `<b style="font-family:'Space Mono',monospace;font-size:1.05rem;color:var(--chalk)">${m.score_home} – ${m.score_away}</b>`
+      : `<span class="vs">vs</span>`;
+    return `<div class="pm-match">
+      <div class="pm-match__head">
+        <div class="pm-match__teams">${pEsc(m.home)} ${score} ${pEsc(m.away)}
+          ${m.result_1n2?`<span style="font-size:.66rem;background:var(--transfer);color:#1a1205;padding:1px 8px;border-radius:8px;font-weight:800;margin-left:6px">${m.result_1n2}</span>`:''}</div>
+        <span class="pm-stat ${scls}">${lbl}</span>
       </div>
-      <div style="font-size:.7rem;color:var(--muted);margin-top:5px">${m.competition?pEsc(m.competition)+' · ':''}${ko?'⚽ '+ko+' · ':''}${m.n_tickets} ticket(s)</div>
+      <div class="pm-meta">
+        ${m.competition?`<span>🏆 ${pEsc(m.competition)}</span>`:''}
+        ${ko?`<span>⚽ ${ko}</span>`:''}
+        <span>🎟️ ${m.n_tickets} ticket(s)</span>
+      </div>
     </div>`;
   };
   // Groupage : en attente (fermés) puis réglés.
