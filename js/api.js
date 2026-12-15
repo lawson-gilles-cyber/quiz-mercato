@@ -1775,9 +1775,9 @@ export async function vmatchMyLastEleven() {
   if (error) return null;
   return data ?? null;
 }
-// Classement du mois en cours (victoires du mois) — db/436.
+// Classement du mois — lit le CACHE (db/440) rafraîchi par cron. Léger.
 export async function vmatchLeaderboardMonth() {
-  const { data, error } = await sb.rpc('qm_vmatch_leaderboard_month');
+  const { data, error } = await sb.rpc('qm_home_cache_get', { p_key: 'month_leaderboard' });
   if (error) return { __error: error.message };
   return Array.isArray(data) ? data : (data ?? []);
 }
@@ -1799,9 +1799,9 @@ export async function touchLogin() {
   if (error) return null;
   return data ?? null;
 }
-// Temps forts du jour (db/439).
+// Temps forts du jour — lit le CACHE (db/440), rafraîchi par cron. Léger.
 export async function dailyHighlights() {
-  const { data, error } = await sb.rpc('qm_daily_highlights');
+  const { data, error } = await sb.rpc('qm_home_cache_get', { p_key: 'daily_highlights' });
   if (error) return null;
   return data ?? null;
 }
