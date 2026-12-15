@@ -132,6 +132,29 @@
   .btn-ghost:hover{color:var(--chalk)}
   .btn-danger{background:transparent;color:var(--live);border:1px solid var(--live);padding:6px 10px;font-size:.75rem}
   .btn-sm{padding:6px 10px;font-size:.75rem}
+  /* ---- Paris football : refonte ---- */
+  .bet-match{background:var(--pitch-2,#101d38);border:1px solid var(--line);border-radius:14px;padding:0;margin-bottom:14px;overflow:hidden}
+  .bet-match__head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:13px 16px;border-bottom:1px solid var(--line)}
+  .bet-match__teams{font-size:1.02rem;font-weight:800;letter-spacing:.2px}
+  .bet-match__teams .vs{color:var(--muted);font-weight:500;margin:0 6px;font-size:.82rem}
+  .bet-meta{font-size:.74rem;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:8px 16px}
+  .bet-meta span{display:inline-flex;align-items:center;gap:4px}
+  .bet-stat{display:inline-flex;align-items:center;gap:5px;font-size:.7rem;font-weight:800;text-transform:uppercase;letter-spacing:.04em;padding:3px 10px;border-radius:20px}
+  .bet-stat.open{background:rgba(74,222,128,.14);color:#4ade80;border:1px solid rgba(74,222,128,.4)}
+  .bet-stat.closed{background:rgba(251,191,36,.14);color:#fbbf24;border:1px solid rgba(251,191,36,.4)}
+  .bet-stat.settled{background:rgba(96,165,250,.14);color:#60a5fa;border:1px solid rgba(96,165,250,.4)}
+  .bet-stat.cancelled{background:rgba(248,113,113,.12);color:#f87171;border:1px solid rgba(248,113,113,.35)}
+  .bet-chip{font-size:.66rem;font-weight:700;background:var(--pitch);border:1px solid var(--line);border-radius:7px;padding:2px 9px;color:var(--chalk)}
+  .bet-chip.settled{opacity:.5;text-decoration:line-through}
+  .bet-settle{background:rgba(255,255,255,.015);padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .bet-score-in{width:52px;padding:8px;text-align:center;font-size:1rem;font-weight:800;font-family:'Space Mono',monospace;border:1px solid var(--line);border-radius:8px;background:var(--pitch);color:var(--chalk)}
+  .bet-mk-chip{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:10px;border:1px solid var(--line);background:var(--pitch);cursor:pointer;font-size:.82rem;user-select:none;transition:.15s}
+  .bet-mk-chip input{accent-color:var(--transfer)}
+  .bet-mk-chip.on{border-color:var(--transfer);background:rgba(245,197,66,.1)}
+  .bet-form-group{background:var(--pitch);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:12px}
+  .bet-form-group > .lbl{font-size:.7rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--transfer);margin-bottom:10px}
+  .btn-ok{background:linear-gradient(180deg,#5de88f,#38c972);color:#06240f;box-shadow:0 3px 12px rgba(74,222,128,.22)}
+  .btn-ok:hover{background:linear-gradient(180deg,#6ff0a0,#45d47f);transform:translateY(-1px)}
 
   /* Auth gate */
   #gate{max-width:380px;margin:80px auto;text-align:center}
@@ -956,38 +979,58 @@
   <!-- Paris football en Koras (système complet, db/443) -->
   <h2 data-ic="dice">Paris football</h2>
   <div class="card" style="margin-bottom:14px">
-    <p class="hint" style="margin-bottom:12px">Crée un match réel et ses <b>marchés de paris en Koras</b>. Les cotes se calculent toutes seules selon les mises. Saisis le score après le match : tous les marchés auto (1N2, double chance, +/−2,5, BTTS, score exact) se règlent et les tickets sont distribués. Le marché <b>buteur</b> se règle à part. Saisie 100% manuelle (aucune source externe).</p>
-    <div class="row c3" style="margin-bottom:8px">
-      <div><label>Équipe à domicile</label><input id="bfHome" type="text" placeholder="OM"></div>
-      <div><label>Équipe à l'extérieur</label><input id="bfAway" type="text" placeholder="PSG"></div>
-      <div><label>Compétition (optionnel)</label><input id="bfComp" type="text" placeholder="Ligue 1"></div>
-    </div>
-    <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:4px">
-      <div><label>Coup d'envoi (optionnel)</label><input id="bfKickoff" type="datetime-local"></div>
-      <div><label>Clôture des paris</label><input id="bfClose" type="datetime-local"></div>
-    </div>
-    <div class="row c2" style="margin-top:8px">
-      <div><label>Forme domicile (optionnel, ex. VVNDV)</label><input id="bfFormHome" type="text" maxlength="5" placeholder="VVNDV" style="text-transform:uppercase"></div>
-      <div><label>Forme extérieur (optionnel)</label><input id="bfFormAway" type="text" maxlength="5" placeholder="DNVVN" style="text-transform:uppercase"></div>
-    </div>
-    <div style="margin-top:10px">
-      <label style="display:block;margin-bottom:5px">Marchés à ouvrir</label>
-      <div style="display:flex;gap:12px;flex-wrap:wrap;font-size:.84rem">
-        <label style="display:flex;align-items:center;gap:4px"><input type="checkbox" class="bfMk" value="1N2" checked> Résultat 1/N/2</label>
-        <label style="display:flex;align-items:center;gap:4px"><input type="checkbox" class="bfMk" value="DC"> Double chance</label>
-        <label style="display:flex;align-items:center;gap:4px"><input type="checkbox" class="bfMk" value="OU25"> +/− 2,5 buts</label>
-        <label style="display:flex;align-items:center;gap:4px"><input type="checkbox" class="bfMk" value="BTTS"> Les deux marquent</label>
-        <label style="display:flex;align-items:center;gap:4px"><input type="checkbox" class="bfMk" value="SCORE"> Score exact</label>
+    <p class="hint" style="margin-bottom:14px">Crée un match réel et ses <b>marchés de paris en Koras</b>. Les cotes se calculent toutes seules selon les mises. Après le match, saisis le score : les marchés auto se règlent et les tickets sont distribués. Le marché <b>buteur</b> se règle à part. Saisie 100% manuelle.</p>
+
+    <!-- Bloc 1 : les équipes -->
+    <div class="bet-form-group">
+      <div class="lbl">① Match</div>
+      <div class="row c3">
+        <div><label>Équipe à domicile</label><input id="bfHome" type="text" placeholder="OM"></div>
+        <div><label>Équipe à l'extérieur</label><input id="bfAway" type="text" placeholder="PSG"></div>
+        <div><label>Compétition (optionnel)</label><input id="bfComp" type="text" placeholder="Ligue 1"></div>
       </div>
     </div>
-    <div style="margin-top:12px"><button class="btn-primary btn-sm" id="btnCreateBetMatch">Créer le match &amp; ses marchés</button></div>
-    <div id="bfMsg" class="hint" style="font-size:.78rem;margin-top:8px"></div>
-    <div id="betMatchList" style="margin-top:16px"></div>
+
+    <!-- Bloc 2 : horaires + forme -->
+    <div class="bet-form-group">
+      <div class="lbl">② Horaires &amp; forme récente</div>
+      <div class="row c2" style="margin-bottom:10px">
+        <div><label>Coup d'envoi (optionnel)</label><input id="bfKickoff" type="datetime-local"></div>
+        <div><label>Clôture des paris <span style="color:var(--live)">*</span></label><input id="bfClose" type="datetime-local"></div>
+      </div>
+      <div class="row c2">
+        <div><label>Forme domicile (optionnel, ex. VVNDV)</label><input id="bfFormHome" type="text" maxlength="5" placeholder="VVNDV" style="text-transform:uppercase"></div>
+        <div><label>Forme extérieur (optionnel)</label><input id="bfFormAway" type="text" maxlength="5" placeholder="DNVVN" style="text-transform:uppercase"></div>
+      </div>
+    </div>
+
+    <!-- Bloc 3 : marchés (chips) -->
+    <div class="bet-form-group">
+      <div class="lbl">③ Marchés à ouvrir</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <label class="bet-mk-chip on"><input type="checkbox" class="bfMk" value="1N2" checked> Résultat 1/N/2</label>
+        <label class="bet-mk-chip"><input type="checkbox" class="bfMk" value="DC"> Double chance</label>
+        <label class="bet-mk-chip"><input type="checkbox" class="bfMk" value="OU25"> +/− 2,5 buts</label>
+        <label class="bet-mk-chip"><input type="checkbox" class="bfMk" value="BTTS"> Les deux marquent</label>
+        <label class="bet-mk-chip"><input type="checkbox" class="bfMk" value="SCORE"> Score exact</label>
+      </div>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+      <button class="btn-primary" id="btnCreateBetMatch">＋ Créer le match &amp; ses marchés</button>
+      <div id="bfMsg" class="hint" style="font-size:.8rem"></div>
+    </div>
+
+    <!-- Liste des matchs -->
+    <div style="margin-top:20px;border-top:1px solid var(--line);padding-top:14px">
+      <div style="font-weight:800;font-size:.95rem;margin-bottom:10px">Matchs de paris</div>
+      <div id="betMatchList"></div>
+    </div>
 
     <!-- Journées de paris (#8) -->
-    <div style="margin-top:16px;border-top:1px solid var(--line);padding-top:12px">
-      <div style="font-weight:700;font-size:.9rem;margin-bottom:6px">📅 Journées de paris</div>
-      <p class="hint" style="font-size:.78rem;margin-bottom:8px">Regroupe des matchs sous une « journée » pour un classement dédié et un bonus sans-faute (+30 K à qui a parié ≥3 matchs de la journée et tout gagné). Règle la journée une fois tous ses matchs réglés.</p>
+    <div style="margin-top:18px;border-top:1px solid var(--line);padding-top:14px">
+      <div style="font-weight:800;font-size:.95rem;margin-bottom:4px">📅 Journées de paris</div>
+      <p class="hint" style="font-size:.78rem;margin-bottom:10px">Regroupe des matchs sous une « journée » pour un classement dédié et un bonus sans-faute (+30 K à qui a parié ≥3 matchs de la journée et tout gagné). Règle la journée une fois tous ses matchs réglés.</p>
       <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-bottom:10px">
         <div style="flex:1;min-width:160px"><label>Nouvelle journée</label><input id="roundName" type="text" placeholder="Journée 12 — Ligue 1"></div>
         <button class="btn-primary btn-sm" id="btnCreateRound">Créer la journée</button>
@@ -4227,47 +4270,59 @@ async function loadBetMatch(){
   try { rows = await api.betAdminList(); }
   catch(e){ el.innerHTML = '<p class="hint">Passe le script db/443 pour activer les paris football.</p>'; return; }
   const esc = s => String(s==null?'':s).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
-  const SL = {open:'🟢 Paris ouverts',closed:'🔒 Clôturé',settled:'✅ Réglé',cancelled:'✖ Annulé'};
+  const SL = {open:['open','🟢 Paris ouverts'],closed:['closed','🔒 Clôturé — à régler'],settled:['settled','✅ Réglé'],cancelled:['cancelled','✖ Annulé']};
   const row = (p)=>{
     const ko = p.kickoff_at ? new Date(p.kickoff_at).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '—';
     const cl = p.close_at ? new Date(p.close_at).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '—';
-    const scorer = (p.markets||[]).filter(m=>m.kind==='SCORER' && m.status!=='settled');
-    let action = '';
+    const [scls, slbl] = SL[p.status]||['', p.status];
+    // Marchés en chips (grisés si réglés)
+    const mkTags = (p.markets||[]).map(m=>`<span class="bet-chip ${m.status==='settled'?'settled':''}">${esc(m.label)}</span>`).join(' ');
+    // Zone de règlement
+    let settleZone = '';
     if(p.status==='settled'){
-      action = `<span style="color:#4ade80;font-size:.82rem">Réglé : <b>${p.score_home}–${p.score_away}</b></span>`;
+      settleZone = `<div class="bet-settle"><span style="color:#60a5fa;font-size:.88rem">Score final : <b style="font-family:'Space Mono'">${p.score_home} – ${p.score_away}</b> · tickets distribués</span></div>`;
     } else if(p.status==='cancelled'){
-      action = `<span class="hint" style="font-size:.82rem">Annulé — mises remboursées.</span>`;
+      settleZone = `<div class="bet-settle"><span class="hint" style="font-size:.84rem">Match annulé — toutes les mises ont été remboursées.</span></div>`;
     } else {
-      action = `<span class="hint" style="font-size:.74rem;margin-right:4px">Score réel :</span>
-        <input type="number" min="0" max="99" data-bsh="${p.id}" style="width:48px;padding:5px;text-align:center" placeholder="0">
-        <span>–</span>
-        <input type="number" min="0" max="99" data-bsa="${p.id}" style="width:48px;padding:5px;text-align:center" placeholder="0">
-        <button class="btn-primary btn-sm" data-bsettle="${p.id}" style="font-size:.72rem;margin-left:6px">Régler &amp; distribuer</button>
-        <button class="btn-ghost btn-sm" data-bvoid="${p.id}" style="font-size:.72rem;margin-left:4px">Annuler (rembourser)</button>`;
+      settleZone = `<div class="bet-settle">
+        <span style="font-size:.78rem;font-weight:700;color:var(--muted)">Résultat :</span>
+        <input type="number" min="0" max="99" class="bet-score-in" data-bsh="${p.id}" placeholder="0">
+        <span style="font-weight:800;color:var(--muted)">–</span>
+        <input type="number" min="0" max="99" class="bet-score-in" data-bsa="${p.id}" placeholder="0">
+        <button class="btn-primary btn-ok btn-sm" data-bsettle="${p.id}">✓ Régler &amp; distribuer</button>
+        <button class="btn-ghost btn-sm" data-bvoid="${p.id}" style="margin-left:auto">Annuler</button>
+      </div>`;
     }
     // Règlement du marché buteur (à part)
     const scorerBlocks = (p.markets||[]).filter(m=>m.kind==='SCORER').map(m=>{
-      if(m.status==='settled') return `<div class="hint" style="font-size:.74rem;margin-top:6px">Buteur : réglé ✅</div>`;
-      return `<div style="margin-top:8px;border-top:1px dashed var(--line);padding-top:6px">
-        <div class="hint" style="font-size:.74rem;margin-bottom:4px">Marché buteur — choisis le gagnant :</div>
+      if(m.status==='settled') return `<div class="hint" style="font-size:.76rem;padding:8px 16px">⚽ Marché buteur : réglé ✅</div>`;
+      return `<div style="padding:10px 16px;border-top:1px dashed var(--line);background:rgba(255,255,255,.01)">
+        <div class="hint" style="font-size:.76rem;margin-bottom:6px">⚽ Marché buteur — choisis le gagnant :</div>
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-          <select data-scorersel="${m.id}" style="min-width:160px"><option value="">— Chargement… —</option></select>
-          <button class="btn-primary btn-sm" data-scorergo="${m.id}" style="font-size:.72rem">Régler buteur</button>
+          <select data-scorersel="${m.id}" style="min-width:170px"><option value="">— Chargement… —</option></select>
+          <button class="btn-primary btn-sm" data-scorergo="${m.id}">Régler buteur</button>
         </div></div>`;
     }).join('');
-    const mkTags = (p.markets||[]).map(m=>`<span style="font-size:.66rem;background:var(--pitch);border:1px solid var(--line);border-radius:6px;padding:1px 6px">${esc(m.label)}</span>`).join(' ');
-    return `<div style="padding:10px 0;border-top:1px solid var(--line)">
-      <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
-        <b style="font-size:.9rem">${esc(p.home)} – ${esc(p.away)}</b>
-        <span style="font-size:.74rem;color:var(--muted)">${p.competition?esc(p.competition)+' · ':''}⚽ ${ko} · ⏱ clôt. ${cl} · ${SL[p.status]||p.status} · ${p.n_tickets} ticket(s)</span>
+    // Sélecteur de journée
+    const roundSel = (p.status!=='cancelled') ? `<span style="display:inline-flex;align-items:center;gap:5px">📅 <select data-roundof="${p.id}" style="font-size:.72rem;padding:3px 6px"><option value="0">— Hors journée —</option>${(_betRounds||[]).map(r=>`<option value="${r.id}" ${p.round_id===r.id?'selected':''}>${esc(r.name)}</option>`).join('')}</select></span>` : '';
+    return `<div class="bet-match">
+      <div class="bet-match__head">
+        <div class="bet-match__teams">${esc(p.home)}<span class="vs">vs</span>${esc(p.away)}</div>
+        <span class="bet-stat ${scls}">${slbl}</span>
       </div>
-      <div style="margin:5px 0;display:flex;gap:4px;flex-wrap:wrap">${mkTags}</div>
-      ${p.status!=='cancelled'?`<div style="display:flex;gap:6px;align-items:center;margin:4px 0;font-size:.74rem;color:var(--muted)">📅 Journée : <select data-roundof="${p.id}" style="font-size:.74rem"><option value="0">— Aucune —</option>${(_betRounds||[]).map(r=>`<option value="${r.id}" ${p.round_id===r.id?'selected':''}>${esc(r.name)}</option>`).join('')}</select></div>`:''}
-      <div style="display:flex;flex-wrap:wrap;gap:4px;align-items:center">${action}</div>
+      <div class="bet-meta">
+        ${p.competition?`<span>🏆 ${esc(p.competition)}</span>`:''}
+        <span>⚽ ${ko}</span>
+        <span>⏱ clôt. ${cl}</span>
+        <span>🎟️ ${p.n_tickets} ticket(s)</span>
+        ${roundSel}
+      </div>
+      <div style="display:flex;gap:5px;flex-wrap:wrap;padding:0 16px 12px">${mkTags}</div>
+      ${settleZone}
       ${scorerBlocks}
     </div>`;
   };
-  if(!rows.length){ el.innerHTML = '<p class="hint">Aucun match pour le moment.</p>'; }
+  if(!rows.length){ el.innerHTML = '<div style="text-align:center;padding:24px;color:var(--muted);font-size:.86rem">Aucun match pour le moment.<br><span style="font-size:.78rem">Crée ton premier match ci-dessus.</span></div>'; }
   else el.innerHTML = rows.map(row).join('');
 
   el.querySelectorAll('[data-bsettle]').forEach(b=>b.onclick=async()=>{
@@ -4330,6 +4385,10 @@ if($('btnCreateBetMatch')) $('btnCreateBetMatch').onclick = async ()=>{
   if($('bfFormHome'))$('bfFormHome').value=''; if($('bfFormAway'))$('bfFormAway').value='';
   loadBetMatch();
 };
+// Marchés : reflet visuel coché/décoché sur les chips
+document.querySelectorAll('.bet-mk-chip input.bfMk').forEach(cb=>{
+  cb.addEventListener('change', ()=>{ cb.closest('.bet-mk-chip').classList.toggle('on', cb.checked); });
+});
 
 // ---------- Journées de paris (#8) ----------
 let _betRounds = [];
