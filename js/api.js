@@ -3551,3 +3551,15 @@ export async function betNotif() {
 export async function betMarkSeen() {
   await sb.rpc('qm_bet_mark_seen');
 }
+
+// ---- Paris Lot D (db/447) : courbe + bilan par marché ----
+export async function betMyCurve() {
+  const { data, error } = await sb.rpc('qm_bet_my_curve');
+  if (error) { console.error('qm_bet_my_curve:', error.message); return []; }
+  return data ?? [];
+}
+export async function betMyByMarket() {
+  const { data, error } = await sb.rpc('qm_bet_my_by_market');
+  if (error) { console.error('qm_bet_my_by_market:', error.message); return []; }
+  return data ?? [];
+}

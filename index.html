@@ -9828,6 +9828,7 @@ const BET_SLIP = {};   // { [outcomeId]: {odds, selLabel, marketLabel, matchLabe
 let BET_LIMITS = {};   // état des limites (solde, plafond quotidien)
 let BET_FREEBET = {available:false};
 let FREEBET_MODE = false;  // quand actif, un clic sur une issue pose le pari gratuit
+let BET_ODDS_PREV = {};    // #3 : cotes du dernier chargement {outcomeId: odds}
 const pEsc = s => String(s==null?'':s).replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
 
 async function renderParis(){
@@ -9891,11 +9892,17 @@ async function renderParisBoard(body){
     const bg = picked?'rgba(245,197,66,.2)':'var(--pitch)';
     const bd = picked?'var(--transfer)':'var(--line)';
     const pc = (split && split[o.code]!=null) ? split[o.code] : null;
+    // #3 flèche d'évolution de la cote
+    const prev = BET_ODDS_PREV[o.id];
+    let arrow = '';
+    if(prev!=null && Math.abs(prev - o.odds) >= 0.01){
+      arrow = o.odds>prev ? '<span style="color:#4ade80;font-size:.7rem">▲</span>' : '<span style="color:#f87171;font-size:.7rem">▼</span>';
+    }
     return `<button data-bo="${o.id}" data-odds="${o.odds}"
       data-sel="${pEsc(o.label)}" data-mk="${pEsc(marketLabel)}" data-mt="${pEsc(matchLabel)}"
       style="flex:1;min-width:0;background:${bg};border:1px solid ${bd};border-radius:8px;padding:8px 6px;color:var(--chalk);cursor:pointer;font-size:.78rem;font-weight:600;text-align:center">
       <span style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${pEsc(o.label)}</span>
-      <b style="color:var(--transfer);font-family:'Space Mono';font-size:.86rem">${Number(o.odds).toFixed(2)}</b>
+      <b style="color:var(--transfer);font-family:'Space Mono';font-size:.86rem">${Number(o.odds).toFixed(2)} ${arrow}</b>
       ${pc!=null?`<span style="display:block;font-size:.6rem;color:var(--muted)">👥 ${pc}%</span>`:''}</button>`;
   };
   const mkBlock = (m, k)=>{
@@ -9948,6 +9955,10 @@ async function renderParisBoard(body){
     renderParisBoard(body);
   });
   updateBetSlip();
+  // #3 : on mémorise les cotes courantes pour comparer au prochain chargement.
+  const snap = {};
+  (matches||[]).forEach(m=>(m.markets||[]).forEach(k=>(k.outcomes||[]).forEach(o=>{ snap[o.id]=o.odds; })));
+  BET_ODDS_PREV = snap;
 }
 
 // ---- #4 Duels de pronos entre managers ----
@@ -10156,24 +10167,62 @@ async function renderParisRank(body){
 }
 
 async function renderParisStats(body){
-  let s = {};
-  try { s = await api.betMyStats(); } catch(e){ body.innerHTML='<div class="empty">—</div>'; return; }
+  let s = {}, curve = [], byMk = [];
+  try { [s, curve, byMk] = await Promise.all([api.betMyStats(), api.betMyCurve(), api.betMyByMarket()]); }
+  catch(e){ body.innerHTML='<div class="empty">—</div>'; return; }
   if(!s || !s.tickets){ body.innerHTML='<div class="empty">Place ton premier pari pour voir tes stats.</div>'; return; }
   const tile = (lbl,val,col)=>`<div style="flex:1;min-width:100px;background:var(--pitch-2);border:1px solid var(--line);border-radius:10px;padding:12px;text-align:center">
     <div style="font-size:1.4rem;font-weight:900;font-family:'Space Mono';color:${col||'var(--chalk)'}">${val}</div>
     <div style="font-size:.7rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em">${lbl}</div></div>`;
+
+  // #7 Courbe de balance (sparkline SVG)
+  let curveSvg = '';
+  if(curve && curve.length>1){
+    const vals = curve.map(p=>Number(p.cum));
+    const min = Math.min(0,...vals), max = Math.max(0,...vals), span = (max-min)||1;
+    const W=320, H=70, n=vals.length;
+    const pts = vals.map((v,i)=>{
+      const x = (i/(n-1))*W;
+      const y = H - ((v-min)/span)*H;
+      return `${x.toFixed(1)},${y.toFixed(1)}`;
+    }).join(' ');
+    const zeroY = H - ((0-min)/span)*H;
+    const last = vals[vals.length-1];
+    curveSvg = `<div style="background:var(--pitch-2);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:10px">
+      <div style="font-size:.74rem;color:var(--muted);margin-bottom:6px">Évolution de ton solde de paris (${curve.length} paris réglés)</div>
+      <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:70px;overflow:visible">
+        <line x1="0" y1="${zeroY.toFixed(1)}" x2="${W}" y2="${zeroY.toFixed(1)}" stroke="var(--line)" stroke-dasharray="3 3"/>
+        <polyline points="${pts}" fill="none" stroke="${last>=0?'#4ade80':'#f87171'}" stroke-width="2"/>
+      </svg>
+      <div style="text-align:right;font-size:.78rem;color:${last>=0?'#4ade80':'#f87171'};font-family:'Space Mono'">${last>=0?'+':''}${last} K</div>
+    </div>`;
+  }
+
+  // #7 Bilan par marché
+  let mkTable = '';
+  if(byMk && byMk.length){
+    const KL = {'1N2':'Résultat 1N2','DC':'Double chance','OU25':'+/−2,5 buts','BTTS':'Les deux marquent','SCORE':'Score exact','SCORER':'Buteur'};
+    mkTable = `<div style="background:var(--pitch-2);border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:10px">
+      <div style="font-size:.74rem;color:var(--muted);margin-bottom:8px">Tes forces par marché</div>
+      <table style="width:100%;font-size:.8rem"><thead><tr><th style="text-align:left">Marché</th><th>Joués</th><th>Réussite</th></tr></thead><tbody>${
+        byMk.map(m=>`<tr><td>${pEsc(KL[m.kind]||m.kind)}</td><td style="text-align:center">${m.won}/${m.n}</td>
+          <td style="text-align:center;color:${m.hit_rate>=50?'#4ade80':'var(--muted)'}">${m.hit_rate}%</td></tr>`).join('')
+      }</tbody></table></div>`;
+  }
+
   body.innerHTML = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
     ${tile('Net', (s.net>0?'+':'')+s.net+' K', s.net>0?'#4ade80':s.net<0?'#f87171':'var(--chalk)')}
     ${tile('Réussite', s.hit_rate+'%')}
     ${tile('Série', '🔥 '+s.streak)}
   </div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap">
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
     ${tile('Tickets', s.tickets)}
     ${tile('Gagnés', s.won,'#4ade80')}
     ${tile('En cours', s.pending)}
     ${tile('Meilleur gain', s.best_win+' K','#4ade80')}
     ${tile('Meilleure cote', Number(s.best_odds||0).toFixed(2))}
-  </div>`;
+  </div>
+  ${curveSvg}${mkTable}`;
 }
 
 // ---- #8 Journée de paris : classement + bonus sans-faute ----
