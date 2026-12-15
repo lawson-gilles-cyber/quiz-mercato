@@ -569,6 +569,12 @@ export async function managerBalance(managerId) {
   const { data } = await sb.rpc('qm_manager_balance', { p_manager_id: managerId });
   return (data && data[0]) ? data[0] : null;
 }
+// Solde Kora propre (db/451) — à ne pas confondre avec managerBalance (budget mercato)
+export async function koraMyBalance() {
+  const { data, error } = await sb.rpc('qm_kora_my_balance');
+  if (error) { console.error('qm_kora_my_balance:', error.message); return null; }
+  return (typeof data === 'number') ? data : null;
+}
 export async function managerBestDeal(managerId) {
   const { data } = await sb.rpc('qm_manager_best_deal', { p_manager_id: managerId });
   return (data && data[0]) ? data[0] : null;
