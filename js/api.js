@@ -3435,10 +3435,11 @@ export async function betAdminList() {
   if (error) { console.error('qm_bet_admin_list:', error.message); return []; }
   return data ?? [];
 }
-export async function betAdminCreate(home, away, competition, kickoffAt, closeAt, markets) {
+export async function betAdminCreate(home, away, competition, kickoffAt, closeAt, markets, formHome, formAway) {
   const { data, error } = await sb.rpc('qm_bet_admin_create', {
     p_home: home, p_away: away, p_competition: (competition ?? null),
-    p_kickoff: (kickoffAt ?? null), p_close: closeAt, p_markets: markets });
+    p_kickoff: (kickoffAt ?? null), p_close: closeAt, p_markets: markets,
+    p_form_home: (formHome ?? null), p_form_away: (formAway ?? null) });
   if (error) return { __error: error.message };
   return { id: data };
 }
@@ -3478,4 +3479,31 @@ export async function betMyLimits() {
   const { data, error } = await sb.rpc('qm_bet_my_limits');
   if (error) { console.error('qm_bet_my_limits:', error.message); return {}; }
   return data ?? {};
+}
+
+// ---- Paris Lot B (db/445) : duels + communauté/forme ----
+export async function betDuelCreate(matchId, pick, stake) {
+  const { data, error } = await sb.rpc('qm_bet_duel_create', { p_match: matchId, p_pick: pick, p_stake: stake });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function betDuelAccept(duelId, pick) {
+  const { data, error } = await sb.rpc('qm_bet_duel_accept', { p_duel: duelId, p_pick: pick });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function betDuelCancel(duelId) {
+  const { data, error } = await sb.rpc('qm_bet_duel_cancel', { p_duel: duelId });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function betDuelsOpen() {
+  const { data, error } = await sb.rpc('qm_bet_duels_open');
+  if (error) { console.error('qm_bet_duels_open:', error.message); return []; }
+  return data ?? [];
+}
+export async function betDuelsMine(limit = 30) {
+  const { data, error } = await sb.rpc('qm_bet_duels_mine', { p_limit: limit });
+  if (error) { console.error('qm_bet_duels_mine:', error.message); return []; }
+  return data ?? [];
 }

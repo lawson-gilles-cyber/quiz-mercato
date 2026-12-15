@@ -966,6 +966,10 @@
       <div><label>Coup d'envoi (optionnel)</label><input id="bfKickoff" type="datetime-local"></div>
       <div><label>Clôture des paris</label><input id="bfClose" type="datetime-local"></div>
     </div>
+    <div class="row c2" style="margin-top:8px">
+      <div><label>Forme domicile (optionnel, ex. VVNDV)</label><input id="bfFormHome" type="text" maxlength="5" placeholder="VVNDV" style="text-transform:uppercase"></div>
+      <div><label>Forme extérieur (optionnel)</label><input id="bfFormAway" type="text" maxlength="5" placeholder="DNVVN" style="text-transform:uppercase"></div>
+    </div>
     <div style="margin-top:10px">
       <label style="display:block;margin-bottom:5px">Marchés à ouvrir</label>
       <div style="display:flex;gap:12px;flex-wrap:wrap;font-size:.84rem">
@@ -4299,10 +4303,13 @@ if($('btnCreateBetMatch')) $('btnCreateBetMatch').onclick = async ()=>{
   if(!markets.length) return showMsg($('msg2'),'Choisis au moins un marché.');
   const kickoff = koRaw ? new Date(koRaw).toISOString() : null;
   const close = new Date(clRaw).toISOString();
-  const r = await api.betAdminCreate(home, away, comp, kickoff, close, markets);
+  const formHome = ($('bfFormHome').value||'').trim().toUpperCase() || null;
+  const formAway = ($('bfFormAway').value||'').trim().toUpperCase() || null;
+  const r = await api.betAdminCreate(home, away, comp, kickoff, close, markets, formHome, formAway);
   if(r && r.__error) return showMsg($('msg2'), r.__error);
   showMsg($('msg2'),'Match créé — les paris sont ouverts.',true);
   $('bfHome').value=''; $('bfAway').value=''; $('bfComp').value=''; $('bfKickoff').value=''; $('bfClose').value='';
+  if($('bfFormHome'))$('bfFormHome').value=''; if($('bfFormAway'))$('bfFormAway').value='';
   loadBetMatch();
 };
 

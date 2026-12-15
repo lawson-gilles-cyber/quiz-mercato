@@ -1846,6 +1846,7 @@
     <div id="parisChampBanner"></div>
     <div id="parisTabs" style="display:flex;gap:6px;margin:10px 0 14px;flex-wrap:wrap">
       <button class="pstab on" data-ptab="board">🎯 Matchs</button>
+      <button class="pstab" data-ptab="duels">⚔️ Duels</button>
       <button class="pstab" data-ptab="tickets">🎟️ Mes tickets</button>
       <button class="pstab" data-ptab="rank">🏆 Classement</button>
       <button class="pstab" data-ptab="stats">📊 Mes stats</button>
@@ -9843,6 +9844,7 @@ async function renderParis(){
     b.onclick = ()=>{ PARIS_TAB=b.dataset.ptab; renderParis(); };
   });
   if(PARIS_TAB==='board') return renderParisBoard(body);
+  if(PARIS_TAB==='duels') return renderParisDuels(body);
   if(PARIS_TAB==='tickets') return renderParisTickets(body);
   if(PARIS_TAB==='rank') return renderParisRank(body);
   if(PARIS_TAB==='stats') return renderParisStats(body);
@@ -9872,31 +9874,44 @@ async function renderParisBoard(body){
       ${lim.remaining_today<=0?`<div style="font-size:.74rem;color:#f87171;margin-top:5px">Plafond quotidien atteint. Reviens demain pour parier.</div>`:''}
     </div>` : '';
   if(!matches.length){ body.innerHTML = gauge+'<div class="empty">Aucun match ouvert aux paris pour le moment.</div>'; updateBetSlip(); return; }
-  const oddsBtn = (o, matchLabel, marketLabel)=>{
+  const oddsBtn = (o, matchLabel, marketLabel, split)=>{
     const picked = !!BET_SLIP[o.id];
     const bg = picked?'rgba(245,197,66,.2)':'var(--pitch)';
     const bd = picked?'var(--transfer)':'var(--line)';
+    const pc = (split && split[o.code]!=null) ? split[o.code] : null;
     return `<button data-bo="${o.id}" data-odds="${o.odds}"
       data-sel="${pEsc(o.label)}" data-mk="${pEsc(marketLabel)}" data-mt="${pEsc(matchLabel)}"
       style="flex:1;min-width:0;background:${bg};border:1px solid ${bd};border-radius:8px;padding:8px 6px;color:var(--chalk);cursor:pointer;font-size:.78rem;font-weight:600;text-align:center">
       <span style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${pEsc(o.label)}</span>
-      <b style="color:var(--transfer);font-family:'Space Mono';font-size:.86rem">${Number(o.odds).toFixed(2)}</b></button>`;
+      <b style="color:var(--transfer);font-family:'Space Mono';font-size:.86rem">${Number(o.odds).toFixed(2)}</b>
+      ${pc!=null?`<span style="display:block;font-size:.6rem;color:var(--muted)">👥 ${pc}%</span>`:''}</button>`;
   };
   const mkBlock = (m, k)=>{
     const ml = m.home+' – '+m.away;
     return `<div style="margin-top:8px">
       <div style="font-size:.72rem;color:var(--muted);margin-bottom:4px">${pEsc(k.label)}</div>
-      <div style="display:flex;gap:5px;flex-wrap:wrap">${(k.outcomes||[]).map(o=>oddsBtn(o,ml,k.label)).join('')}</div>
+      <div style="display:flex;gap:5px;flex-wrap:wrap">${(k.outcomes||[]).map(o=>oddsBtn(o,ml,k.label,k.split)).join('')}</div>
     </div>`;
+  };
+  const formPills = (f)=>{
+    if(!f) return '';
+    return [...String(f)].slice(0,5).map(c=>{
+      const col = c==='V'?'#4ade80':c==='D'?'#f87171':'#fbbf24';
+      return `<span style="display:inline-block;width:14px;height:14px;line-height:14px;text-align:center;border-radius:3px;font-size:.6rem;font-weight:800;background:${col};color:#0c140c;margin-left:2px">${pEsc(c)}</span>`;
+    }).join('');
   };
   const card = (m)=>{
     const close = m.close_at? new Date(m.close_at).toLocaleString('fr-FR',{weekday:'short',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
     const markets = (m.markets||[]);
+    const formLine = (m.form_home || m.form_away) ? `<div style="display:flex;justify-content:space-between;font-size:.68rem;color:var(--muted);margin-top:5px">
+        <span>${pEsc(m.home)} ${formPills(m.form_home)}</span>
+        <span>${formPills(m.form_away)} ${pEsc(m.away)}</span></div>` : '';
     return `<div style="border:1px solid var(--line);border-radius:12px;padding:13px 15px;margin-bottom:12px;background:var(--pitch-2)">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
         <b style="font-size:.96rem">${pEsc(m.home)} <span style="color:var(--muted)">vs</span> ${pEsc(m.away)}</b>
         <span style="font-size:.72rem;color:var(--muted)">${m.competition?pEsc(m.competition)+' · ':''}⏱ ${close}</span>
       </div>
+      ${formLine}
       ${markets.map(k=>mkBlock(m,k)).join('')}
     </div>`;
   };
@@ -9913,6 +9928,92 @@ async function renderParisBoard(body){
     renderParisBoard(body);
   });
   updateBetSlip();
+}
+
+// ---- #4 Duels de pronos entre managers ----
+const DUEL_RESL = {H:'1 · domicile',D:'N · nul',A:'2 · extérieur'};
+async function renderParisDuels(body){
+  const [open, mine, matches] = await Promise.all([
+    api.betDuelsOpen().catch(()=>[]), api.betDuelsMine(30).catch(()=>[]), api.betBoard().catch(()=>[])
+  ]);
+  // Sélecteur pour lancer un duel : un match ouvert + une issue 1N2 + mise
+  const matchOpts = (matches||[]).map(m=>`<option value="${m.id}">${pEsc(m.home)} – ${pEsc(m.away)}</option>`).join('');
+  const launcher = (matches && matches.length) ? `
+    <div style="border:1px solid var(--transfer);border-radius:12px;padding:13px 15px;margin-bottom:14px;background:var(--pitch-2)">
+      <b style="font-size:.9rem">⚔️ Lancer un duel</b>
+      <p style="font-size:.74rem;color:var(--muted);margin:4px 0 8px">Choisis un match, ton prono et ta mise. Un autre manager prendra une issue différente ; le gagnant rafle les deux mises.</p>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+        <select id="duelMatch" style="flex:1;min-width:150px;padding:7px;border:1px solid var(--line);border-radius:7px;background:var(--pitch);color:var(--chalk)">${matchOpts}</select>
+        <select id="duelPick" style="padding:7px;border:1px solid var(--line);border-radius:7px;background:var(--pitch);color:var(--chalk)">
+          <option value="H">1 · domicile</option><option value="D">N · nul</option><option value="A">2 · extérieur</option>
+        </select>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
+        <span style="font-size:.78rem;color:var(--muted)">Mise</span>
+        <input type="range" id="duelStake" min="1" max="50" value="5" style="flex:1;accent-color:var(--transfer)">
+        <b id="duelStakeVal" style="color:var(--transfer);font-family:'Space Mono';min-width:44px;text-align:right">5 K</b>
+        <button id="duelGo" class="bid-btn" style="width:auto;padding:8px 16px;font-size:.84rem">Lancer</button>
+      </div>
+    </div>` : '';
+
+  const openList = (open||[]).filter(d=>!d.mine).length ? `
+    <div style="font-weight:800;font-size:.82rem;color:var(--transfer);text-transform:uppercase;letter-spacing:.5px;margin:6px 0 8px">Duels à relever</div>
+    ${open.filter(d=>!d.mine).map(d=>`
+      <div style="border:1px solid var(--line);border-radius:10px;padding:11px 13px;margin-bottom:8px;background:var(--pitch-2)">
+        <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+          <b style="font-size:.86rem">${pEsc(d.match)}</b>
+          <span style="font-size:.76rem;color:var(--transfer)">${d.stake} K</span>
+        </div>
+        <div style="font-size:.76rem;color:var(--muted);margin:4px 0 7px">${pEsc(d.challenger)} parie <b style="color:var(--chalk)">${DUEL_RESL[d.challenger_pick]}</b>. Prends une autre issue :</div>
+        <div style="display:flex;gap:5px">${['H','D','A'].filter(k=>k!==d.challenger_pick).map(k=>`<button data-accept="${d.id}" data-apick="${k}" class="bid-btn ghost" style="flex:1;width:auto;margin-top:0;padding:7px;font-size:.78rem">${DUEL_RESL[k]}</button>`).join('')}</div>
+      </div>`).join('')}` : '';
+
+  const mineOpen = (open||[]).filter(d=>d.mine);
+  const mineOpenList = mineOpen.length ? `
+    <div style="font-weight:800;font-size:.82rem;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:10px 0 8px">Mes duels en attente</div>
+    ${mineOpen.map(d=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:7px;font-size:.8rem">
+      <span>${pEsc(d.match)} · ${DUEL_RESL[d.challenger_pick]} · ${d.stake} K</span>
+      <button data-cancelduel="${d.id}" style="background:none;border:1px solid var(--line);color:var(--muted);border-radius:7px;padding:4px 10px;font-size:.74rem;cursor:pointer">Annuler</button>
+    </div>`).join('')}` : '';
+
+  const hist = (mine||[]).filter(d=>d.status!=='open');
+  const histList = hist.length ? `
+    <details style="margin-top:10px"><summary style="cursor:pointer;font-size:.82rem;color:var(--muted);font-weight:700">📜 Mes duels (${hist.length})</summary>
+    <div style="margin-top:8px">${hist.map(d=>{
+      const tag = d.status==='matched'?'<span style="color:var(--transfer)">En cours</span>'
+        : d.status==='cancelled'?'<span style="color:var(--muted)">Annulé/remboursé</span>'
+        : d.winner===null&&d.status==='settled'?'<span style="color:var(--muted)">Nul remboursé</span>'
+        : d.won?'<span style="color:#4ade80">Gagné +'+d.stake+' K</span>':'<span style="color:#f87171">Perdu</span>';
+      return `<div style="display:flex;justify-content:space-between;gap:8px;font-size:.76rem;padding:6px 0;border-bottom:1px solid var(--line)">
+        <span>${pEsc(d.match)}${d.score?' ('+d.score+')':''} · toi ${DUEL_RESL[d.my_pick]||'?'}${d.opponent?' vs '+pEsc(d.opponent):''}</span>
+        <span>${tag}</span></div>`;
+    }).join('')}</div></details>` : '';
+
+  body.innerHTML = launcher + (openList||'<div class="empty" style="margin-bottom:10px">Aucun duel ouvert à relever.</div>') + mineOpenList + histList;
+
+  // Câblage lanceur
+  const sr=$('duelStake');
+  if(sr) sr.oninput=()=>{ const v=$('duelStakeVal'); if(v) v.textContent=sr.value+' K'; };
+  if($('duelGo')) $('duelGo').onclick=async()=>{
+    const mid=$('duelMatch').value, pick=$('duelPick').value, stake=parseInt($('duelStake').value,10);
+    if(!mid) return toast('Choisis un match.','err');
+    $('duelGo').disabled=true;
+    const r=await api.betDuelCreate(parseInt(mid,10), pick, stake);
+    if(r&&r.__error){ $('duelGo').disabled=false; return toast(r.__error,'err',4000); }
+    toast('Duel lancé ! En attente d\'un adversaire.','ok',3000); renderParisDuels(body);
+  };
+  body.querySelectorAll('[data-accept]').forEach(b=>b.onclick=async()=>{
+    b.disabled=true;
+    const r=await api.betDuelAccept(parseInt(b.dataset.accept,10), b.dataset.apick);
+    if(r&&r.__error){ b.disabled=false; return toast(r.__error,'err',4000); }
+    toast('Duel accepté ! Que le meilleur gagne.','ok',3000); renderParisDuels(body);
+  });
+  body.querySelectorAll('[data-cancelduel]').forEach(b=>b.onclick=async()=>{
+    if(!confirm('Annuler ce duel et récupérer ta mise ?')) return;
+    const r=await api.betDuelCancel(parseInt(b.dataset.cancelduel,10));
+    if(r&&r.__error) return toast(r.__error,'err',4000);
+    toast('Duel annulé, mise remboursée.','ok'); renderParisDuels(body);
+  });
 }
 
 function betComboMult(nLegs){ return 1 + Math.min(0.50, Math.max(0, nLegs-3)*0.05); }
