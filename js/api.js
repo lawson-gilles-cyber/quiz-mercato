@@ -3576,3 +3576,32 @@ export async function betResults(limit = 40) {
   if (error) { console.error('qm_bet_results:', error.message); return []; }
   return data ?? [];
 }
+
+// ============================================================
+//  Secret Santa (db/452)
+// ============================================================
+export async function santaMyState() {
+  const { data, error } = await sb.rpc('qm_santa_my_state');
+  if (error) { console.error('qm_santa_my_state:', error.message); return { open:false }; }
+  return data ?? { open:false };
+}
+export async function santaSend(amount, note) {
+  const { data, error } = await sb.rpc('qm_santa_send', { p_amount: amount, p_note: note });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function santaOpen() {
+  const { data, error } = await sb.rpc('qm_santa_open');
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function santaAdminStatus() {
+  const { data, error } = await sb.rpc('qm_santa_admin_status');
+  if (error) { console.error('qm_santa_admin_status:', error.message); return null; }
+  return data ?? null;
+}
+export async function santaAdminDraw() {
+  const { data, error } = await sb.rpc('qm_santa_admin_draw');
+  if (error) return { __error: error.message };
+  return data;
+}

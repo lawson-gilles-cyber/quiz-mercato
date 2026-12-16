@@ -1039,6 +1039,18 @@
     </div>
   </div>
 
+  <!-- Secret Santa (24-25 décembre) -->
+  <h2 data-ic="gift">Secret Santa 🎅</h2>
+  <div class="card" style="margin-bottom:14px">
+    <p class="hint" style="margin-bottom:12px">Événement de Noël automatique : le tirage se fait seul le <b>24 décembre à 18:05</b> (chaîne fermée entre vrais managers), et les cadeaux non envoyés reçoivent une valeur par défaut le <b>25 au soir</b>. Ce panneau sert au suivi et au déclenchement manuel de secours.</p>
+    <div id="santaAdminStatus" class="hint" style="font-size:.84rem;margin-bottom:10px">Chargement…</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn-primary btn-sm" id="btnSantaRefresh">↻ Rafraîchir le suivi</button>
+      <button class="btn-ghost btn-sm" id="btnSantaDraw">🎲 Forcer le tirage (secours)</button>
+    </div>
+    <div id="santaMsg" class="hint" style="font-size:.78rem;margin-top:8px"></div>
+  </div>
+
   <!-- Notes des joueurs par journée (Sofascore) -->
   <h2 data-ic="layers">Harmoniser les clubs</h2>
   <div class="card" style="margin-bottom:14px">
@@ -1995,7 +2007,7 @@ async function refreshGate(){
   $('gate').classList.add('hidden'); $('console').classList.remove('hidden');
   maybeShowWelcome();
   makeSectionsCollapsible();   // replie chaque section (demande d'Audrey)
-  loadPhase(); loadPlayers(); loadProposals(); loadScheduled(); loadTransactions(); loadBonusSettings(); loadBonusTrace(); loadTheme(); loadReleases(); loadMatchdays(); loadTestPhase(); loadResumeDate(); loadCoaches(); loadDelegates(); loadScoringMatchdays(); loadWindows(); loadMarketDates(); loadQuizAdmin(); loadDailyQuizState(); loadAwards(); loadCompensations(); loadBounty(); loadInjuries(); loadAdminTools(); loadRanking(); loadSquadControl(); loadRetired(); loadDirectTest(); loadOverview(); loadFinance(); loadProposalHistory(); loadTradesHistory(); loadSeasons(); loadDivisions(); loadChallenges(); loadBaremes(); loadMuteList(); loadDeleteManagerSelect(); loadPronos(); loadBetMatch(); loadBetRounds(); loadPlayerNotes(); loadUnavail(); initUnavailPicker(); loadPolls(); loadVtournament(); loadVmwin(); loadRansomAdmin(); loadAnalytics(); loadDraftAdmin(); renderAdminFaq(); loadAnnonce(); loadHonor(); loadThanks(); loadAdminActions(); loadHealth(); loadConseilAdmin(); loadScoutLock(); loadClosedAuctions();
+  loadPhase(); loadPlayers(); loadProposals(); loadScheduled(); loadTransactions(); loadBonusSettings(); loadBonusTrace(); loadTheme(); loadReleases(); loadMatchdays(); loadTestPhase(); loadResumeDate(); loadCoaches(); loadDelegates(); loadScoringMatchdays(); loadWindows(); loadMarketDates(); loadQuizAdmin(); loadDailyQuizState(); loadAwards(); loadCompensations(); loadBounty(); loadInjuries(); loadAdminTools(); loadRanking(); loadSquadControl(); loadRetired(); loadDirectTest(); loadOverview(); loadFinance(); loadProposalHistory(); loadTradesHistory(); loadSeasons(); loadDivisions(); loadChallenges(); loadBaremes(); loadMuteList(); loadDeleteManagerSelect(); loadPronos(); loadBetMatch(); loadBetRounds(); loadSantaAdmin(); loadPlayerNotes(); loadUnavail(); initUnavailPicker(); loadPolls(); loadVtournament(); loadVmwin(); loadRansomAdmin(); loadAnalytics(); loadDraftAdmin(); renderAdminFaq(); loadAnnonce(); loadHonor(); loadThanks(); loadAdminActions(); loadHealth(); loadConseilAdmin(); loadScoutLock(); loadClosedAuctions();
 }
 
 // Organise les sections (<h2> + contenu) en ONGLETS thématiques, pour ne
@@ -2016,7 +2028,7 @@ const ADMIN_TABS = [
       "Inviter des managers","Classement des managers","Contrôle des effectifs","Ligues & divisions","Modération du chat",
       "Supprimer un manager","Suspendre le dénichement","Récompenses de fin de saison","Compensations"] },
   { id:'jeu', label:'🎮 Jeu & animations', titles:[
-      "Journées & Compositions","Notes des joueurs — par journée","Paris football","Pronostics",
+      "Journées & Compositions","Notes des joueurs — par journée","Paris football","Secret Santa","Pronostics",
       "Défis & objectifs","Sondages de ligue","🏆 Tournoi (coupe éclair)","⏳ Fenêtre des matchs virtuels","Mise à prix","Prise d'otage","Draft"] },
   { id:'config', label:'🎛️ Config', titles:[
       "Éditeur de barèmes","Barèmes","Bonus & Quiz","Apparence du site","Export","Récap de journée"] },
@@ -4417,6 +4429,25 @@ if($('btnCreateRound')) $('btnCreateRound').onclick = async ()=>{
   $('roundName').value='';
   showMsg($('msg2'),'Journée créée.',true);
   loadBetRounds(); loadBetMatch();
+};
+
+// ---------- Secret Santa ----------
+async function loadSantaAdmin(){
+  const el = $('santaAdminStatus'); if(!el) return;
+  let s; try { s = await api.santaAdminStatus(); } catch(e){ el.textContent='Passe db/452 pour activer le Secret Santa.'; return; }
+  if(!s || s.error){ el.textContent='Accès refusé ou non disponible.'; return; }
+  el.innerHTML = `Année <b>${s.year}</b> · ${s.is_open?'<span style="color:#4ade80">🟢 Ouvert</span>':'<span style="color:var(--muted)">⚪ Fermé</span>'}
+    ${s.can_open?' · 🎁 ouverture possible':''}<br>
+    Tirage : <b>${s.drawn?'✅ effectué':'⏳ pas encore'}</b> · Paires : <b>${s.pairs}</b> · Envoyés : <b>${s.sent}</b> · Ouverts : <b>${s.opened}</b> · Défauts : <b>${s.defaults}</b>`;
+}
+if($('btnSantaRefresh')) $('btnSantaRefresh').onclick = ()=>loadSantaAdmin();
+if($('btnSantaDraw')) $('btnSantaDraw').onclick = async ()=>{
+  if(!confirm('Forcer le tirage du Secret Santa maintenant ? (à ne faire que si le tirage automatique a échoué)')) return;
+  const r = await api.santaAdminDraw();
+  if(r && r.__error) return showMsg($('msg2'), r.__error);
+  if(r && r.ok===false){ showMsg($('msg2'), r.reason==='already_drawn'?'Le tirage a déjà eu lieu.':r.reason==='not_enough_managers'?'Pas assez de managers.':'Tirage impossible.'); loadSantaAdmin(); return; }
+  showMsg($('msg2'), `Tirage effectué : ${r.pairs} paires.`, true);
+  loadSantaAdmin();
 };
 
 // ---------- Notes des joueurs par journée (Sofascore) ----------

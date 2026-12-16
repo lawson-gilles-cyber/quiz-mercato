@@ -891,6 +891,7 @@
   .pm-odds--c{padding:7px 4px}
   .pm-odds--c .o-lbl{font-size:.68rem;font-weight:700}
   .pm-odds--c .o-val{font-size:.8rem}
+  @keyframes santaWobble{0%,100%{transform:rotate(-6deg) scale(1)}50%{transform:rotate(6deg) scale(1.08)}}
   .bid-btn.ghost:hover{background:var(--transfer);color:var(--pitch)}
   /* Enchère rapide (un clic) : vert, compacte, mise en avant */
   .bid-btn.quick{background:linear-gradient(180deg,#5de88a,#2fbf63);color:#07210f;border:none;
@@ -1168,6 +1169,7 @@
         <button data-v="managers" id="mgrMenuBtn" data-ic="users">Managers <span id="mgrMenuBadge" style="display:none;background:var(--live);color:#fff;font-size:.66rem;font-weight:800;padding:1px 7px;border-radius:9px;margin-left:4px"></span></button>
 
         <div class="more-sec">🎲 Jeux & défis</div>
+        <button data-v="santa" data-ic="gift" id="santaMenuBtn" style="display:none">🎅 Secret Santa <span style="font-size:.6rem;background:#e0574a;color:#fff;padding:1px 6px;border-radius:8px;font-weight:800;margin-left:3px">NOËL</span></button>
         <button data-v="paris" data-ic="dice">Paris <span style="font-size:.6rem;background:var(--transfer);color:#1a1205;padding:1px 6px;border-radius:8px;font-weight:800;margin-left:3px">KORAS</span><span id="parisMenuBadge" style="display:none;background:#f87171;color:#fff;font-size:.62rem;font-weight:800;padding:1px 6px;border-radius:9px;margin-left:4px">🔔</span></button>
         <button data-v="pronos" data-ic="dice">Pronos</button>
         <button id="dailyQuizMenuBtn" data-ic="calendar">Quiz du jour</button>
@@ -1860,6 +1862,9 @@
     <p style="color:var(--muted);max-width:640px;margin-bottom:14px">Tous les matchs virtuels joués par un manager : défis, prime, séries et rachats. Choisis un manager, filtre, et découvre ses statistiques.</p>
     <div id="vmhistoryBody"><div class="empty">Chargement…</div></div>
   </section>
+
+  <!-- SECRET SANTA (24-25 décembre) -->
+  <section class="view" id="santa"></section>
 
   <!-- PARIS FOOTBALL EN KORAS -->
   <section class="view" id="paris">
@@ -2876,7 +2881,7 @@ let ME = null;         // manager connecté (ou null)
 let PLAYERS = [];      // cache des joueurs
 
 // ---------- Navigation (centralisée : nav haut, menu Plus, barre du bas) ----------
-const SECONDARY_VIEWS = ['league','bonus','penalty','rank','feed','chat','messages','managers','pronos','achievements','mystats','scouts','alerts','gazette','polls','calendar','draft','rules','faq','records','palmares','galerie','vmatch','tactics','vtournament','paris'];
+const SECONDARY_VIEWS = ['league','bonus','penalty','rank','feed','chat','messages','managers','pronos','achievements','mystats','scouts','alerts','gazette','polls','calendar','draft','rules','faq','records','palmares','galerie','vmatch','tactics','vtournament','paris','santa'];
 let CURRENT_VIEW = 'home';
 // --- Analytics : identifiant de session + traçage des vues ---
 let ANALYTICS_SESSION = null;
@@ -2925,7 +2930,7 @@ function goView(v){
              rank:renderRank, feed:renderFeed, home:renderHome, lineup:renderLineup, auctions:renderAuctions,
              rules:renderLiveRules, chat:renderChat, messages:renderMessages, managers:renderManagers, pronos:renderPronos, calendar:renderCalendar, achievements:renderAchievements, gazette:renderGazette, polls:renderPolls, mystats:renderMyStats, draft:renderDraft, faq:renderFaq, records:renderRecords, alerts:renderAlerts, scouts:renderScouts, palmares:renderPalmares, galerie:renderGalerie, vmatch:renderVmatch, tactics:renderTactics, vtournament:renderVtournament,
              league:()=>{ renderLeagueBanner(); fillCompteursBox('leagueCompteursBox'); },
-             wheel:renderWheel, vmhistory:renderVmHistory, paris:renderParis};
+             wheel:renderWheel, vmhistory:renderVmHistory, paris:renderParis, santa:renderSanta};
   if(R[v]) R[v]();
   if(v!=='paris'){ const bs=$('betSlip'); if(bs) bs.style.display='none'; }  // masque le panier hors de Paris
   if(v==='auctions' && typeof clearAuctionPulse==='function') clearAuctionPulse();
@@ -9855,6 +9860,121 @@ let FREEBET_MODE = false;  // quand actif, un clic sur une issue pose le pari gr
 let BET_ODDS_PREV = {};    // #3 : cotes du dernier chargement {outcomeId: odds}
 const pEsc = s => String(s==null?'':s).replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
 
+// ============================================================
+//  SECRET SANTA (24-25 décembre) — db/452
+// ============================================================
+const sEsc = s => String(s==null?'':s).replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
+let SANTA_GIFT_AMT = 20;
+
+async function updateSantaMenu(){
+  const btn = $('santaMenuBtn'); if(!btn) return;
+  if(!ME){ btn.style.display='none'; return; }
+  let st=null; try { st = await api.santaMyState(); } catch(e){}
+  btn.style.display = (st && st.open) ? '' : 'none';
+}
+
+async function renderSanta(){
+  const box = $('santa'); if(!box) return;
+  if(!ME){ box.innerHTML='<div class="empty">Connecte-toi pour le Secret Santa.</div>'; return; }
+  let st; try { st = await api.santaMyState(); } catch(e){ st={open:false}; }
+
+  if(!st || !st.open){
+    box.innerHTML = `<div class="eyebrow">Édition de Noël</div><h1>🎅 Secret <em>Santa</em></h1>
+      <div style="text-align:center;padding:40px 20px;background:var(--pitch-2);border:1px solid var(--line);border-radius:16px;margin-top:14px">
+        <div style="font-size:3rem;margin-bottom:10px">🎄</div>
+        <p style="color:var(--muted);max-width:420px;margin:0 auto">Le Secret Santa ouvre le <b>24 décembre au soir</b>. Chaque manager offrira des Koras (et un petit mot) à un filleul secret, et recevra un cadeau anonyme à ouvrir le <b>25 décembre</b> !</p>
+      </div>`;
+    return;
+  }
+
+  const give = st.give, recv = st.receive;
+  const min = st.gift_min||10, max = st.gift_max||100;
+
+  // --- Bloc « J'offre » ---
+  let giveBlock = '';
+  if(give){
+    if(give.sent){
+      giveBlock = `<div style="background:linear-gradient(135deg,rgba(74,222,128,.14),transparent);border:1px solid #4ade80;border-radius:16px;padding:18px;margin-bottom:14px">
+        <div style="font-size:.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:6px">🎁 Ton cadeau est envoyé</div>
+        <div style="font-size:.95rem">Tu offres <b style="color:var(--transfer)">${give.amount} K</b> à <b>${sEsc(give.receiver)}</b>.</div>
+        ${give.note?`<div style="font-size:.82rem;color:var(--muted);margin-top:6px;font-style:italic">« ${sEsc(give.note)} »</div>`:''}
+        <div style="font-size:.76rem;color:#4ade80;margin-top:8px">✓ Il/elle le découvrira le 25 décembre.</div>
+      </div>`;
+    } else {
+      SANTA_GIFT_AMT = Math.min(max, Math.max(min, SANTA_GIFT_AMT));
+      giveBlock = `<div style="background:var(--pitch-2);border:1px solid var(--transfer);border-radius:16px;padding:18px;margin-bottom:14px">
+        <div style="font-size:.78rem;color:var(--transfer);text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px;font-weight:800">🎁 Tu offres à…</div>
+        <div style="font-size:1.3rem;font-weight:900;margin-bottom:12px">${sEsc(give.receiver)}</div>
+        <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+          <span style="font-size:.82rem;color:var(--muted)">Montant</span>
+          <input type="range" id="santaAmt" min="${min}" max="${max}" value="${SANTA_GIFT_AMT}" style="flex:1;accent-color:var(--transfer)">
+          <b id="santaAmtVal" style="color:var(--transfer);font-family:'Space Mono';min-width:52px;text-align:right">${SANTA_GIFT_AMT} K</b>
+        </div>
+        <textarea id="santaNote" maxlength="280" placeholder="Un petit mot festif (anonyme)…" style="width:100%;min-height:64px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--pitch);color:var(--chalk);font-size:.88rem;resize:vertical;font-family:inherit"></textarea>
+        <button id="santaSend" class="bid-btn" style="width:100%;margin-top:10px;padding:11px;font-weight:800">🎅 Envoyer mon cadeau</button>
+      </div>`;
+    }
+  }
+
+  // --- Bloc « Je reçois » ---
+  let recvBlock = '';
+  if(recv){
+    if(recv.opened){
+      recvBlock = `<div style="background:linear-gradient(135deg,rgba(245,197,66,.16),transparent);border:1px solid var(--transfer);border-radius:16px;padding:20px;text-align:center">
+        <div style="font-size:2.4rem">🎉</div>
+        <div style="font-size:.78rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:6px 0">Ton cadeau de Noël</div>
+        <div style="font-size:1.6rem;font-weight:900;color:var(--transfer);font-family:'Space Mono'">+${recv.amount} K</div>
+        ${recv.note?`<div style="font-size:.9rem;margin-top:10px;font-style:italic">« ${sEsc(recv.note)} »</div>`:''}
+        <div style="font-size:.72rem;color:var(--muted);margin-top:8px">— d'un donneur anonyme 🤫</div>
+      </div>`;
+    } else if(recv.can_open && recv.sent){
+      recvBlock = `<div style="background:var(--pitch-2);border:1px solid var(--transfer);border-radius:16px;padding:24px;text-align:center">
+        <div style="font-size:3rem;margin-bottom:6px;animation:santaWobble 1.2s ease-in-out infinite">🎁</div>
+        <div style="font-size:1rem;margin-bottom:12px">Un cadeau t'attend !</div>
+        <button id="santaOpen" class="bid-btn" style="width:auto;padding:12px 28px;font-weight:800;font-size:1rem">Ouvrir mon cadeau 🎁</button>
+      </div>`;
+    } else if(!recv.can_open){
+      recvBlock = `<div style="background:var(--pitch-2);border:1px dashed var(--line);border-radius:16px;padding:20px;text-align:center;color:var(--muted)">
+        <div style="font-size:2.2rem;opacity:.6">🎁</div>
+        <div style="font-size:.9rem;margin-top:6px">Ton cadeau est sous le sapin…<br>Reviens le <b>25 décembre</b> pour l'ouvrir !</div>
+      </div>`;
+    } else {
+      recvBlock = `<div style="background:var(--pitch-2);border:1px dashed var(--line);border-radius:16px;padding:20px;text-align:center;color:var(--muted)">
+        <div style="font-size:.9rem">Ton donneur secret n'a pas encore déposé ton cadeau. Patience ! 🎄</div>
+      </div>`;
+    }
+  }
+
+  box.innerHTML = `<div class="eyebrow">Édition de Noël 🎄</div><h1>🎅 Secret <em>Santa</em></h1>
+    <p style="color:var(--muted);max-width:600px;margin-bottom:14px">Offre des Koras et un petit mot à ton filleul secret. Ouvre ton propre cadeau le 25 décembre !</p>
+    ${giveBlock}
+    <div style="font-weight:800;font-size:.82rem;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:4px 0 10px">Mon cadeau</div>
+    ${recvBlock}`;
+
+  // Câblage
+  const sl=$('santaAmt');
+  if(sl) sl.oninput=()=>{ SANTA_GIFT_AMT=parseInt(sl.value,10); const v=$('santaAmtVal'); if(v) v.textContent=sl.value+' K'; };
+  if($('santaSend')) $('santaSend').onclick=async()=>{
+    const amt=parseInt(($('santaAmt')||{}).value,10)||SANTA_GIFT_AMT;
+    const note=($('santaNote')||{}).value||'';
+    if(!confirm(`Offrir ${amt} K à ${give.receiver} ? Le montant sera débité maintenant.`)) return;
+    $('santaSend').disabled=true;
+    const r=await api.santaSend(amt, note);
+    if(r&&r.__error){ $('santaSend').disabled=false; return toast(r.__error,'err',4000); }
+    toast('🎅 Cadeau envoyé ! Joyeux Noël 🎄','ok',4000);
+    renderSanta();
+  };
+  if($('santaOpen')) $('santaOpen').onclick=async()=>{
+    $('santaOpen').disabled=true;
+    const r=await api.santaOpen();
+    if(r&&r.__error){ $('santaOpen').disabled=false; return toast(r.__error,'err',4000); }
+    toast(`🎉 Tu reçois +${r.amount} K !`,'ok',5000);
+    try { if(typeof refreshKoraWallet==='function') refreshKoraWallet(); } catch(e){}
+    renderSanta();
+  };
+}
+
+
 async function renderParis(){
   const body = $('parisBody'); if(!body) return;
   if(!ME){ body.innerHTML = '<div class="empty">Connecte-toi pour parier.</div>'; return; }
@@ -14095,6 +14215,7 @@ async function renderVmatch(){
   try { updateLeagueTodo(); } catch(e){}
   try { updateWheelBadge(); } catch(e){}
   try { updateBetBadge(); } catch(e){}
+  try { updateSantaMenu(); } catch(e){}
   try { renderSeriesPanel(opponents, winOpen); } catch(e){}
   try { renderTourneyPanel(winOpen); } catch(e){}
   try { renderAmbushPanel(winOpen); } catch(e){}
