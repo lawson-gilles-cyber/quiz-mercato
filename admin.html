@@ -1051,6 +1051,29 @@
     <div id="santaMsg" class="hint" style="font-size:.78rem;margin-top:8px"></div>
   </div>
 
+  <!-- Intégrité de l'économie Kora (#2) -->
+  <h2 data-ic="shield">Intégrité économique 🏦</h2>
+  <div class="card" style="margin-bottom:14px">
+    <p class="hint" style="margin-bottom:12px">Vérifie que le solde de chaque manager correspond exactement à son historique de mouvements (ledger). Détecte toute désynchronisation, les soldes négatifs, et la création monétaire du jour.</p>
+    <div id="koraAuditSummary" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px"></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+      <button class="btn-primary btn-sm" id="btnKoraAudit">↻ Lancer l'audit</button>
+      <button class="btn-ghost btn-sm" id="btnKoraReconcile" style="display:none">🔧 Réconcilier les écarts</button>
+    </div>
+    <div id="koraAuditList"></div>
+    <div id="koraAuditMsg" class="hint" style="font-size:.78rem;margin-top:8px"></div>
+  </div>
+
+  <!-- Santé & performance (#4) -->
+  <h2 data-ic="zap">Santé & performance ⚡</h2>
+  <div class="card" style="margin-bottom:14px">
+    <p class="hint" style="margin-bottom:12px">Volumétrie de la base, tables les plus lourdes, et points chauds (tables beaucoup scannées sans index). Utile pour anticiper la saturation du plan gratuit.</p>
+    <div id="healthSummary" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px"></div>
+    <button class="btn-primary btn-sm" id="btnHealthLoad" style="margin-bottom:10px">↻ Analyser la santé</button>
+    <div id="healthTables"></div>
+    <div id="healthHotspots" style="margin-top:12px"></div>
+  </div>
+
   <!-- Notes des joueurs par journée (Sofascore) -->
   <h2 data-ic="layers">Harmoniser les clubs</h2>
   <div class="card" style="margin-bottom:14px">
@@ -2028,7 +2051,7 @@ const ADMIN_TABS = [
       "Inviter des managers","Classement des managers","Contrôle des effectifs","Ligues & divisions","Modération du chat",
       "Supprimer un manager","Suspendre le dénichement","Récompenses de fin de saison","Compensations"] },
   { id:'jeu', label:'🎮 Jeu & animations', titles:[
-      "Journées & Compositions","Notes des joueurs — par journée","Paris football","Secret Santa","Pronostics",
+      "Journées & Compositions","Notes des joueurs — par journée","Paris football","Secret Santa","Intégrité économique","Santé & performance","Pronostics",
       "Défis & objectifs","Sondages de ligue","🏆 Tournoi (coupe éclair)","⏳ Fenêtre des matchs virtuels","Mise à prix","Prise d'otage","Draft"] },
   { id:'config', label:'🎛️ Config', titles:[
       "Éditeur de barèmes","Barèmes","Bonus & Quiz","Apparence du site","Export","Récap de journée"] },
@@ -4449,6 +4472,81 @@ if($('btnSantaDraw')) $('btnSantaDraw').onclick = async ()=>{
   showMsg($('msg2'), `Tirage effectué : ${r.pairs} paires.`, true);
   loadSantaAdmin();
 };
+
+// ---------- Intégrité économique Kora (#2) ----------
+async function loadKoraAudit(){
+  const sumEl = $('koraAuditSummary'), listEl = $('koraAuditList'); if(!sumEl) return;
+  let sum, mint;
+  try { [sum, mint] = await Promise.all([api.koraAuditSummary(), api.koraMintToday()]); }
+  catch(e){ sumEl.innerHTML='<span class="hint">Passe db/453 pour activer l\'audit.</span>'; return; }
+  if(!sum || sum.error){ sumEl.innerHTML='<span class="hint">Accès refusé.</span>'; return; }
+  const tile = (lbl,val,col)=>`<div style="flex:1;min-width:120px;background:var(--pitch);border:1px solid var(--line);border-radius:10px;padding:12px;text-align:center">
+    <div style="font-size:1.4rem;font-weight:900;font-family:'Space Mono',monospace;color:${col||'var(--chalk)'}">${val}</div>
+    <div style="font-size:.7rem;color:var(--muted);text-transform:uppercase">${lbl}</div></div>`;
+  const ok = sum.desync===0 && sum.soldes_negatifs===0;
+  sumEl.innerHTML =
+    tile('Managers', sum.total) +
+    tile('Désynchronisés', sum.desync, sum.desync>0?'#f87171':'#4ade80') +
+    tile('Écart total (K)', sum.ecart_total, sum.ecart_total>0?'#f87171':'#4ade80') +
+    tile('Soldes négatifs', sum.soldes_negatifs, sum.soldes_negatifs>0?'#fbbf24':'#4ade80') +
+    (mint && !mint.error ? tile('Créé aujourd\'hui (K)', mint.created_today) : '');
+  // Bouton réconcilier visible seulement s'il y a des écarts
+  const rec = $('btnKoraReconcile');
+  if(rec) rec.style.display = (sum.desync>0) ? '' : 'none';
+  if(listEl){
+    if(ok){ listEl.innerHTML = '<div style="color:#4ade80;font-size:.84rem;padding:6px 0">✅ Économie saine : tous les soldes correspondent au ledger, aucun solde négatif.</div>'; }
+    else {
+      // Détail des managers en écart
+      const rows = await api.koraAudit().catch(()=>[]);
+      const bad = (rows||[]).filter(r=>r.ecart!==0 || r.solde<0);
+      const esc = s => String(s==null?'':s).replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
+      listEl.innerHTML = bad.length ? `<table style="width:100%;font-size:.82rem"><thead><tr><th style="text-align:left">Équipe</th><th>Solde</th><th>Ledger</th><th>Écart</th></tr></thead><tbody>${
+        bad.map(r=>`<tr><td>${esc(r.equipe)}</td><td style="text-align:center">${r.solde}</td><td style="text-align:center">${r.ledger}</td>
+          <td style="text-align:center;color:${r.ecart!==0?'#f87171':'var(--muted)'}">${r.ecart>0?'+':''}${r.ecart}</td></tr>`).join('')
+      }</tbody></table>` : '';
+    }
+  }
+}
+if($('btnKoraAudit')) $('btnKoraAudit').onclick = ()=>loadKoraAudit();
+if($('btnKoraReconcile')) $('btnKoraReconcile').onclick = async ()=>{
+  if(!confirm('Réconcilier : réaligner chaque solde sur son ledger (source de vérité). Une ligne d\'ajustement est écrite. Continuer ?')) return;
+  const r = await api.koraReconcile(null);
+  if(r && r.__error) return showMsg($('msg2'), r.__error);
+  showMsg($('msg2'), `Réconciliation : ${r.fixed} manager(s) corrigé(s).`, true);
+  loadKoraAudit();
+};
+
+// ---------- Santé & performance (#4) ----------
+async function loadHealthPerf(){
+  const sumEl=$('healthSummary'), tEl=$('healthTables'), hEl=$('healthHotspots'); if(!sumEl) return;
+  let sum, tables, hot;
+  try { [sum, tables, hot] = await Promise.all([api.healthSummary(), api.healthTables(), api.healthHotspots()]); }
+  catch(e){ sumEl.innerHTML='<span class="hint">Passe db/454 pour activer le monitoring.</span>'; return; }
+  if(!sum || sum.error){ sumEl.innerHTML='<span class="hint">Accès refusé.</span>'; return; }
+  const tile=(lbl,val,col)=>`<div style="flex:1;min-width:110px;background:var(--pitch);border:1px solid var(--line);border-radius:10px;padding:12px;text-align:center">
+    <div style="font-size:1.3rem;font-weight:900;font-family:'Space Mono',monospace;color:${col||'var(--chalk)'}">${val}</div>
+    <div style="font-size:.68rem;color:var(--muted);text-transform:uppercase">${lbl}</div></div>`;
+  sumEl.innerHTML = tile('Tables', sum.tables) + tile('Lignes', (sum.total_rows||0).toLocaleString('fr-FR'))
+    + tile('Taille totale', sum.total_size_pretty) + tile('Lignes mortes', sum.dead_rows, sum.dead_rows>5000?'#fbbf24':'var(--chalk)');
+  const esc = s => String(s==null?'':s).replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
+  if(tEl){
+    tEl.innerHTML = `<div style="font-size:.76rem;color:var(--muted);margin-bottom:4px">Tables les plus lourdes</div>
+      <table style="width:100%;font-size:.8rem"><thead><tr><th style="text-align:left">Table</th><th>Lignes</th><th>Taille</th><th>Seq/Idx</th></tr></thead><tbody>${
+      (tables||[]).slice(0,12).map(r=>`<tr><td style="font-family:monospace;font-size:.74rem">${esc(r.table)}</td>
+        <td style="text-align:center">${(r.rows||0).toLocaleString('fr-FR')}</td>
+        <td style="text-align:center">${esc(r.size_pretty)}</td>
+        <td style="text-align:center;color:var(--muted);font-size:.72rem">${r.seq_scans}/${r.idx_scans}</td></tr>`).join('')
+    }</tbody></table>`;
+  }
+  if(hEl){
+    const risky = (hot||[]).filter(r=>r.risk!=='ok');
+    hEl.innerHTML = risky.length
+      ? `<div style="font-size:.76rem;color:#fbbf24;margin-bottom:4px">⚠️ Points chauds (tables scannées sans index)</div>
+         ${risky.map(r=>`<div style="font-size:.78rem;padding:4px 0;border-bottom:1px solid var(--line)"><b style="font-family:monospace">${esc(r.table)}</b> — ${r.rows} lignes · ${r.seq_scan} scans séq. · <span style="color:${r.risk==='élevé'?'#f87171':'#fbbf24'}">risque ${r.risk}</span></div>`).join('')}`
+      : '<div style="font-size:.78rem;color:#4ade80">✅ Aucun point chaud : les grosses tables utilisent leurs index.</div>';
+  }
+}
+if($('btnHealthLoad')) $('btnHealthLoad').onclick = ()=>loadHealthPerf();
 
 // ---------- Notes des joueurs par journée (Sofascore) ----------
 let _noteGridData = [];

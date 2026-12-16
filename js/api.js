@@ -3605,3 +3605,60 @@ export async function santaAdminDraw() {
   if (error) return { __error: error.message };
   return data;
 }
+
+// ============================================================
+//  Intégrité économie Kora (db/453)
+// ============================================================
+export async function koraAudit() {
+  const { data, error } = await sb.rpc('qm_kora_audit');
+  if (error) { console.error('qm_kora_audit:', error.message); return []; }
+  return data ?? [];
+}
+export async function koraAuditSummary() {
+  const { data, error } = await sb.rpc('qm_kora_audit_summary');
+  if (error) { console.error('qm_kora_audit_summary:', error.message); return null; }
+  return data ?? null;
+}
+export async function koraReconcile(managerId = null) {
+  const { data, error } = await sb.rpc('qm_kora_reconcile', { p_manager: managerId });
+  if (error) return { __error: error.message };
+  return data;
+}
+export async function koraMintToday() {
+  const { data, error } = await sb.rpc('qm_kora_mint_today');
+  if (error) { console.error('qm_kora_mint_today:', error.message); return null; }
+  return data ?? null;
+}
+
+// ============================================================
+//  Monitoring de santé (db/454)
+// ============================================================
+export async function healthSummary() {
+  const { data, error } = await sb.rpc('qm_health_summary');
+  if (error) { console.error('qm_health_summary:', error.message); return null; }
+  return data ?? null;
+}
+export async function healthTables() {
+  const { data, error } = await sb.rpc('qm_health_tables');
+  if (error) { console.error('qm_health_tables:', error.message); return []; }
+  return data ?? [];
+}
+export async function healthHotspots() {
+  const { data, error } = await sb.rpc('qm_health_hotspots');
+  if (error) { console.error('qm_health_hotspots:', error.message); return []; }
+  return data ?? [];
+}
+
+// ============================================================
+//  Relevé Kora unifié (db/455)
+// ============================================================
+export async function koraStatementFull(limit = 60) {
+  const { data, error } = await sb.rpc('qm_kora_statement_full', { p_limit: limit });
+  if (error) { console.error('qm_kora_statement_full:', error.message); return []; }
+  return data ?? [];
+}
+export async function koraStatementSummary() {
+  const { data, error } = await sb.rpc('qm_kora_statement_summary');
+  if (error) { console.error('qm_kora_statement_summary:', error.message); return null; }
+  return data ?? null;
+}

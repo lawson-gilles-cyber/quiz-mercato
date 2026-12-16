@@ -1169,6 +1169,7 @@
         <button data-v="managers" id="mgrMenuBtn" data-ic="users">Managers <span id="mgrMenuBadge" style="display:none;background:var(--live);color:#fff;font-size:.66rem;font-weight:800;padding:1px 7px;border-radius:9px;margin-left:4px"></span></button>
 
         <div class="more-sec">🎲 Jeux & défis</div>
+        <button data-v="releve" data-ic="chart">Relevé Koras 🪙</button>
         <button data-v="santa" data-ic="gift" id="santaMenuBtn" style="display:none">🎅 Secret Santa <span style="font-size:.6rem;background:#e0574a;color:#fff;padding:1px 6px;border-radius:8px;font-weight:800;margin-left:3px">NOËL</span></button>
         <button data-v="paris" data-ic="dice">Paris <span style="font-size:.6rem;background:var(--transfer);color:#1a1205;padding:1px 6px;border-radius:8px;font-weight:800;margin-left:3px">KORAS</span><span id="parisMenuBadge" style="display:none;background:#f87171;color:#fff;font-size:.62rem;font-weight:800;padding:1px 6px;border-radius:9px;margin-left:4px">🔔</span></button>
         <button data-v="pronos" data-ic="dice">Pronos</button>
@@ -1862,6 +1863,9 @@
     <p style="color:var(--muted);max-width:640px;margin-bottom:14px">Tous les matchs virtuels joués par un manager : défis, prime, séries et rachats. Choisis un manager, filtre, et découvre ses statistiques.</p>
     <div id="vmhistoryBody"><div class="empty">Chargement…</div></div>
   </section>
+
+  <!-- RELEVÉ KORAS unifié -->
+  <section class="view" id="releve"></section>
 
   <!-- SECRET SANTA (24-25 décembre) -->
   <section class="view" id="santa"></section>
@@ -2881,7 +2885,7 @@ let ME = null;         // manager connecté (ou null)
 let PLAYERS = [];      // cache des joueurs
 
 // ---------- Navigation (centralisée : nav haut, menu Plus, barre du bas) ----------
-const SECONDARY_VIEWS = ['league','bonus','penalty','rank','feed','chat','messages','managers','pronos','achievements','mystats','scouts','alerts','gazette','polls','calendar','draft','rules','faq','records','palmares','galerie','vmatch','tactics','vtournament','paris','santa'];
+const SECONDARY_VIEWS = ['league','bonus','penalty','rank','feed','chat','messages','managers','pronos','achievements','mystats','scouts','alerts','gazette','polls','calendar','draft','rules','faq','records','palmares','galerie','vmatch','tactics','vtournament','paris','santa','releve'];
 let CURRENT_VIEW = 'home';
 // --- Analytics : identifiant de session + traçage des vues ---
 let ANALYTICS_SESSION = null;
@@ -2930,7 +2934,7 @@ function goView(v){
              rank:renderRank, feed:renderFeed, home:renderHome, lineup:renderLineup, auctions:renderAuctions,
              rules:renderLiveRules, chat:renderChat, messages:renderMessages, managers:renderManagers, pronos:renderPronos, calendar:renderCalendar, achievements:renderAchievements, gazette:renderGazette, polls:renderPolls, mystats:renderMyStats, draft:renderDraft, faq:renderFaq, records:renderRecords, alerts:renderAlerts, scouts:renderScouts, palmares:renderPalmares, galerie:renderGalerie, vmatch:renderVmatch, tactics:renderTactics, vtournament:renderVtournament,
              league:()=>{ renderLeagueBanner(); fillCompteursBox('leagueCompteursBox'); },
-             wheel:renderWheel, vmhistory:renderVmHistory, paris:renderParis, santa:renderSanta};
+             wheel:renderWheel, vmhistory:renderVmHistory, paris:renderParis, santa:renderSanta, releve:renderReleve};
   if(R[v]) R[v]();
   if(v!=='paris'){ const bs=$('betSlip'); if(bs) bs.style.display='none'; }  // masque le panier hors de Paris
   if(v==='auctions' && typeof clearAuctionPulse==='function') clearAuctionPulse();
@@ -9859,6 +9863,62 @@ let BET_FREEBET = {available:false};
 let FREEBET_MODE = false;  // quand actif, un clic sur une issue pose le pari gratuit
 let BET_ODDS_PREV = {};    // #3 : cotes du dernier chargement {outcomeId: odds}
 const pEsc = s => String(s==null?'':s).replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
+
+// ============================================================
+//  RELEVÉ KORAS unifié (#5) — db/455
+// ============================================================
+let RELEVE_FILTER = 'all'; // all | in | out
+async function renderReleve(){
+  const box = $('releve'); if(!box) return;
+  if(!ME){ box.innerHTML='<div class="empty">Connecte-toi pour voir ton relevé.</div>'; return; }
+  const esc = s => String(s==null?'':s).replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
+  let rows, sum;
+  try { [rows, sum] = await Promise.all([api.koraStatementFull(80), api.koraStatementSummary()]); }
+  catch(e){ box.innerHTML='<div class="empty">Relevé indisponible.</div>'; return; }
+
+  const bal = sum ? sum.balance : null;
+  const tin = sum ? sum.total_in : 0, tout = sum ? sum.total_out : 0;
+
+  const tile=(lbl,val,col)=>`<div style="flex:1;min-width:92px;background:var(--pitch-2);border:1px solid var(--line);border-radius:12px;padding:13px;text-align:center">
+    <div style="font-size:1.3rem;font-weight:900;font-family:'Space Mono',monospace;color:${col||'var(--chalk)'}">${val}</div>
+    <div style="font-size:.66rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em">${lbl}</div></div>`;
+
+  const fmtDate = ts => { try { return new Date(ts).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}); } catch(e){ return ''; } };
+  const filtered = (rows||[]).filter(r=> RELEVE_FILTER==='all' ? true : RELEVE_FILTER==='in' ? r.delta>0 : r.delta<0 );
+
+  const line = r => {
+    const pos = r.delta>0;
+    return `<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 4px;border-bottom:1px solid var(--line)">
+      <div style="min-width:0;flex:1">
+        <div style="font-size:.86rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.label)}</div>
+        <div style="font-size:.68rem;color:var(--muted)">${fmtDate(r.at)}</div>
+      </div>
+      <div style="text-align:right;white-space:nowrap">
+        <div style="font-family:'Space Mono',monospace;font-weight:800;color:${pos?'#4ade80':'#f87171'}">${pos?'+':''}${r.delta} K</div>
+        <div style="font-size:.66rem;color:var(--muted)">solde ${r.cumul} K</div>
+      </div>
+    </div>`;
+  };
+
+  box.innerHTML = `<div class="eyebrow">Mon portefeuille</div><h1>Relevé <em>Koras</em> 🪙</h1>
+    <p style="color:var(--muted);max-width:560px;margin-bottom:12px">Tous tes mouvements de Koras, comme un relevé bancaire : chaque gain, chaque dépense, avec ton solde après chaque opération.</p>
+    <div style="display:flex;gap:9px;flex-wrap:wrap;margin-bottom:14px">
+      ${tile('Solde actuel', (bal!=null?bal:'—')+' K','var(--transfer)')}
+      ${tile('Total gagné', '+'+tin+' K','#4ade80')}
+      ${tile('Total dépensé', '-'+tout+' K','#f87171')}
+    </div>
+    <div style="display:flex;gap:6px;margin-bottom:10px">
+      <button class="pstab ${RELEVE_FILTER==='all'?'on':''}" data-rf="all">Tout</button>
+      <button class="pstab ${RELEVE_FILTER==='in'?'on':''}" data-rf="in">Gains</button>
+      <button class="pstab ${RELEVE_FILTER==='out'?'on':''}" data-rf="out">Dépenses</button>
+    </div>
+    <div style="border:1px solid var(--line);border-radius:12px;padding:4px 12px;background:var(--pitch-2)">
+      ${filtered.length ? filtered.map(line).join('') : '<div style="padding:18px;text-align:center;color:var(--muted);font-size:.84rem">Aucun mouvement.</div>'}
+    </div>`;
+
+  box.querySelectorAll('[data-rf]').forEach(b=>b.onclick=()=>{ RELEVE_FILTER=b.dataset.rf; renderReleve(); });
+}
+
 
 // ============================================================
 //  SECRET SANTA (24-25 décembre) — db/452
