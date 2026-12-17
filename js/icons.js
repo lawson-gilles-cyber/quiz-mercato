@@ -106,6 +106,13 @@
     robot:      '<rect width="16" height="12" x="4" y="8" rx="2"/><path d="M12 2v4M8 2v2M16 2v2"/><circle cx="9" cy="13" r="1" fill="currentColor"/><circle cx="15" cy="13" r="1" fill="currentColor"/><path d="M9 17h6M2 13v2M22 13v2"/>',
     bulb:       '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6M10 22h4"/>',
     calc:       '<rect width="16" height="20" x="4" y="2" rx="2"/><path d="M8 6h8M8 10h2M14 10h2M8 14h2M14 14h2M8 18h2M14 18h2"/>',
+    crown:      '<path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/>',
+    ninja:      '<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M5 9h5l-1.5 2.5M19 9h-5l1.5 2.5" fill="currentColor" stroke="none"/>',
+    flag2:      '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/>',
+    save:       '<path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7M7 3v4a1 1 0 0 0 1 1h7"/>',
+    mask:       '<path d="M18 11c0 4-3 8-6 8s-6-4-6-8a6 6 0 0 1 12 0Z"/><path d="M8.5 10h.01M15.5 10h.01"/>',
+    chain:      '<path d="M9 17H7A5 5 0 0 1 7 7h2M15 7h2a5 5 0 0 1 0 10h-2M8 12h8"/>',
+    blood:      '<path d="M12 2s6 7.6 6 12a6 6 0 0 1-12 0c0-4.4 6-12 6-12Z"/>',
   };
   function ic(name, size, color){
     const body = P[name];
@@ -140,7 +147,10 @@
     '🚀':'rocket','🤖':'robot','👕':'shirt','🧤':'glove','⚙️':'gear','🔧':'wrench',
     '📌':'pin','📖':'book','📚':'book','🔄':'refresh','♻️':'refresh','🧭':'compass',
     '❓':'help','❔':'help','ℹ️':'help','👁️':'eye','🎤':'mic','💎':'gem',
-    '🏠':'home','🚫':'ban','❌':'x','✖️':'x','⚡':'bolt','🎫':'ticket'
+    '🏠':'home','🚫':'ban','❌':'x','✖️':'x','⚡':'bolt','🎫':'ticket',
+    '👑':'crown','📋':'clipboard','🥷':'ninja','🏁':'flag2','🪑':'chair',
+    '🩸':'blood','💾':'save','🎭':'mask','⛓️':'chain','⛓':'chain',
+    '🔴':'dot','📜':'scroll','🎽':'shirt'
   };
   // Regex de tous les emojis mappés (triés par longueur pour matcher les séquences VS16 d'abord)
   const EMOJI_KEYS = Object.keys(EMOJI_MAP).sort((a,b)=>b.length-a.length);

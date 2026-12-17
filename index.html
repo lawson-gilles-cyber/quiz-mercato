@@ -764,11 +764,42 @@
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px}
   .card{
     position:relative;border:1px solid var(--line);border-radius:var(--r-lg);
-    background:var(--pitch);overflow:hidden;box-shadow:var(--shadow-1);
+    background:var(--pitch);overflow:hidden;
+    box-shadow:var(--shadow-1), inset 0 1px 0 rgba(255,255,255,.04);
     transition:transform .2s cubic-bezier(.2,.8,.2,1), box-shadow .2s, border-color .2s;
   }
+  /* Filet lumineux premium en haut de chaque carte (verre dépoli) */
+  .card::before{content:"";position:absolute;top:0;left:0;right:0;height:1px;pointer-events:none;
+    background:linear-gradient(90deg,transparent,rgba(255,255,255,.14),transparent);z-index:1}
   html[data-theme="light"] .card{background:linear-gradient(165deg,#ffffff,#f1f5fb)}
+  html[data-theme="light"] .card::before{background:linear-gradient(90deg,transparent,rgba(0,0,0,.06),transparent)}
   .card:hover{transform:translateY(-5px);border-color:rgba(245,197,66,.45);box-shadow:var(--shadow-2),var(--shadow-gold)}
+  /* --- Encarts d'accueil premium : pastille d'icône + carte en dégradé --- */
+  .ic-chip{width:36px;height:36px;min-width:36px;border-radius:12px;display:inline-flex;
+    align-items:center;justify-content:center;border:1px solid var(--line);
+    background:rgba(255,255,255,.05);color:var(--chalk)}
+  .ic-chip.gold{background:linear-gradient(135deg,rgba(245,197,66,.26),rgba(245,197,66,.07));border-color:rgba(245,197,66,.42);color:var(--transfer)}
+  .ic-chip.blue{background:linear-gradient(135deg,rgba(90,147,240,.24),rgba(90,147,240,.06));border-color:rgba(90,147,240,.4);color:#8fb4ff}
+  .ic-chip.teal{background:linear-gradient(135deg,rgba(20,184,166,.24),rgba(20,184,166,.06));border-color:rgba(20,184,166,.4);color:#5eead4}
+  .ic-chip.red{background:linear-gradient(135deg,rgba(255,90,77,.22),rgba(255,90,77,.06));border-color:rgba(255,90,77,.38);color:#ff8a7d}
+  .home-card{position:relative;border-radius:var(--r-lg);padding:16px 17px;overflow:hidden;
+    background:linear-gradient(160deg,rgba(255,255,255,.045),rgba(255,255,255,.012));
+    border:1px solid var(--line);box-shadow:var(--shadow-1),inset 0 1px 0 rgba(255,255,255,.04);
+    transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s,border-color .2s}
+  .home-card::before{content:"";position:absolute;top:0;left:0;right:0;height:1px;pointer-events:none;
+    background:linear-gradient(90deg,transparent,rgba(255,255,255,.14),transparent)}
+  .home-card:hover{transform:translateY(-3px);box-shadow:var(--shadow-2)}
+  .home-card.accent-blue{background:radial-gradient(420px 150px at 12% 0%,rgba(90,147,240,.14),transparent 60%),linear-gradient(160deg,rgba(90,147,240,.05),rgba(255,255,255,.012));border-color:rgba(90,147,240,.3)}
+  .home-card.accent-teal{background:radial-gradient(420px 150px at 12% 0%,rgba(20,184,166,.14),transparent 60%),linear-gradient(160deg,rgba(20,184,166,.05),rgba(255,255,255,.012));border-color:rgba(20,184,166,.3)}
+  .home-card.accent-gold{background:radial-gradient(420px 150px at 12% 0%,rgba(245,197,66,.14),transparent 60%),linear-gradient(160deg,rgba(245,197,66,.05),rgba(255,255,255,.012));border-color:rgba(245,197,66,.32)}
+  .home-card__head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .home-card__title{font-weight:800;font-size:1rem;line-height:1.15}
+  .home-card__title small{display:block;font-weight:500;color:var(--muted);font-size:.78rem;margin-top:1px}
+  .home-btn{display:block;width:100%;text-align:center;padding:12px;border-radius:13px;font-weight:800;
+    font-size:.9rem;border:none;cursor:pointer;letter-spacing:.3px;transition:transform .15s,filter .15s}
+  .home-btn:hover{transform:translateY(-1px);filter:brightness(1.05)}
+  .home-btn.blue{background:linear-gradient(135deg,#6ea0f5,#3f7bf0);color:#06122e;box-shadow:0 8px 20px rgba(63,123,240,.26)}
+  .home-btn.teal{background:linear-gradient(135deg,#2ee6c6,#14b8a6);color:#042f29;box-shadow:0 8px 20px rgba(20,184,166,.26)}
   .card .rail{position:absolute;left:0;top:0;bottom:0;width:4px}
   .r-bronze{background:var(--bronze)} .r-silver{background:var(--silver)}
   .r-gold{background:var(--gold)} .r-platinum{background:var(--plat)} .r-legend{background:var(--legend)}
@@ -9555,16 +9586,19 @@ async function renderHomeHighlights(){
   const items = [];
   if(h.big_vm){
     items.push(`<div style="display:flex;align-items:center;gap:8px;font-size:.84rem;padding:5px 0">
-      <span style="font-size:1.05rem">⚽</span><span>Plus gros score : <b>${vmEsc(h.big_vm.winner)}</b> ${h.big_vm.gf}–${h.big_vm.ga} <span style="color:var(--muted)">${vmEsc(h.big_vm.loser)}</span></span></div>`);
+      <span style="color:var(--muted)">${ic('soccer',16)}</span><span>Plus gros score : <b>${vmEsc(h.big_vm.winner)}</b> <b style="color:var(--transfer);font-family:'Space Mono'">${h.big_vm.gf}–${h.big_vm.ga}</b> <span style="color:var(--muted)">${vmEsc(h.big_vm.loser)}</span></span></div>`);
   }
   if(h.big_deal){
     const amt = (h.big_deal.amount>=1000000) ? (h.big_deal.amount/1000000).toFixed(1)+' M€' : (h.big_deal.amount||0).toLocaleString('fr-FR')+' €';
     items.push(`<div style="display:flex;align-items:center;gap:8px;font-size:.84rem;padding:5px 0">
-      <span style="font-size:1.05rem">💰</span><span>Plus gros transfert : <b>${vmEsc(h.big_deal.player)}</b> → ${vmEsc(h.big_deal.buyer)} <span style="color:var(--transfer)">${amt}</span></span></div>`);
+      <span style="color:var(--muted)">${ic('coins',16)}</span><span>Plus gros transfert : <b>${vmEsc(h.big_deal.player)}</b> → ${vmEsc(h.big_deal.buyer)} <span style="color:var(--transfer)">${amt}</span></span></div>`);
   }
   host.style.display='';
-  host.innerHTML = `<div class="card" style="background:rgba(168,85,247,.08);border:1px solid rgba(168,85,247,.35);border-radius:14px;padding:12px 16px">
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><span style="font-size:1.1rem">⚡</span><b>Temps forts du jour</b></div>
+  host.innerHTML = `<div class="home-card accent-gold">
+    <div class="home-card__head">
+      <span class="ic-chip gold">${ic('zap',19)}</span>
+      <div class="home-card__title">Temps forts du jour</div>
+    </div>
     ${items.join('')}
   </div>`;
 }
@@ -9589,13 +9623,15 @@ async function renderHomeLoginStreak(){
   const next = st.next_milestone;
   const toNext = next ? (next - st.streak) : null;
   host.style.display='';
-  host.innerHTML = `<div class="card" style="background:rgba(245,120,66,.1);border:1px solid rgba(245,120,66,.4);border-radius:14px;padding:11px 15px;display:flex;align-items:center;gap:12px">
-    <span style="font-size:1.6rem">🔥</span>
-    <div style="flex:1">
+  const pct = (next && next>0) ? Math.max(6, Math.min(100, Math.round(st.streak/next*100))) : 100;
+  host.innerHTML = `<div class="home-card" style="display:flex;align-items:center;gap:13px">
+    <span class="ic-chip" style="background:linear-gradient(135deg,rgba(245,120,66,.26),rgba(245,120,66,.07));border-color:rgba(245,120,66,.42);color:#ff9a5a">${ic('flame',19)}</span>
+    <div style="flex:1;min-width:0">
       <div style="font-weight:800;font-size:.95rem">${st.streak} jour${st.streak>1?'s':''} d'affilée</div>
       <div style="font-size:.74rem;color:var(--muted)">${toNext && toNext>0 ? `Encore ${toNext} jour${toNext>1?'s':''} pour un bonus Koras` : 'Record personnel : '+st.best+' jours'}</div>
+      <div style="height:6px;border-radius:4px;background:rgba(255,255,255,.08);margin-top:7px;overflow:hidden"><i style="display:block;height:100%;width:${pct}%;border-radius:4px;background:linear-gradient(90deg,#f5784a,var(--gold-bright))"></i></div>
     </div>
-    ${st.best>st.streak?`<span style="font-size:.7rem;color:var(--muted)">record ${st.best}</span>`:''}
+    ${st.best>st.streak?`<span style="font-size:.7rem;color:var(--muted);white-space:nowrap">record ${st.best}</span>`:''}
   </div>`;
 }
 
@@ -9606,10 +9642,13 @@ async function renderHomeDailyDefi(){
   let d=null; try { d = await api.vmatchDailyOpponent(); } catch(e){ d=null; }
   if(!d || d.__error || !d.available){ host.style.display='none'; host.innerHTML=''; return; }
   host.style.display='';
-  host.innerHTML = `<div class="card" style="background:rgba(20,184,166,.1);border:1px solid rgba(20,184,166,.4);border-radius:14px;padding:13px 16px">
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><span style="font-size:1.2rem">🎯</span><b>Défi du jour</b></div>
-    <div style="font-size:.86rem;color:var(--chalk)">Adversaire de niveau proche : <b>${vmEsc(d.opponent_team||'un manager')}</b>. Bats-le pour un bonus de flair !</div>
-    <button id="btnDailyDefi" class="bid-btn" style="margin-top:10px;width:100%;background:#14b8a6;border:none;color:#fff;font-weight:800">Relever le défi du jour →</button>
+  host.innerHTML = `<div class="home-card accent-teal">
+    <div class="home-card__head">
+      <span class="ic-chip teal">${ic('target',19)}</span>
+      <div class="home-card__title">Défi du jour<small>Adversaire de niveau proche</small></div>
+    </div>
+    <div style="font-size:.86rem;color:var(--chalk)">Affronte <b>${vmEsc(d.opponent_team||'un manager')}</b> et bats-le pour un bonus de flair !</div>
+    <button id="btnDailyDefi" class="home-btn teal" style="margin-top:12px">Relever le défi du jour →</button>
   </div>`;
   const b = $('btnDailyDefi');
   if(b) b.onclick = ()=>{ goView('vmatch'); setTimeout(()=>{ try{ openElevenPicker({kind:'create', opponentId:d.opponent_id, opponentName:d.opponent_team}); }catch(e){} }, 300); };
@@ -9626,12 +9665,15 @@ async function renderHomeVmatchChallenges(){
   if(!incoming.length){ host.style.display='none'; host.innerHTML=''; return; }
   const esc = vmEsc;
   host.style.display='';
-  host.innerHTML = `<div class="card" style="background:rgba(59,130,246,.1);border:1px solid rgba(59,130,246,.4);border-radius:14px;padding:13px 16px">
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px"><span style="font-size:1.2rem">⚔️</span><b>${incoming.length} défi${incoming.length>1?'s':''} virtuel${incoming.length>1?'s':''} à relever</b></div>
-    ${incoming.slice(0,4).map(p=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 0;font-size:.85rem">
-      <span>De <b>${esc(p.opponent_team||p.challenger_team||p.other_team||'un manager')}</b></span>
+  host.innerHTML = `<div class="home-card accent-blue">
+    <div class="home-card__head">
+      <span class="ic-chip blue">${ic('swords',19)}</span>
+      <div class="home-card__title">${incoming.length} défi${incoming.length>1?'s':''} virtuel${incoming.length>1?'s':''} à relever<small>En attente de ta réponse</small></div>
+    </div>
+    ${incoming.slice(0,4).map(p=>`<div style="display:flex;align-items:center;gap:8px;padding:4px 0;font-size:.85rem">
+      <span style="color:var(--muted)">De</span> <b>${esc(p.opponent_team||p.challenger_team||p.other_team||'un manager')}</b>
     </div>`).join('')}
-    <button id="btnGoVmatchChallenges" class="bid-btn" style="margin-top:8px;width:100%;background:#3b82f6;border:none;color:#fff;font-weight:800">Voir mes défis →</button>
+    <button id="btnGoVmatchChallenges" class="home-btn blue" style="margin-top:10px">Voir mes défis →</button>
   </div>`;
   const b = $('btnGoVmatchChallenges');
   if(b) b.onclick = ()=>{ try{ goView('vmatch'); }catch(e){} };
