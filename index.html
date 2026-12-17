@@ -10377,16 +10377,17 @@ async function initScratchCanvas(cardIdx){
     ctx.globalCompositeOperation='destination-out';
     ctx.beginPath(); ctx.arc(p.x, p.y, 20*dpr, 0, Math.PI*2); ctx.fill();
   };
-  // Mesure le % gratté et révèle au-delà de 55%
+  // Mesure le % gratté et révèle au-delà de 45%
   const checkReveal = ()=>{
-    if(revealed) return;
+    if(revealed || !covered) return;
+    if(cv.width<4 || cv.height<4) return;
     try{
       const img = ctx.getImageData(0,0,cv.width,cv.height).data;
-      let clear=0; const step=16*4; // échantillonnage
-      for(let i=3;i<img.length;i+=step){ if(img[i]===0) clear++; }
-      const ratio = clear / (img.length/step);
-      if(ratio > 0.55){ doReveal(true); }
-    }catch(e){}
+      let clear=0, samples=0; const step=16*4; // échantillonnage (1 px sur 16)
+      for(let i=3;i<img.length;i+=step){ samples++; if(img[i]===0) clear++; }
+      const ratio = samples ? (clear / samples) : 0;
+      if(ratio > 0.45){ doReveal(true); }
+    }catch(e){ /* getImageData indispo : on révèlera via le bouton de secours */ }
   };
   const doReveal = (clearAll)=>{
     if(revealed) return; revealed = true;
@@ -10431,6 +10432,13 @@ async function initScratchCanvas(cardIdx){
     }
     won = r;
     const amt = $('scAmount'); if(amt) amt.textContent = (r.amount||0) + ' K';
+    // Bouton de secours : garantit la révélation même si le seuil n'est pas atteint
+    // (ou si getImageData est indisponible). Apparaît dès qu'on a commencé à gratter.
+    const nx = $('scratchNext');
+    if(nx && !$('scRevealBtn')){
+      nx.innerHTML = `<button id="scRevealBtn" class="home-btn" style="width:100%;opacity:.9">${ic('gift',18)} Tout révéler</button>`;
+      const rb = $('scRevealBtn'); if(rb) rb.onclick = ()=>{ doReveal(true); };
+    }
   };
 
   const onDown = async (e)=>{ e.preventDefault(); if(!covered) paintCover(); drawing=true; await ensurePlayed(); if(!revealed) scratch(pos(e)); };
