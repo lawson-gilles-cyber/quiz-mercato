@@ -3662,3 +3662,10 @@ export async function koraStatementSummary() {
   if (error) { console.error('qm_kora_statement_summary:', error.message); return null; }
   return data ?? null;
 }
+
+// ---- Palmarès des primes (db/458) ----
+export async function bountyPalmares(limit = 30) {
+  const { data, error } = await sb.rpc('qm_bounty_palmares', { p_limit: limit });
+  if (error) { console.error('qm_bounty_palmares:', error.message); return []; }
+  return data ?? [];
+}

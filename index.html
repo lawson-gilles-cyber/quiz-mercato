@@ -2493,6 +2493,7 @@
     <h1>Le <em>palmarès</em></h1>
     <p style="color:var(--muted);max-width:660px;margin-bottom:18px">Tout ce que chaque manager a accompli au-delà du budget : titres, points d'honneur des défis, victoires en duel, sélections au Onze type, fidélité, flair et prédictions. La vraie gloire se mesure ici.</p>
     <div id="palmaresBody"></div>
+    <div id="palmaresBounty" style="margin-top:26px"></div>
   </section>
 
   <!-- MES ALERTES (watchlist enrichie) -->
@@ -5726,7 +5727,7 @@ async function renderPalmares(){
   box.innerHTML = '<div class="hint" style="text-align:center;padding:20px">Chargement…</div>';
   let rows = [];
   try { rows = await api.palmares(); } catch(e){}
-  if(!rows.length){ box.innerHTML = '<div class="empty">Aucune distinction pour le moment — la saison ne fait que commencer !</div>'; return; }
+  if(!rows.length){ box.innerHTML = '<div class="empty">Aucune distinction pour le moment — la saison ne fait que commencer !</div>'; try{ renderPalmaresBounty(); }catch(e){} return; }
 
   // Chaque distinction = une pastille, affichée seulement si > 0.
   const chip = (icon, n, label, color) => (Number(n)>0)
@@ -5759,6 +5760,41 @@ async function renderPalmares(){
              :`<div style="padding-left:38px;color:var(--muted);font-size:.8rem">Pas encore de distinction — à toi de jouer !</div>`}
     </div>`;
   }).join('');
+  try { renderPalmaresBounty(); } catch(e){}
+}
+
+// Palmarès des primes (têtes mises à prix passées) — db/458
+async function renderPalmaresBounty(){
+  const box = $('palmaresBounty'); if(!box) return;
+  const I = (typeof ic==='function')?ic:(()=>'');
+  const esc = s => String(s==null?'':s).replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]));
+  let rows = [];
+  try { rows = await api.bountyPalmares(30); } catch(e){ box.innerHTML=''; return; }
+  if(!rows.length){ box.innerHTML=''; return; }
+  const fmt = iso => { try { return new Date(iso).toLocaleDateString('fr-FR',{day:'2-digit',month:'short'}); } catch(e){ return ''; } };
+  const stat = (icon,n,label,color) => `<span title="${label}" style="display:inline-flex;align-items:center;gap:5px;font-size:.78rem;color:${color}"><span style="color:${color}">${icon}</span><b>${n}</b></span>`;
+  const card = (h)=>{
+    const survived = (h.best_hunter_wins||0)===0 || h.target_survived;
+    const verdict = survived
+      ? `<span style="color:#4ade80;font-weight:700">Tête sauvée 🛡️</span>`
+      : `<span style="color:var(--live,#e0574a);font-weight:700">Tête capturée 🎯</span>`;
+    return `<div class="home-card" style="margin-bottom:11px">
+      <div class="home-card__head" style="margin-bottom:8px">
+        <span class="ic-chip" style="background:linear-gradient(135deg,rgba(224,87,74,.24),rgba(224,87,74,.06));border-color:rgba(224,87,74,.4);color:#ff8a7d">${I('target',19)}</span>
+        <div class="home-card__title">Prime sur ${esc(h.target)}<small>${fmt(h.started_at)} → ${fmt(h.ended_at)} · ${h.reward_win} K au vainqueur</small></div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;padding-left:2px">
+        ${verdict}
+        ${h.best_hunter ? stat(I('swords',14), esc(h.best_hunter)+' ('+(h.best_hunter_wins||0)+'V)', 'Meilleur chasseur', 'var(--transfer)') : '<span style="color:var(--muted);font-size:.78rem">Aucun chasseur</span>'}
+        ${stat(I('shield',14), h.total_defenses||0, 'Défenses de la cible', '#5fd0e0')}
+        ${stat(I('users',14), h.total_hunters||0, 'Chasseurs engagés', 'var(--muted)')}
+      </div>
+    </div>`;
+  };
+  box.innerHTML = `<div class="eyebrow" style="margin-bottom:4px">Chasses aux primes</div>
+    <h2 style="font-family:'Archivo';font-weight:900;font-size:1.3rem;margin:0 0 4px">🎯 Têtes mises à prix</h2>
+    <p style="color:var(--muted);font-size:.84rem;margin-bottom:14px">Les chasses passées : qui a été mis à prix, qui l'a le mieux traqué, et si la tête a été sauvée ou capturée.</p>
+    ${rows.map(card).join('')}`;
 }
 
 async function renderRecords(){
