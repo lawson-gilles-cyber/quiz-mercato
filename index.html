@@ -10217,14 +10217,34 @@ async function renderSanta(){
 // ======================================================================
 //  🎟️ CARTE À GRATTER — Nouvel An (1er janvier 2027) — db/460
 // ======================================================================
+// Mode APERÇU (?scratch=1) : simule l'ouverture et le grattage SANS créditer,
+// pour prévisualiser l'expérience avant le 1er janvier. Rien n'est écrit en base.
+function scratchDemoOn(){ try { return new URLSearchParams(location.search).get('scratch')==='1'; } catch(e){ return false; } }
+function scratchDemoState(){
+  const used = (api._scratchCards||[]).length;
+  return { open:true, eligible:true, max:3, used, left:Math.max(0,3-used),
+           total_won:(api._scratchCards||[]).reduce((a,c)=>a+(c.amount||0),0),
+           jackpot:2027, cards:(api._scratchCards||[]).slice(), __demo:true };
+}
+function scratchDemoPlay(){
+  const used = (api._scratchCards||[]).length;
+  const idx = used+1;
+  let amount, jack=false;
+  if(Math.random()<0.03){ amount=2027; jack=true; } else { amount=10*(5+Math.floor(Math.random()*46)); }
+  return { ok:true, idx, amount, is_jackpot:jack, left:Math.max(0,3-idx), __demo:true };
+}
+
 async function renderScratch(){
   const box = $('scratch'); if(!box) return;
   if(!ME){ box.innerHTML='<div class="empty">Connecte-toi pour gratter ta carte du Nouvel An.</div>'; return; }
-  let st; try { st = await api.scratchState(); } catch(e){ st=null; }
+  let st;
+  if(scratchDemoOn()){ if(!Array.isArray(api._scratchCards)) api._scratchCards=[]; st = scratchDemoState(); }
+  else { try { st = await api.scratchState(); } catch(e){ st=null; } }
   if(!st || st.error){ box.innerHTML='<div class="empty">Carte à gratter indisponible pour le moment.</div>'; return; }
 
+  const demoNote = st.__demo ? `<div style="font-size:.72rem;color:var(--transfer);margin:-4px 0 10px">Mode aperçu — aucun Kora n'est réellement crédité.</div>` : '';
   const head = `<div class="eyebrow">Édition du Nouvel An</div>
-    <h1>🎟️ Carte à <em>gratter</em> 2027</h1>`;
+    <h1>🎟️ Carte à <em>gratter</em> 2027</h1>${demoNote}`;
 
   // Fermé (pas le bon jour)
   if(!st.open){
@@ -10340,9 +10360,9 @@ async function initScratchCanvas(cardIdx){
     if(clearAll){ ctx.globalCompositeOperation='destination-out'; ctx.fillRect(0,0,cv.width,cv.height); }
     const lbl = $('scLabel');
     if(won && won.is_jackpot){ if(lbl){ lbl.innerHTML='<b style="color:var(--transfer)">🎉 JACKPOT 2027 !</b>'; } }
-    else if(won){ if(lbl){ lbl.textContent = 'Bravo ! Crédité sur ton solde 🪙'; } }
+    else if(won){ if(lbl){ lbl.textContent = won.__demo ? 'Aperçu — non crédité' : 'Bravo ! Crédité sur ton solde 🪙'; } }
     // Historique + enchaîne la carte suivante
-    try { if(typeof refreshKoraWallet==='function') refreshKoraWallet(); } catch(e){}
+    if(won && !won.__demo){ try { if(typeof refreshKoraWallet==='function') refreshKoraWallet(); } catch(e){} }
     setTimeout(()=>{
       if(won){ api._scratchCards.push({ idx: won.idx, amount: won.amount, is_jackpot: won.is_jackpot }); }
       const h=$('scratchHistory'); if(h){ const cards=api._scratchCards; h.innerHTML = cards.length?`<div class="home-card"><div class="home-card__head"><span class="ic-chip gold">${ic('ticket',18)}</span><div class="home-card__title">Mes grattages<small>${cards.length}/3 · total ${cards.reduce((a,c)=>a+(c.amount||0),0)} K</small></div></div>${cards.map(c=>`<div style="display:flex;align-items:center;gap:8px;padding:5px 0;font-size:.86rem"><span style="color:${c.is_jackpot?'var(--transfer)':'var(--muted)'}">${ic(c.is_jackpot?'trophy':'coins',16)}</span><span>Carte ${c.idx} : <b style="color:${c.is_jackpot?'var(--transfer)':'var(--chalk)'};font-family:'Space Mono'">${c.amount} K</b>${c.is_jackpot?' <span style="color:var(--transfer);font-weight:800">JACKPOT !</span>':''}</span></div>`).join('')}</div>`:''; }
@@ -10354,7 +10374,7 @@ async function initScratchCanvas(cardIdx){
   const ensurePlayed = async ()=>{
     if(played || SCRATCH_BUSY) return;
     played = true; SCRATCH_BUSY = true;
-    const r = await api.scratchPlay();
+    const r = scratchDemoOn() ? scratchDemoPlay() : await api.scratchPlay();
     SCRATCH_BUSY = false;
     if(!r || r.error || r.__error){
       const msg = (r && (r.message || r.error || r.__error)) || 'Grattage impossible.';
@@ -19268,7 +19288,9 @@ function updateXmasBanner(){
 async function renderHomeScratch(){
   const host = $('homeScratch'); if(!host) return;
   if(!ME){ host.style.display='none'; return; }
-  let st=null; try { st = await api.scratchState(); } catch(e){ st=null; }
+  let st=null;
+  if(scratchDemoOn()){ if(!Array.isArray(api._scratchCards)) api._scratchCards=[]; st = scratchDemoState(); }
+  else { try { st = await api.scratchState(); } catch(e){ st=null; } }
   if(!st || st.error || !st.open || !st.eligible){ host.style.display='none'; host.innerHTML=''; return; }
   const left = st.left|0;
   if(left<=0){ host.style.display='none'; host.innerHTML=''; return; }  // tout gratté
