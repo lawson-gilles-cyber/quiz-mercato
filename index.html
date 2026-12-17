@@ -1388,12 +1388,13 @@
   <!-- ACCUEIL -->
   <section class="view on" id="home">
     <!-- 🎄 Bandeau de Noël (visible uniquement le 25 décembre, via body.xmas) -->
-    <div class="xmas-banner" id="xmasBanner" role="note">
+    <div class="xmas-banner" id="xmasBanner" role="button" tabindex="0" style="cursor:pointer">
       <span class="xb-chip" data-ic="tree"></span>
       <span class="xb-txt">
-        <span class="xb-title">Joyeux Noël, manager ! 🎄</span>
-        <span class="xb-sub">Toute l'équipe Ultimate Squad te souhaite de belles fêtes. Un cadeau t'attend aujourd'hui 🎁</span>
+        <span class="xb-title" id="xmasTitle">Joyeux Noël ! 🎄</span>
+        <span class="xb-sub">Toute l'équipe Ultimate Squad te souhaite de belles fêtes. Ouvre ton cadeau 🎁</span>
       </span>
+      <span class="xb-go" data-ic="gift" style="margin-left:auto;flex:none;color:#ffd76a"></span>
     </div>
     <!-- Compte à rebours vers la reprise (intersaison) -->
     <div id="resumeCountdown" style="display:none"></div>
@@ -14451,6 +14452,7 @@ async function renderVmatch(){
   try { updateWheelBadge(); } catch(e){}
   try { updateBetBadge(); } catch(e){}
   try { updateSantaMenu(); } catch(e){}
+  try { updateXmasBanner(); } catch(e){}
   try { renderSeriesPanel(opponents, winOpen); } catch(e){}
   try { renderTourneyPanel(winOpen); } catch(e){}
   try { renderAmbushPanel(winOpen); } catch(e){}
@@ -19076,6 +19078,24 @@ function initXmas(){
   const stop =()=>{ if(SNOW_RAF){ cancelAnimationFrame(SNOW_RAF); SNOW_RAF=null; } };
   document.addEventListener('visibilitychange', ()=>{ document.hidden ? stop() : (last=performance.now(), start()); });
   start();
+}
+// Personnalise le bandeau de Noël (pseudo du manager) + clic → Secret Santa.
+// Appelé depuis renderHome, une fois ME chargé.
+let XMAS_BANNER_WIRED = false;
+function updateXmasBanner(){
+  if(!document.body.classList.contains('xmas')) return;
+  const title = $('xmasTitle');
+  if(title){
+    const pseudo = (ME && (ME.team_name || ME.display_name)) ? vmEsc(ME.team_name || ME.display_name) : '';
+    title.innerHTML = pseudo ? `Joyeux Noël, ${pseudo} ! 🎄` : 'Joyeux Noël ! 🎄';
+  }
+  const banner = $('xmasBanner');
+  if(banner && !XMAS_BANNER_WIRED){
+    XMAS_BANNER_WIRED = true;
+    const open = ()=>{ try { goView('santa'); } catch(e){} };
+    banner.addEventListener('click', open);
+    banner.addEventListener('keydown', (e)=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); open(); } });
+  }
 }
 
 async function init(){
