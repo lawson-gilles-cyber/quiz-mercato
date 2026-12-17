@@ -10225,15 +10225,16 @@ async function renderSanta(){
 // ======================================================================
 // Mode APERÇU (?scratch=1) : simule l'ouverture et le grattage SANS créditer,
 // pour prévisualiser l'expérience avant le 1er janvier. Rien n'est écrit en base.
+let SCRATCH_CARDS = [];   // état local des grattages (le module api est scellé, on n'y écrit pas)
 function scratchDemoOn(){ try { return new URLSearchParams(location.search).get('scratch')==='1'; } catch(e){ return false; } }
 function scratchDemoState(){
-  const used = (api._scratchCards||[]).length;
+  const used = (SCRATCH_CARDS||[]).length;
   return { open:true, eligible:true, max:3, used, left:Math.max(0,3-used),
-           total_won:(api._scratchCards||[]).reduce((a,c)=>a+(c.amount||0),0),
-           jackpot:2027, cards:(api._scratchCards||[]).slice(), __demo:true };
+           total_won:(SCRATCH_CARDS||[]).reduce((a,c)=>a+(c.amount||0),0),
+           jackpot:2027, cards:(SCRATCH_CARDS||[]).slice(), __demo:true };
 }
 function scratchDemoPlay(){
-  const used = (api._scratchCards||[]).length;
+  const used = (SCRATCH_CARDS||[]).length;
   const idx = used+1;
   let amount, jack=false;
   if(Math.random()<0.03){ amount=2027; jack=true; } else { amount=10*(5+Math.floor(Math.random()*46)); }
@@ -10244,7 +10245,7 @@ async function renderScratch(){
   const box = $('scratch'); if(!box) return;
   if(!ME){ box.innerHTML='<div class="empty">Connecte-toi pour gratter ta carte du Nouvel An.</div>'; return; }
   let st;
-  if(scratchDemoOn()){ if(!Array.isArray(api._scratchCards)) api._scratchCards=[]; st = scratchDemoState(); }
+  if(scratchDemoOn()){ if(!Array.isArray(SCRATCH_CARDS)) SCRATCH_CARDS=[]; st = scratchDemoState(); }
   else { try { st = await api.scratchState(); } catch(e){ st=null; } }
   if(!st || st.error){ box.innerHTML='<div class="empty">Carte à gratter indisponible pour le moment.</div>'; return; }
 
@@ -10281,7 +10282,7 @@ async function renderScratch(){
     <div id="scratchHistory" style="margin-top:18px;max-width:360px"></div>`;
 
   const histHtml = ()=>{
-    const cards = (api._scratchCards || prevCards);
+    const cards = (SCRATCH_CARDS || prevCards);
     if(!cards.length) return '';
     return `<div class="home-card"><div class="home-card__head"><span class="ic-chip gold">${ic('ticket',18)}</span><div class="home-card__title">Mes grattages<small>${cards.length}/3 · total ${cards.reduce((a,c)=>a+(c.amount||0),0)} K</small></div></div>
       ${cards.map(c=>`<div style="display:flex;align-items:center;gap:8px;padding:5px 0;font-size:.86rem">
@@ -10289,17 +10290,17 @@ async function renderScratch(){
         <span>Carte ${c.idx} : <b style="color:${c.is_jackpot?'var(--transfer)':'var(--chalk)'};font-family:'Space Mono'">${c.amount} K</b>${c.is_jackpot?' <span style="color:var(--transfer);font-weight:800">JACKPOT !</span>':''}</span></div>`).join('')}
     </div>`;
   };
-  api._scratchCards = prevCards.slice();
+  SCRATCH_CARDS = prevCards.slice();
   $('scratchHistory').innerHTML = histHtml();
 
   // Dessine une nouvelle carte grattable si il reste des grattages
   const mountCard = ()=>{
     const area = $('scratchArea'); if(!area) return;
-    if((api._scratchCards.length) >= 3){
+    if((SCRATCH_CARDS.length) >= 3){
       area.innerHTML = `<div class="home-card" style="text-align:center;padding:24px"><div style="font-size:1.6rem">${ic('check',32)}</div><p style="color:var(--muted);margin-top:6px">Tu as utilisé tes 3 grattages. À l'année prochaine 🎄</p></div>`;
       return;
     }
-    const cardIdx = api._scratchCards.length + 1;
+    const cardIdx = SCRATCH_CARDS.length + 1;
     area.innerHTML = `
       <div style="position:relative;width:100%;aspect-ratio:16/10;border-radius:18px;overflow:hidden;border:1px solid rgba(245,197,66,.4);box-shadow:0 12px 30px -16px rgba(245,197,66,.5)">
         <div id="scReveal" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:linear-gradient(135deg,#1b212c,#232a37);text-align:center;padding:10px">
@@ -10370,8 +10371,8 @@ async function initScratchCanvas(cardIdx){
     // Historique + enchaîne la carte suivante
     if(won && !won.__demo){ try { if(typeof refreshKoraWallet==='function') refreshKoraWallet(); } catch(e){} }
     setTimeout(()=>{
-      if(won){ api._scratchCards.push({ idx: won.idx, amount: won.amount, is_jackpot: won.is_jackpot }); }
-      const h=$('scratchHistory'); if(h){ const cards=api._scratchCards; h.innerHTML = cards.length?`<div class="home-card"><div class="home-card__head"><span class="ic-chip gold">${ic('ticket',18)}</span><div class="home-card__title">Mes grattages<small>${cards.length}/3 · total ${cards.reduce((a,c)=>a+(c.amount||0),0)} K</small></div></div>${cards.map(c=>`<div style="display:flex;align-items:center;gap:8px;padding:5px 0;font-size:.86rem"><span style="color:${c.is_jackpot?'var(--transfer)':'var(--muted)'}">${ic(c.is_jackpot?'trophy':'coins',16)}</span><span>Carte ${c.idx} : <b style="color:${c.is_jackpot?'var(--transfer)':'var(--chalk)'};font-family:'Space Mono'">${c.amount} K</b>${c.is_jackpot?' <span style="color:var(--transfer);font-weight:800">JACKPOT !</span>':''}</span></div>`).join('')}</div>`:''; }
+      if(won){ SCRATCH_CARDS.push({ idx: won.idx, amount: won.amount, is_jackpot: won.is_jackpot }); }
+      const h=$('scratchHistory'); if(h){ const cards=SCRATCH_CARDS; h.innerHTML = cards.length?`<div class="home-card"><div class="home-card__head"><span class="ic-chip gold">${ic('ticket',18)}</span><div class="home-card__title">Mes grattages<small>${cards.length}/3 · total ${cards.reduce((a,c)=>a+(c.amount||0),0)} K</small></div></div>${cards.map(c=>`<div style="display:flex;align-items:center;gap:8px;padding:5px 0;font-size:.86rem"><span style="color:${c.is_jackpot?'var(--transfer)':'var(--muted)'}">${ic(c.is_jackpot?'trophy':'coins',16)}</span><span>Carte ${c.idx} : <b style="color:${c.is_jackpot?'var(--transfer)':'var(--chalk)'};font-family:'Space Mono'">${c.amount} K</b>${c.is_jackpot?' <span style="color:var(--transfer);font-weight:800">JACKPOT !</span>':''}</span></div>`).join('')}</div>`:''; }
       renderScratch();   // remonte la prochaine carte (ou l'écran "fini")
     }, won && won.is_jackpot ? 2200 : 1400);
   };
@@ -19293,7 +19294,7 @@ async function renderHomeScratch(){
   const host = $('homeScratch'); if(!host) return;
   if(!ME){ host.style.display='none'; return; }
   let st=null;
-  if(scratchDemoOn()){ if(!Array.isArray(api._scratchCards)) api._scratchCards=[]; st = scratchDemoState(); }
+  if(scratchDemoOn()){ if(!Array.isArray(SCRATCH_CARDS)) SCRATCH_CARDS=[]; st = scratchDemoState(); }
   else { try { st = await api.scratchState(); } catch(e){ st=null; } }
   if(!st || st.error || !st.open || !st.eligible){ host.style.display='none'; host.innerHTML=''; return; }
   const left = st.left|0;
