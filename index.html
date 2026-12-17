@@ -14122,7 +14122,7 @@ async function renderVmatch(){
       </button>`;
     html += `<div style="display:flex;gap:7px;margin-bottom:5px;flex-wrap:wrap">
       ${cell('defi',ic('ticket',20), remaining>0?remaining:ic('check',18), remaining>0?'défis du jour':'reviennent demain', '', '#4ade80', remaining<=0)}
-      ${primeActive ? cell('prime',ic('swords',20), primeLeft>0?primeLeft:ic('check',18), primeLeft>0?'prime (Chauvitaka)':'chasse finie', primeCd, 'var(--transfer)', primeLeft<=0) : ''}
+      ${primeActive ? cell('prime',ic('swords',20), primeLeft>0?primeLeft:ic('check',18), primeLeft>0?('prime sur '+vmEsc(VM_BOUNTY.target_name||'la cible')):'chasse finie', primeCd, 'var(--transfer)', primeLeft<=0) : ''}
       ${ligueIn ? cell('ligue',ic('trophy',20), liguePend>0?liguePend:ic('check',18), liguePend>0?'matchs de Ligue':'tout joué', ligueCd, 'var(--live,#e0574a)', liguePend<=0) : ''}
     </div>
     <div style="font-size:.62rem;color:var(--muted);margin:0 0 11px;text-align:center">Touche un compteur pour y aller · <button id="vmHelpCompet" style="background:none;border:none;color:var(--transfer);text-decoration:underline;cursor:pointer;font-size:.62rem;padding:0">❔ c'est quoi ?</button></div>
