@@ -10322,24 +10322,32 @@ async function initScratchCanvas(cardIdx){
   const cv = $('scCanvas'); if(!cv) return;
   const wrap = cv.parentElement;
   const dpr = Math.min(window.devicePixelRatio||1, 2);
-  let played = false, revealed = false, won = null;
-  const sizeCanvas = ()=>{
-    const r = wrap.getBoundingClientRect();
-    cv.width = Math.max(1, r.width*dpr); cv.height = Math.max(1, r.height*dpr);
-  };
-  sizeCanvas();
+  let played = false, revealed = false, won = null, covered = false;
   const ctx = cv.getContext('2d');
   // Voile doré "à gratter"
   const paintCover = ()=>{
+    const r = wrap.getBoundingClientRect();
+    if(r.width < 4 || r.height < 4) return false;   // pas encore de layout : on réessaiera
+    cv.width = Math.max(1, Math.round(r.width*dpr)); cv.height = Math.max(1, Math.round(r.height*dpr));
     const g = ctx.createLinearGradient(0,0,cv.width,cv.height);
     g.addColorStop(0,'#caa23a'); g.addColorStop(.5,'#f5c542'); g.addColorStop(1,'#b8882b');
     ctx.globalCompositeOperation='source-over';
     ctx.fillStyle=g; ctx.fillRect(0,0,cv.width,cv.height);
-    ctx.fillStyle='rgba(0,0,0,.18)';
-    ctx.font = `${22*dpr}px Archivo, sans-serif`; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillStyle='rgba(0,0,0,.20)';
+    ctx.font = `700 ${20*dpr}px Archivo, system-ui, sans-serif`; ctx.textAlign='center'; ctx.textBaseline='middle';
     ctx.fillText('✦ GRATTE ICI ✦', cv.width/2, cv.height/2);
+    covered = true; return true;
   };
-  paintCover();
+  // Attend que le wrapper ait une taille réelle avant de peindre le voile (aspect-ratio
+  // + insertion DOM peuvent renvoyer 0 au premier frame). Jusqu'à ~1s de tentatives.
+  let tries = 0;
+  const ensureCover = ()=>{
+    if(covered || revealed) return;
+    if(paintCover()) return;
+    if(++tries < 40) requestAnimationFrame(ensureCover);
+  };
+  requestAnimationFrame(ensureCover);
+  window.addEventListener('resize', ()=>{ if(!revealed){ covered=false; paintCover(); } }, { once:false });
 
   const pos = (e)=>{
     const r = cv.getBoundingClientRect();
@@ -10393,7 +10401,7 @@ async function initScratchCanvas(cardIdx){
     const amt = $('scAmount'); if(amt) amt.textContent = (r.amount||0) + ' K';
   };
 
-  const onDown = async (e)=>{ e.preventDefault(); drawing=true; await ensurePlayed(); if(!revealed) scratch(pos(e)); };
+  const onDown = async (e)=>{ e.preventDefault(); if(!covered) paintCover(); drawing=true; await ensurePlayed(); if(!revealed) scratch(pos(e)); };
   const onMove = (e)=>{ if(!drawing||revealed) return; e.preventDefault(); scratch(pos(e)); checkReveal(); };
   const onUp   = ()=>{ drawing=false; if(!revealed) checkReveal(); };
 
