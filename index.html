@@ -1396,6 +1396,8 @@
       </span>
       <span class="xb-go" data-ic="gift" style="margin-left:auto;flex:none;color:#ffd76a"></span>
     </div>
+    <!-- 🎟️ Encart carte à gratter du Nouvel An (1er janvier) -->
+    <div id="homeScratch" style="display:none;margin:0 0 16px"></div>
     <!-- Compte à rebours vers la reprise (intersaison) -->
     <div id="resumeCountdown" style="display:none"></div>
     <div class="hero">
@@ -1971,6 +1973,8 @@
 
   <!-- SECRET SANTA (24-25 décembre) -->
   <section class="view" id="santa"></section>
+  <!-- 🎟️ CARTE À GRATTER — Nouvel An (1er janvier) — db/460 -->
+  <section class="view" id="scratch"></section>
 
   <!-- PARIS FOOTBALL EN KORAS -->
   <section class="view" id="paris">
@@ -2988,7 +2992,7 @@ let ME = null;         // manager connecté (ou null)
 let PLAYERS = [];      // cache des joueurs
 
 // ---------- Navigation (centralisée : nav haut, menu Plus, barre du bas) ----------
-const SECONDARY_VIEWS = ['league','bonus','penalty','rank','feed','chat','messages','managers','pronos','achievements','mystats','scouts','alerts','gazette','polls','calendar','draft','rules','faq','records','palmares','galerie','vmatch','tactics','vtournament','paris','santa','releve'];
+const SECONDARY_VIEWS = ['league','bonus','penalty','rank','feed','chat','messages','managers','pronos','achievements','mystats','scouts','alerts','gazette','polls','calendar','draft','rules','faq','records','palmares','galerie','vmatch','tactics','vtournament','paris','santa','scratch','releve'];
 let CURRENT_VIEW = 'home';
 // --- Analytics : identifiant de session + traçage des vues ---
 let ANALYTICS_SESSION = null;
@@ -3037,7 +3041,7 @@ function goView(v){
              rank:renderRank, feed:renderFeed, home:renderHome, lineup:renderLineup, auctions:renderAuctions,
              rules:renderLiveRules, chat:renderChat, messages:renderMessages, managers:renderManagers, pronos:renderPronos, calendar:renderCalendar, achievements:renderAchievements, gazette:renderGazette, polls:renderPolls, mystats:renderMyStats, draft:renderDraft, faq:renderFaq, records:renderRecords, alerts:renderAlerts, scouts:renderScouts, palmares:renderPalmares, galerie:renderGalerie, vmatch:renderVmatch, tactics:renderTactics, vtournament:renderVtournament,
              league:()=>{ renderLeagueBanner(); fillCompteursBox('leagueCompteursBox'); },
-             wheel:renderWheel, vmhistory:renderVmHistory, paris:renderParis, santa:renderSanta, releve:renderReleve};
+             wheel:renderWheel, vmhistory:renderVmHistory, paris:renderParis, santa:renderSanta, scratch:renderScratch, releve:renderReleve};
   if(R[v]) R[v]();
   if(v!=='paris'){ const bs=$('betSlip'); if(bs) bs.style.display='none'; }  // masque le panier hors de Paris
   if(v==='auctions' && typeof clearAuctionPulse==='function') clearAuctionPulse();
@@ -10210,6 +10214,167 @@ async function renderSanta(){
   };
 }
 
+// ======================================================================
+//  🎟️ CARTE À GRATTER — Nouvel An (1er janvier 2027) — db/460
+// ======================================================================
+async function renderScratch(){
+  const box = $('scratch'); if(!box) return;
+  if(!ME){ box.innerHTML='<div class="empty">Connecte-toi pour gratter ta carte du Nouvel An.</div>'; return; }
+  let st; try { st = await api.scratchState(); } catch(e){ st=null; }
+  if(!st || st.error){ box.innerHTML='<div class="empty">Carte à gratter indisponible pour le moment.</div>'; return; }
+
+  const head = `<div class="eyebrow">Édition du Nouvel An</div>
+    <h1>🎟️ Carte à <em>gratter</em> 2027</h1>`;
+
+  // Fermé (pas le bon jour)
+  if(!st.open){
+    box.innerHTML = head + `
+      <div class="home-card" style="text-align:center;padding:30px 20px;max-width:460px;margin-top:10px">
+        <div style="font-size:2.4rem;margin-bottom:6px">${ic('gift',40)}</div>
+        <p style="color:var(--muted);max-width:420px;margin:0 auto">La carte à gratter du Nouvel An s'ouvre le <b>1er janvier 2027</b>. Reviens ce jour-là tenter ta chance : jusqu'à <b style="color:var(--transfer)">2027 Koras</b> à gagner, et <b>3 grattages</b> par manager !</p>
+      </div>`;
+    return;
+  }
+
+  // Ouvert mais pas éligible
+  if(!st.eligible){
+    box.innerHTML = head + `
+      <div class="home-card" style="text-align:center;padding:30px 20px;max-width:460px;margin-top:10px">
+        <div style="font-size:2.2rem;margin-bottom:6px">${ic('clock',36)}</div>
+        <p style="color:var(--muted);max-width:420px;margin:0 auto">La carte à gratter est réservée aux managers <b>actifs récents</b> (connectés dans les 7 derniers jours). Connecte-toi régulièrement pour en profiter l'an prochain !</p>
+      </div>`;
+    return;
+  }
+
+  const left = st.left|0, used = st.used|0, total = st.total_won|0;
+  const prevCards = Array.isArray(st.cards) ? st.cards : [];
+
+  box.innerHTML = head + `
+    <p style="color:var(--muted);max-width:520px;margin-bottom:14px">Gratte pour révéler ton gain ! Chaque carte offre un montant aléatoire — et avec un peu de chance, le <b style="color:var(--transfer)">jackpot de 2027 Koras</b> 🎉. Il te reste <b style="color:var(--transfer)">${left}</b> grattage${left>1?'s':''} sur 3.</p>
+    <div id="scratchArea" style="max-width:360px"></div>
+    <div id="scratchHistory" style="margin-top:18px;max-width:360px"></div>`;
+
+  const histHtml = ()=>{
+    const cards = (api._scratchCards || prevCards);
+    if(!cards.length) return '';
+    return `<div class="home-card"><div class="home-card__head"><span class="ic-chip gold">${ic('ticket',18)}</span><div class="home-card__title">Mes grattages<small>${cards.length}/3 · total ${cards.reduce((a,c)=>a+(c.amount||0),0)} K</small></div></div>
+      ${cards.map(c=>`<div style="display:flex;align-items:center;gap:8px;padding:5px 0;font-size:.86rem">
+        <span style="color:${c.is_jackpot?'var(--transfer)':'var(--muted)'}">${ic(c.is_jackpot?'trophy':'coins',16)}</span>
+        <span>Carte ${c.idx} : <b style="color:${c.is_jackpot?'var(--transfer)':'var(--chalk)'};font-family:'Space Mono'">${c.amount} K</b>${c.is_jackpot?' <span style="color:var(--transfer);font-weight:800">JACKPOT !</span>':''}</span></div>`).join('')}
+    </div>`;
+  };
+  api._scratchCards = prevCards.slice();
+  $('scratchHistory').innerHTML = histHtml();
+
+  // Dessine une nouvelle carte grattable si il reste des grattages
+  const mountCard = ()=>{
+    const area = $('scratchArea'); if(!area) return;
+    if((api._scratchCards.length) >= 3){
+      area.innerHTML = `<div class="home-card" style="text-align:center;padding:24px"><div style="font-size:1.6rem">${ic('check',32)}</div><p style="color:var(--muted);margin-top:6px">Tu as utilisé tes 3 grattages. À l'année prochaine 🎄</p></div>`;
+      return;
+    }
+    const cardIdx = api._scratchCards.length + 1;
+    area.innerHTML = `
+      <div style="position:relative;width:100%;aspect-ratio:16/10;border-radius:18px;overflow:hidden;border:1px solid rgba(245,197,66,.4);box-shadow:0 12px 30px -16px rgba(245,197,66,.5)">
+        <div id="scReveal" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:linear-gradient(135deg,#1b212c,#232a37);text-align:center;padding:10px">
+          <div style="font-size:.7rem;text-transform:uppercase;letter-spacing:2px;color:var(--muted)">Carte ${cardIdx}/3</div>
+          <div id="scAmount" style="font-size:2rem;font-weight:900;font-family:'Space Mono';color:var(--transfer)">…</div>
+          <div id="scLabel" style="font-size:.8rem;color:var(--muted)">Gratte pour révéler</div>
+        </div>
+        <canvas id="scCanvas" style="position:absolute;inset:0;width:100%;height:100%;cursor:pointer;touch-action:none"></canvas>
+      </div>
+      <div style="font-size:.72rem;color:var(--muted);margin-top:8px;text-align:center">Passe le doigt sur la carte dorée pour gratter ✨</div>`;
+    initScratchCanvas(cardIdx);
+  };
+  mountCard();
+}
+
+// Gère un canvas grattable : gratte le voile doré, révèle le gain au seuil.
+let SCRATCH_BUSY = false;
+async function initScratchCanvas(cardIdx){
+  const cv = $('scCanvas'); if(!cv) return;
+  const wrap = cv.parentElement;
+  const dpr = Math.min(window.devicePixelRatio||1, 2);
+  let played = false, revealed = false, won = null;
+  const sizeCanvas = ()=>{
+    const r = wrap.getBoundingClientRect();
+    cv.width = Math.max(1, r.width*dpr); cv.height = Math.max(1, r.height*dpr);
+  };
+  sizeCanvas();
+  const ctx = cv.getContext('2d');
+  // Voile doré "à gratter"
+  const paintCover = ()=>{
+    const g = ctx.createLinearGradient(0,0,cv.width,cv.height);
+    g.addColorStop(0,'#caa23a'); g.addColorStop(.5,'#f5c542'); g.addColorStop(1,'#b8882b');
+    ctx.globalCompositeOperation='source-over';
+    ctx.fillStyle=g; ctx.fillRect(0,0,cv.width,cv.height);
+    ctx.fillStyle='rgba(0,0,0,.18)';
+    ctx.font = `${22*dpr}px Archivo, sans-serif`; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText('✦ GRATTE ICI ✦', cv.width/2, cv.height/2);
+  };
+  paintCover();
+
+  const pos = (e)=>{
+    const r = cv.getBoundingClientRect();
+    const t = e.touches ? e.touches[0] : e;
+    return { x:(t.clientX-r.left)*dpr, y:(t.clientY-r.top)*dpr };
+  };
+  let drawing = false;
+  const scratch = (p)=>{
+    ctx.globalCompositeOperation='destination-out';
+    ctx.beginPath(); ctx.arc(p.x, p.y, 20*dpr, 0, Math.PI*2); ctx.fill();
+  };
+  // Mesure le % gratté et révèle au-delà de 55%
+  const checkReveal = ()=>{
+    if(revealed) return;
+    try{
+      const img = ctx.getImageData(0,0,cv.width,cv.height).data;
+      let clear=0; const step=16*4; // échantillonnage
+      for(let i=3;i<img.length;i+=step){ if(img[i]===0) clear++; }
+      const ratio = clear / (img.length/step);
+      if(ratio > 0.55){ doReveal(true); }
+    }catch(e){}
+  };
+  const doReveal = (clearAll)=>{
+    if(revealed) return; revealed = true;
+    if(clearAll){ ctx.globalCompositeOperation='destination-out'; ctx.fillRect(0,0,cv.width,cv.height); }
+    const lbl = $('scLabel');
+    if(won && won.is_jackpot){ if(lbl){ lbl.innerHTML='<b style="color:var(--transfer)">🎉 JACKPOT 2027 !</b>'; } }
+    else if(won){ if(lbl){ lbl.textContent = 'Bravo ! Crédité sur ton solde 🪙'; } }
+    // Historique + enchaîne la carte suivante
+    try { if(typeof refreshKoraWallet==='function') refreshKoraWallet(); } catch(e){}
+    setTimeout(()=>{
+      if(won){ api._scratchCards.push({ idx: won.idx, amount: won.amount, is_jackpot: won.is_jackpot }); }
+      const h=$('scratchHistory'); if(h){ const cards=api._scratchCards; h.innerHTML = cards.length?`<div class="home-card"><div class="home-card__head"><span class="ic-chip gold">${ic('ticket',18)}</span><div class="home-card__title">Mes grattages<small>${cards.length}/3 · total ${cards.reduce((a,c)=>a+(c.amount||0),0)} K</small></div></div>${cards.map(c=>`<div style="display:flex;align-items:center;gap:8px;padding:5px 0;font-size:.86rem"><span style="color:${c.is_jackpot?'var(--transfer)':'var(--muted)'}">${ic(c.is_jackpot?'trophy':'coins',16)}</span><span>Carte ${c.idx} : <b style="color:${c.is_jackpot?'var(--transfer)':'var(--chalk)'};font-family:'Space Mono'">${c.amount} K</b>${c.is_jackpot?' <span style="color:var(--transfer);font-weight:800">JACKPOT !</span>':''}</span></div>`).join('')}</div>`:''; }
+      renderScratch();   // remonte la prochaine carte (ou l'écran "fini")
+    }, won && won.is_jackpot ? 2200 : 1400);
+  };
+
+  // Au 1er contact : on joue côté serveur (le gain est fixé AVANT d'être révélé)
+  const ensurePlayed = async ()=>{
+    if(played || SCRATCH_BUSY) return;
+    played = true; SCRATCH_BUSY = true;
+    const r = await api.scratchPlay();
+    SCRATCH_BUSY = false;
+    if(!r || r.error || r.__error){
+      const msg = (r && (r.message || r.error || r.__error)) || 'Grattage impossible.';
+      toast(msg, 'err', 4000);
+      // restaure le voile : impossible de jouer
+      revealed = true; return;
+    }
+    won = r;
+    const amt = $('scAmount'); if(amt) amt.textContent = (r.amount||0) + ' K';
+  };
+
+  const onDown = async (e)=>{ e.preventDefault(); drawing=true; await ensurePlayed(); if(!revealed) scratch(pos(e)); };
+  const onMove = (e)=>{ if(!drawing||revealed) return; e.preventDefault(); scratch(pos(e)); checkReveal(); };
+  const onUp   = ()=>{ drawing=false; if(!revealed) checkReveal(); };
+
+  cv.addEventListener('mousedown', onDown); cv.addEventListener('mousemove', onMove);
+  window.addEventListener('mouseup', onUp);
+  cv.addEventListener('touchstart', onDown, {passive:false}); cv.addEventListener('touchmove', onMove, {passive:false});
+  cv.addEventListener('touchend', onUp);
+}
 
 async function renderParis(){
   const body = $('parisBody'); if(!body) return;
@@ -14453,6 +14618,7 @@ async function renderVmatch(){
   try { updateBetBadge(); } catch(e){}
   try { updateSantaMenu(); } catch(e){}
   try { updateXmasBanner(); } catch(e){}
+  try { renderHomeScratch(); } catch(e){}
   try { renderSeriesPanel(opponents, winOpen); } catch(e){}
   try { renderTourneyPanel(winOpen); } catch(e){}
   try { renderAmbushPanel(winOpen); } catch(e){}
@@ -19096,6 +19262,29 @@ function updateXmasBanner(){
     banner.addEventListener('click', open);
     banner.addEventListener('keydown', (e)=>{ if(e.key==='Enter' || e.key===' '){ e.preventDefault(); open(); } });
   }
+}
+
+// 🎟️ Encart d'accueil « carte à gratter » — visible le 1er janvier si des grattages restent.
+async function renderHomeScratch(){
+  const host = $('homeScratch'); if(!host) return;
+  if(!ME){ host.style.display='none'; return; }
+  let st=null; try { st = await api.scratchState(); } catch(e){ st=null; }
+  if(!st || st.error || !st.open || !st.eligible){ host.style.display='none'; host.innerHTML=''; return; }
+  const left = st.left|0;
+  if(left<=0){ host.style.display='none'; host.innerHTML=''; return; }  // tout gratté
+  host.style.display='';
+  host.innerHTML = `<div class="xmas-banner" id="scratchCta" role="button" tabindex="0" style="display:flex;cursor:pointer">
+      <span class="xb-chip" data-ic="ticket"></span>
+      <span class="xb-txt">
+        <span class="xb-title">Bonne année ! 🎉 Ta carte à gratter t'attend</span>
+        <span class="xb-sub">${left} grattage${left>1?'s':''} restant${left>1?'s':''} · jusqu'à <b style="color:var(--transfer)">2027 Koras</b> à gagner</span>
+      </span>
+      <span class="xb-go" data-ic="gift" style="margin-left:auto;flex:none;color:#ffd76a"></span>
+    </div>`;
+  const cta = $('scratchCta');
+  const open = ()=>{ try { goView('scratch'); } catch(e){} };
+  cta.addEventListener('click', open);
+  cta.addEventListener('keydown', (e)=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); open(); } });
 }
 
 async function init(){

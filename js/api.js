@@ -3669,3 +3669,15 @@ export async function bountyPalmares(limit = 30) {
   if (error) { console.error('qm_bounty_palmares:', error.message); return []; }
   return data ?? [];
 }
+
+// ---- 🎟️ Carte à gratter du Nouvel An (db/460) ----
+export async function scratchState() {
+  const { data, error } = await sb.rpc('qm_scratch_state');
+  if (error) { console.error('qm_scratch_state:', error.message); return null; }
+  return data ?? null;
+}
+export async function scratchPlay() {
+  const { data, error } = await sb.rpc('qm_scratch_play');
+  if (error) { console.error('qm_scratch_play:', error.message); return { error: error.message }; }
+  return data ?? null;
+}
