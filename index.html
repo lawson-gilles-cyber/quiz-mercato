@@ -9644,30 +9644,56 @@ async function renderHome(){
   try { await renderHomeHighlights(); } catch(e){ const b=$('homeHighlights'); if(b) b.style.display='none'; }
 }
 
-// Temps forts du jour : faits marquants des dernières 24h (db/439).
+// Temps forts du jour : faits marquants des dernières 24h, en rotation (db/459).
+let HL_TIMER = null;
+function hlLineFromItem(it){
+  // Construit une ligne d'affichage à partir d'un fait du feed (ou de l'ancien format).
+  const amtFmt = a => (a>=1000000) ? (a/1000000).toFixed(1)+' M€' : (a||0).toLocaleString('fr-FR')+' €';
+  switch(it.kind){
+    case 'score':  return `<span style="color:var(--muted)">${ic('soccer',16)}</span><span>Plus gros score : <b>${vmEsc(it.winner)}</b> <b style="color:var(--transfer);font-family:'Space Mono'">${it.gf}–${it.ga}</b> <span style="color:var(--muted)">${vmEsc(it.loser)}</span></span>`;
+    case 'deal':   return `<span style="color:var(--muted)">${ic('coins',16)}</span><span>Plus gros transfert : <b>${vmEsc(it.player)}</b> → ${vmEsc(it.buyer)} <span style="color:var(--transfer)">${amtFmt(it.amount)}</span></span>`;
+    case 'winner': return `<span style="color:var(--muted)">${ic('trophy',16)}</span><span>En feu : <b>${vmEsc(it.name)}</b> <span style="color:var(--muted)">— ${it.wins} victoires sur 24 h</span></span>`;
+    case 'active': return `<span style="color:var(--muted)">${ic('swords',16)}</span><span>Le plus actif : <b>${vmEsc(it.name)}</b> <span style="color:var(--muted)">— ${it.played} matchs joués</span></span>`;
+    case 'count':  return `<span style="color:var(--muted)">${ic('soccer',16)}</span><span><b style="color:var(--transfer)">${it.n}</b> match${it.n>1?'s':''} joué${it.n>1?'s':''} aujourd'hui</span>`;
+    default: return '';
+  }
+}
 async function renderHomeHighlights(){
   const host = $('homeHighlights'); if(!host) return;
+  if(HL_TIMER){ clearInterval(HL_TIMER); HL_TIMER=null; }
   if(!ME){ host.style.display='none'; return; }
   let h=null; try { h = await api.dailyHighlights(); } catch(e){ h=null; }
-  if(!h || h.__error || (!h.big_vm && !h.big_deal)){ host.style.display='none'; host.innerHTML=''; return; }
-  const items = [];
-  if(h.big_vm){
-    items.push(`<div style="display:flex;align-items:center;gap:8px;font-size:.84rem;padding:5px 0">
-      <span style="color:var(--muted)">${ic('soccer',16)}</span><span>Plus gros score : <b>${vmEsc(h.big_vm.winner)}</b> <b style="color:var(--transfer);font-family:'Space Mono'">${h.big_vm.gf}–${h.big_vm.ga}</b> <span style="color:var(--muted)">${vmEsc(h.big_vm.loser)}</span></span></div>`);
+  if(!h || h.__error){ host.style.display='none'; host.innerHTML=''; return; }
+  // Nouveau format : feed[] ; sinon on reconstruit depuis big_vm / big_deal.
+  let feed = Array.isArray(h.feed) ? h.feed.slice() : [];
+  if(!feed.length){
+    if(h.big_vm)   feed.push(Object.assign({kind:'score'}, h.big_vm));
+    if(h.big_deal) feed.push(Object.assign({kind:'deal'},  h.big_deal));
   }
-  if(h.big_deal){
-    const amt = (h.big_deal.amount>=1000000) ? (h.big_deal.amount/1000000).toFixed(1)+' M€' : (h.big_deal.amount||0).toLocaleString('fr-FR')+' €';
-    items.push(`<div style="display:flex;align-items:center;gap:8px;font-size:.84rem;padding:5px 0">
-      <span style="color:var(--muted)">${ic('coins',16)}</span><span>Plus gros transfert : <b>${vmEsc(h.big_deal.player)}</b> → ${vmEsc(h.big_deal.buyer)} <span style="color:var(--transfer)">${amt}</span></span></div>`);
-  }
+  const items = feed.map(hlLineFromItem).filter(Boolean);
+  if(!items.length){ host.style.display='none'; host.innerHTML=''; return; }
   host.style.display='';
+  const single = items.length<=1;
   host.innerHTML = `<div class="home-card accent-gold">
     <div class="home-card__head">
       <span class="ic-chip gold">${ic('zap',19)}</span>
       <div class="home-card__title">Temps forts du jour</div>
+      ${single?'':`<span id="hlDots" style="margin-left:auto;display:flex;gap:5px"></span>`}
     </div>
-    ${items.join('')}
+    <div id="hlLine" style="display:flex;align-items:center;gap:8px;font-size:.84rem;padding:5px 0;min-height:1.4em;transition:opacity .25s">${items[0]}</div>
   </div>`;
+  if(single) return;
+  // Rotation douce entre les faits + pastilles de progression.
+  let idx = 0;
+  const line = $('hlLine'), dots = $('hlDots');
+  const paint = ()=>{ if(dots) dots.innerHTML = items.map((_,i)=>`<i style="width:6px;height:6px;border-radius:50%;background:${i===idx?'var(--transfer)':'var(--line)'};display:inline-block"></i>`).join(''); };
+  paint();
+  HL_TIMER = setInterval(()=>{
+    if(!document.body.contains(line)){ clearInterval(HL_TIMER); HL_TIMER=null; return; }
+    idx = (idx+1) % items.length;
+    line.style.opacity = '0';
+    setTimeout(()=>{ line.innerHTML = items[idx]; line.style.opacity='1'; paint(); }, 250);
+  }, 5000);
 }
 
 // Série de connexion : compteur « 🔥 X jours » + bonus Koras aux paliers (db/438).
