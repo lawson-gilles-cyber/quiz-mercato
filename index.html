@@ -10276,10 +10276,25 @@ async function renderScratch(){
   const left = st.left|0, used = st.used|0, total = st.total_won|0;
   const prevCards = Array.isArray(st.cards) ? st.cards : [];
 
+  // Pastilles de progression (3 cartes) : grattée = pleine, en cours = dorée, à venir = vide
+  const dotsHtml = (activeIdx)=>{
+    const done = SCRATCH_CARDS.length;
+    return `<div style="display:flex;gap:9px;align-items:center;margin-bottom:14px">${[1,2,3].map(n=>{
+      const isDone = n<=done, isActive = (n===activeIdx && !isDone);
+      const bg = isDone ? 'var(--transfer)' : (isActive ? 'rgba(245,197,66,.25)' : 'var(--pitch-2)');
+      const bd = isDone ? 'var(--transfer)' : (isActive ? 'var(--transfer)' : 'var(--line)');
+      const col = isDone ? '#141821' : (isActive ? 'var(--transfer)' : 'var(--muted)');
+      return `<span style="width:30px;height:30px;border-radius:50%;background:${bg};border:1.5px solid ${bd};display:flex;align-items:center;justify-content:center;font-size:.8rem;font-weight:800;color:${col};font-family:'Space Mono'">${isDone?'✓':n}</span>`;
+    }).join('')}<span style="margin-left:6px;font-size:.78rem;color:var(--muted)">${done}/3 gratté${done>1?'s':''}</span></div>`;
+  };
+
   box.innerHTML = head + `
     <p style="color:var(--muted);max-width:520px;margin-bottom:14px">Gratte pour révéler ton gain ! Chaque carte offre un montant aléatoire — et avec un peu de chance, le <b style="color:var(--transfer)">jackpot de 2027 Koras</b> 🎉. Il te reste <b style="color:var(--transfer)">${left}</b> grattage${left>1?'s':''} sur 3.</p>
+    <div id="scratchDots"></div>
     <div id="scratchArea" style="max-width:360px"></div>
+    <div id="scratchNext" style="max-width:360px;margin-top:12px"></div>
     <div id="scratchHistory" style="margin-top:18px;max-width:360px"></div>`;
+  window._scratchDots = dotsHtml;
 
   const histHtml = ()=>{
     const cards = (SCRATCH_CARDS || prevCards);
@@ -10296,11 +10311,14 @@ async function renderScratch(){
   // Dessine une nouvelle carte grattable si il reste des grattages
   const mountCard = ()=>{
     const area = $('scratchArea'); if(!area) return;
+    const next = $('scratchNext'); if(next) next.innerHTML='';
     if((SCRATCH_CARDS.length) >= 3){
+      if($('scratchDots')) $('scratchDots').innerHTML = window._scratchDots(0);
       area.innerHTML = `<div class="home-card" style="text-align:center;padding:24px"><div style="font-size:1.6rem">${ic('check',32)}</div><p style="color:var(--muted);margin-top:6px">Tu as utilisé tes 3 grattages. À l'année prochaine 🎄</p></div>`;
       return;
     }
     const cardIdx = SCRATCH_CARDS.length + 1;
+    if($('scratchDots')) $('scratchDots').innerHTML = window._scratchDots(cardIdx);
     area.innerHTML = `
       <div style="position:relative;width:100%;aspect-ratio:16/10;border-radius:18px;overflow:hidden;border:1px solid rgba(245,197,66,.4);box-shadow:0 12px 30px -16px rgba(245,197,66,.5)">
         <div id="scReveal" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;background:linear-gradient(135deg,#1b212c,#232a37);text-align:center;padding:10px">
@@ -10380,9 +10398,23 @@ async function initScratchCanvas(cardIdx){
     if(won && !won.__demo){ try { if(typeof refreshKoraWallet==='function') refreshKoraWallet(); } catch(e){} }
     setTimeout(()=>{
       if(won){ SCRATCH_CARDS.push({ idx: won.idx, amount: won.amount, is_jackpot: won.is_jackpot }); }
-      const h=$('scratchHistory'); if(h){ const cards=SCRATCH_CARDS; h.innerHTML = cards.length?`<div class="home-card"><div class="home-card__head"><span class="ic-chip gold">${ic('ticket',18)}</span><div class="home-card__title">Mes grattages<small>${cards.length}/3 · total ${cards.reduce((a,c)=>a+(c.amount||0),0)} K</small></div></div>${cards.map(c=>`<div style="display:flex;align-items:center;gap:8px;padding:5px 0;font-size:.86rem"><span style="color:${c.is_jackpot?'var(--transfer)':'var(--muted)'}">${ic(c.is_jackpot?'trophy':'coins',16)}</span><span>Carte ${c.idx} : <b style="color:${c.is_jackpot?'var(--transfer)':'var(--chalk)'};font-family:'Space Mono'">${c.amount} K</b>${c.is_jackpot?' <span style="color:var(--transfer);font-weight:800">JACKPOT !</span>':''}</span></div>`).join('')}</div>`:''; }
-      renderScratch();   // remonte la prochaine carte (ou l'écran "fini")
-    }, won && won.is_jackpot ? 2200 : 1400);
+      const cards = SCRATCH_CARDS;
+      // Historique à jour
+      const h=$('scratchHistory'); if(h){ h.innerHTML = cards.length?`<div class="home-card"><div class="home-card__head"><span class="ic-chip gold">${ic('ticket',18)}</span><div class="home-card__title">Mes grattages<small>${cards.length}/3 · total ${cards.reduce((a,c)=>a+(c.amount||0),0)} K</small></div></div>${cards.map(c=>`<div style="display:flex;align-items:center;gap:8px;padding:5px 0;font-size:.86rem"><span style="color:${c.is_jackpot?'var(--transfer)':'var(--muted)'}">${ic(c.is_jackpot?'trophy':'coins',16)}</span><span>Carte ${c.idx} : <b style="color:${c.is_jackpot?'var(--transfer)':'var(--chalk)'};font-family:'Space Mono'">${c.amount} K</b>${c.is_jackpot?' <span style="color:var(--transfer);font-weight:800">JACKPOT !</span>':''}</span></div>`).join('')}</div>`:''; }
+      // Pastilles à jour
+      if($('scratchDots') && window._scratchDots) $('scratchDots').innerHTML = window._scratchDots(0);
+      // Bouton explicite « carte suivante » OU écran de fin
+      const next = $('scratchNext');
+      if(cards.length >= 3){
+        if(next) next.innerHTML='';
+        renderScratch();   // affiche l'écran "3 grattages utilisés"
+      } else if(next){
+        const n = cards.length + 1;
+        next.innerHTML = `<button id="scNextBtn" class="home-btn" style="width:100%">${ic('ticket',18)} Gratter la carte ${n} / 3 →</button>`;
+        const btn = $('scNextBtn');
+        if(btn) btn.onclick = ()=>{ renderScratch(); };
+      }
+    }, won && won.is_jackpot ? 2000 : 1200);
   };
 
   // Au 1er contact : on joue côté serveur (le gain est fixé AVANT d'être révélé)
