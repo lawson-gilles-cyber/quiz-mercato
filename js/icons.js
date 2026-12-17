@@ -113,6 +113,10 @@
     mask:       '<path d="M18 11c0 4-3 8-6 8s-6-4-6-8a6 6 0 0 1 12 0Z"/><path d="M8.5 10h.01M15.5 10h.01"/>',
     chain:      '<path d="M9 17H7A5 5 0 0 1 7 7h2M15 7h2a5 5 0 0 1 0 10h-2M8 12h8"/>',
     blood:      '<path d="M12 2s6 7.6 6 12a6 6 0 0 1-12 0c0-4.4 6-12 6-12Z"/>',
+    tree:       '<path d="M12 2 6.5 9h3L5 15h4l-4 5h14l-4-5h4l-4.5-6h3z"/><path d="M10 20v2h4v-2"/>',
+    gift:       '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M5 12v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-8"/><path d="M12 8S10.5 3 8 3a2.5 2.5 0 0 0 0 5zM12 8s1.5-5 4-5a2.5 2.5 0 0 1 0 5z"/>',
+    snow:       '<path d="M12 2v20M4.2 7l15.6 10M19.8 7 4.2 17M12 5l-2.5 2M12 5l2.5 2M12 19l-2.5-2M12 19l2.5-2M4.2 7l.3 3.2M4.2 7 7 6.7M19.8 17l-.3-3.2M19.8 17 17 17.3M19.8 7l-2.8-.3M19.8 7l-.3 3.2M4.2 17l2.8.3M4.2 17l.3-3.2"/>',
+    bell:       '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
   };
   function ic(name, size, color){
     const body = P[name];
@@ -149,6 +153,7 @@
     '❓':'help','❔':'help','ℹ️':'help','👁️':'eye','🎤':'mic','💎':'gem',
     '🏠':'home','🚫':'ban','❌':'x','✖️':'x','⚡':'bolt','🎫':'ticket',
     '👑':'crown','📋':'clipboard','🥷':'ninja','🏁':'flag2','🪑':'chair',
+    '🎄':'tree','🌲':'tree','❄️':'snow','❄':'snow','☃️':'snow','⛄':'snow',
     '🩸':'blood','💾':'save','🎭':'mask','⛓️':'chain','⛓':'chain',
     '🔴':'dot','📜':'scroll','🎽':'shirt'
   };
