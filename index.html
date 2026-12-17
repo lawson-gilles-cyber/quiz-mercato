@@ -919,24 +919,32 @@
   .bid-btn:disabled{opacity:.7;cursor:default;transform:none;box-shadow:none}
   .bid-btn.owned{background:transparent;color:var(--muted);border:1px solid var(--line);cursor:default}
   .bid-btn.ghost{background:transparent;color:var(--transfer);border:1px solid var(--transfer)}
-  .pstab{padding:8px 14px;border-radius:9px;border:1px solid var(--line);background:var(--pitch);color:var(--muted);font-weight:800;cursor:pointer;font-size:.82rem}
-  .pstab.on{border-color:var(--transfer);background:var(--transfer);color:#1a1a1a}
-  /* ---- Paris football : cartes manager (harmonisé avec l'admin) ---- */
-  .pm-match{background:var(--pitch-2);border:1px solid var(--line);border-radius:14px;margin-bottom:12px;overflow:hidden}
-  .pm-match__head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 15px;border-bottom:1px solid var(--line)}
-  .pm-match__teams{font-size:.98rem;font-weight:800}
+  .pstab{padding:8px 15px;border-radius:30px;border:1px solid var(--line);background:var(--pitch);color:var(--muted);font-weight:800;cursor:pointer;font-size:.82rem;transition:.15s}
+  .pstab:hover{color:var(--chalk);border-color:rgba(255,255,255,.18)}
+  .pstab.on{border-color:transparent;background:linear-gradient(135deg,var(--gold-bright),var(--transfer));color:#1a1205;box-shadow:0 6px 16px rgba(245,197,66,.26)}
+  /* ---- Paris football : cartes manager (premium, harmonisé accueil/admin) ---- */
+  .pm-match{position:relative;border:1px solid var(--line);border-radius:var(--r-lg);margin-bottom:13px;overflow:hidden;
+    background:linear-gradient(160deg,rgba(255,255,255,.045),rgba(255,255,255,.012));
+    box-shadow:var(--shadow-1),inset 0 1px 0 rgba(255,255,255,.04);transition:transform .2s cubic-bezier(.2,.8,.2,1),box-shadow .2s}
+  .pm-match::before{content:"";position:absolute;top:0;left:0;right:0;height:1px;pointer-events:none;z-index:1;
+    background:linear-gradient(90deg,transparent,rgba(255,255,255,.14),transparent)}
+  .pm-match:hover{transform:translateY(-3px);box-shadow:var(--shadow-2)}
+  .pm-match__head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:13px 15px;border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg,rgba(255,255,255,.03),transparent)}
+  .pm-match__teams{font-size:1rem;font-weight:800}
   .pm-match__teams .vs{color:var(--muted);font-weight:500;margin:0 6px;font-size:.8rem}
-  .pm-stat{font-size:.64rem;font-weight:800;text-transform:uppercase;letter-spacing:.04em;padding:3px 9px;border-radius:20px}
+  .pm-stat{display:inline-flex;align-items:center;gap:5px;font-size:.62rem;font-weight:800;text-transform:uppercase;letter-spacing:.04em;padding:4px 10px;border-radius:30px}
+  .pm-stat::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 6px currentColor}
   .pm-stat.open{background:rgba(74,222,128,.14);color:#4ade80;border:1px solid rgba(74,222,128,.4)}
   .pm-stat.closed{background:rgba(251,191,36,.14);color:#fbbf24;border:1px solid rgba(251,191,36,.4)}
   .pm-stat.settled{background:rgba(96,165,250,.14);color:#60a5fa;border:1px solid rgba(96,165,250,.4)}
-  .pm-meta{font-size:.7rem;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:7px 15px}
-  .pm-markets{padding:4px 15px 12px}
-  .pm-mkt{margin-top:9px}
-  .pm-mkt__lbl{font-size:.68rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-bottom:5px;font-weight:700}
-  .pm-odds{flex:1;min-width:0;background:var(--pitch);border:1px solid var(--line);border-radius:9px;padding:8px 6px;color:var(--chalk);cursor:pointer;font-size:.78rem;font-weight:600;text-align:center;transition:.14s}
-  .pm-odds:hover{border-color:var(--muted)}
-  .pm-odds.on{background:rgba(245,197,66,.18);border-color:var(--transfer)}
+  .pm-meta{font-size:.7rem;color:var(--muted);display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:8px 15px}
+  .pm-markets{padding:4px 15px 13px}
+  .pm-mkt{margin-top:10px}
+  .pm-mkt__lbl{font-size:.67rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:6px;font-weight:700}
+  .pm-odds{flex:1;min-width:0;background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:11px;padding:9px 6px;color:var(--chalk);cursor:pointer;font-size:.78rem;font-weight:600;text-align:center;transition:.14s}
+  .pm-odds:hover{border-color:rgba(255,255,255,.22);transform:translateY(-1px);background:rgba(255,255,255,.05)}
+  .pm-odds.on{background:linear-gradient(160deg,rgba(245,197,66,.22),rgba(245,197,66,.06));border-color:var(--transfer);box-shadow:0 6px 16px rgba(245,197,66,.18)}
   .pm-odds .o-lbl{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.72rem}
   .pm-odds .o-val{color:var(--transfer);font-family:'Space Mono',monospace;font-size:.9rem;font-weight:800}
   .pm-odds .o-pc{display:block;font-size:.58rem;color:var(--muted);margin-top:1px}
