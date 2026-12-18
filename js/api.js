@@ -3681,3 +3681,22 @@ export async function scratchPlay() {
   if (error) { console.error('qm_scratch_play:', error.message); return { error: error.message }; }
   return data ?? null;
 }
+
+// ---- 🎯 Missions de la semaine (db/461) ----
+export async function weeklyMissions() {
+  const { data, error } = await sb.rpc('qm_weekly_missions');
+  if (error) { console.error('qm_weekly_missions:', error.message); return null; }
+  return data ?? null;
+}
+export async function weeklyClaim(mission) {
+  const { data, error } = await sb.rpc('qm_weekly_claim_reward', { p_mission: mission });
+  if (error) { console.error('qm_weekly_claim_reward:', error.message); return { error: error.message }; }
+  return data ?? null;
+}
+
+// ---- ⚔️ Mur des rivalités (db/462) ----
+export async function rivalry() {
+  const { data, error } = await sb.rpc('qm_rivalry');
+  if (error) { console.error('qm_rivalry:', error.message); return null; }
+  return data ?? null;
+}

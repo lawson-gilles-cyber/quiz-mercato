@@ -633,6 +633,13 @@
   .skel{border-radius:8px;background:linear-gradient(90deg,rgba(255,255,255,.04) 25%,rgba(255,255,255,.10) 37%,rgba(255,255,255,.04) 63%);
     background-size:360px 100%;animation:skel-sheen 1.1s linear infinite}
   .skel-card{height:92px;margin-bottom:12px}
+  .skel-line{height:12px;border-radius:6px;margin:6px 0}
+  .skel-line.sm{height:10px;width:60%}
+  .skel-line.lg{height:22px;width:50%}
+  .skel-pill{display:inline-block;height:26px;width:84px;border-radius:13px;vertical-align:middle}
+  .skel-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;background:var(--pitch-2)}
+  .skel-dot{width:34px;height:34px;border-radius:50%;flex:none}
+  .skel-grow{flex:1}
   @media (prefers-reduced-motion: reduce){ .skel{animation:none} #aucStickyBar{transition:none} button.ok-flash::after{animation:none} }
 
   /* Relevé personnel (ledger) */
@@ -1138,6 +1145,17 @@
     .ux-modal{padding:18px}
   }
 
+  /* 📡 Bandeau hors-ligne / reconnexion */
+  #offlineBar{position:fixed;left:50%;transform:translateX(-50%) translateY(-120%);bottom:auto;top:12px;z-index:10000;
+    display:flex;align-items:center;gap:9px;padding:10px 16px;border-radius:999px;font-size:.84rem;font-weight:600;
+    background:rgba(224,87,74,.95);color:#fff;box-shadow:0 10px 30px -8px rgba(0,0,0,.5);backdrop-filter:blur(6px);
+    opacity:0;transition:transform .35s cubic-bezier(.2,.9,.3,1.2),opacity .35s;pointer-events:none;max-width:92vw}
+  #offlineBar.show{transform:translateX(-50%) translateY(0);opacity:1}
+  #offlineBar.ok{background:rgba(74,222,128,.95);color:#06240f}
+  #offlineBar .ob-dot{width:8px;height:8px;border-radius:50%;background:currentColor;animation:obPulse 1.2s ease-in-out infinite}
+  @keyframes obPulse{0%,100%{opacity:.4}50%{opacity:1}}
+  @media (prefers-reduced-motion:reduce){ #offlineBar{transition:opacity .2s} #offlineBar .ob-dot{animation:none} }
+
   /* ===== 🎄 Habillage de Noël (actif uniquement le 25 décembre via body.xmas) ===== */
   #snowCanvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9998;display:none}
   body.xmas #snowCanvas{display:block}
@@ -1176,6 +1194,8 @@
 <body>
 <!-- 🎄 Neige de Noël (activée par body.xmas, le 25 décembre) -->
 <canvas id="snowCanvas" aria-hidden="true"></canvas>
+<!-- 📡 Bandeau hors-ligne (apparaît quand la connexion est perdue) -->
+<div id="offlineBar" role="status" aria-live="polite"></div>
 <!-- UX : conteneur des toasts -->
 <div id="toastWrap"></div>
 <!-- Barre d'onglets du bas (mobile, style appli) — icônes SVG maison -->
@@ -1402,6 +1422,10 @@
     </div>
     <!-- 🎟️ Encart carte à gratter du Nouvel An (1er janvier) -->
     <div id="homeScratch" style="display:none;margin:0 0 16px"></div>
+    <!-- 🎯 Missions de la semaine -->
+    <div id="homeMissions" style="display:none;margin:0 0 16px"></div>
+    <!-- ⚔️ Mur des rivalités -->
+    <div id="homeRivalry" style="display:none;margin:0 0 16px"></div>
     <!-- Compte à rebours vers la reprise (intersaison) -->
     <div id="resumeCountdown" style="display:none"></div>
     <div class="hero">
@@ -2784,6 +2808,23 @@ function playerName(p){
 const POS = {GK:'GAR',DEF:'DÉF',MID:'MIL',FWD:'ATT'};
 const stars = n => '★'.repeat(n)+'☆'.repeat(5-n);
 const $ = id => document.getElementById(id);
+
+// ---------- Skeletons de chargement (améliore le chargement perçu) ----------
+// skelRows(host, n) : pose n lignes-squelettes dans un conteneur (listes).
+function skelRows(host, n=4){
+  const el = (typeof host==='string') ? $(host) : host;
+  if(!el) return;
+  let h='';
+  for(let i=0;i<n;i++){
+    h += `<div class="skel-row"><span class="skel skel-dot"></span><div class="skel-grow"><div class="skel skel-line" style="width:70%"></div><div class="skel skel-line sm"></div></div><span class="skel skel-pill"></span></div>`;
+  }
+  el.innerHTML = h;
+}
+// skelStat(el) : remplace une valeur stat par une pastille-squelette le temps du chargement.
+function skelStat(el){
+  const node = (typeof el==='string') ? $(el) : el;
+  if(node) node.innerHTML = '<span class="skel skel-line lg" style="width:70px;display:inline-block;height:20px"></span>';
+}
 
 // ---------- Badge utilisateur connecté (anti-confusion de compte) ----------
 function showUserBadge(me){
@@ -6761,6 +6802,11 @@ async function renderRank(){
     } else if($('awardsBanner')) $('awardsBanner').innerHTML='';
   } catch(e){ /* table awards pas encore déployée */ }
 
+  // Skeleton pendant le chargement du classement (chargement perçu plus rapide)
+  if($('rankBody')){
+    let sk=''; for(let i=0;i<8;i++){ sk += `<tr><td colspan="6" style="padding:6px 4px"><div class="skel skel-line" style="height:28px;border-radius:8px;margin:0"></div></td></tr>`; }
+    $('rankBody').innerHTML = sk;
+  }
   // UN SEUL appel : tout le classement (plus de N+1 sur myTeam).
   let rows = [];
   try { rows = await api.rankingFull(); } catch(e){ rows = []; }
@@ -8200,17 +8246,40 @@ async function checkLineupTabPulse(){
 // est incomplète ou sans capitaine. Discret, se range quand tout est bon.
 function showDeadlineCaptainAlert(open, incomplete, noCaptain, deadlineSoon){
   const host = $('homeDeadlineAlert'); if(!host) return;
-  if(!(incomplete || noCaptain) || !deadlineSoon){ host.style.display='none'; host.innerHTML=''; return; }
+  const I = (typeof ic==='function')?ic:(()=>'');
+  // Rien à signaler si tout est en ordre.
+  if(!(incomplete || noCaptain)){ host.style.display='none'; host.innerHTML=''; return; }
+  // Niveau d'urgence :
+  //  - deadline < 24 h ET compo incomplète/sans capitaine → URGENT (rouge)
+  //  - compo incomplète mais deadline lointaine → RAPPEL doux (or)
+  //  - sans capitaine seulement, deadline lointaine → on reste discret (pas d'encart tant que > 24h)
   const dl = open.lineup_deadline ? new Date(open.lineup_deadline) : null;
-  const dlTxt = dl ? dl.toLocaleString('fr-FR',{weekday:'long',hour:'2-digit',minute:'2-digit'}) : 'bientôt';
+  const left = dl ? (dl - new Date()) : null;
+  const urgent = deadlineSoon;
+  if(!urgent && !incomplete){ host.style.display='none'; host.innerHTML=''; return; }  // juste "sans capitaine" + loin → silence
+
+  // Décompte lisible
+  let dlTxt = 'bientôt';
+  if(dl){
+    if(left!=null && left>0){
+      const h=Math.floor(left/3600000), mn=Math.floor((left%3600000)/60000);
+      dlTxt = h>=24 ? `dans ${Math.floor(h/24)} j` : (h>0 ? `dans ${h} h ${mn} min` : `dans ${mn} min`);
+    } else dlTxt = dl.toLocaleString('fr-FR',{weekday:'long',hour:'2-digit',minute:'2-digit'});
+  }
   const msg = incomplete
-    ? `Ta composition n'est <b>pas complète</b> (il manque des titulaires).`
+    ? `Ta composition n'est <b>pas complète</b> — aligne tes 11 titulaires pour ne pas perdre de points.`
     : `Ta compo est validée mais <b>sans capitaine</b> — tu perds le bonus (+1 à +3).`;
+
+  const accent = urgent ? 'rgba(224,87,74' : 'rgba(245,197,66';
+  const chipCol = urgent ? '#ff8a7d' : '#ffd76a';
   host.style.display='';
-  host.innerHTML = `<div class="card" style="background:rgba(245,197,66,.1);border:1px solid rgba(245,197,66,.45);border-radius:14px;padding:13px 16px">
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><span style="font-size:1.2rem">⏰</span><b>Clôture ${vmEsc(dlTxt)}</b></div>
-    <div style="font-size:.86rem;color:var(--chalk)">${msg}</div>
-    <button id="btnGoLineupAlert" class="bid-btn" style="margin-top:10px;width:100%;background:var(--transfer);color:#1a1a1a;border:none;font-weight:800">Compléter ma composition →</button>
+  host.innerHTML = `<div class="home-card" style="background:linear-gradient(135deg,${accent},.16),${accent},.04));border:1px solid ${accent},.42)">
+    <div class="home-card__head">
+      <span class="ic-chip" style="background:linear-gradient(135deg,${accent},.26),${accent},.06));border-color:${accent},.45);color:${chipCol}">${I('clock',19)}</span>
+      <div class="home-card__title">${urgent?'Deadline imminente':'Pense à ta compo'}<small>Clôture ${vmEsc(dlTxt)}</small></div>
+    </div>
+    <div style="font-size:.86rem;color:var(--chalk);padding:2px 2px 0">${msg}</div>
+    <button id="btnGoLineupAlert" class="home-btn" style="margin-top:11px;width:100%">${I('clipboard',18)} Compléter ma composition →</button>
   </div>`;
   const b = $('btnGoLineupAlert');
   if(b) b.onclick = ()=>{ try{ goView('lineup'); }catch(e){} };
@@ -9693,6 +9762,8 @@ async function renderHome(){
   try { await renderHomeHighlights(); } catch(e){ const b=$('homeHighlights'); if(b) b.style.display='none'; }
   try { updateXmasBanner(); } catch(e){}
   try { await renderHomeScratch(); } catch(e){ const b=$('homeScratch'); if(b) b.style.display='none'; }
+  try { await renderHomeMissions(); } catch(e){ const b=$('homeMissions'); if(b) b.style.display='none'; }
+  try { await renderHomeRivalry(); } catch(e){ const b=$('homeRivalry'); if(b) b.style.display='none'; }
 }
 
 // Temps forts du jour : faits marquants des dernières 24h, en rotation (db/459).
@@ -12868,6 +12939,7 @@ async function renderFeed(){
   const I=(typeof ic==='function')?ic:(()=>'');
   renderTradesLog();
   renderChronicle();
+  if($('feedList')) skelRows('feedList', 5);
   const moves = await api.recentTransfers(30);
   if(!moves.length){
     $('feedList').innerHTML = `<div class="empty">Aucun mouvement pour l'instant. Le mercato va s'animer !</div>`;
@@ -19337,6 +19409,103 @@ function updateXmasBanner(){
   }
 }
 
+// ⚔️ Mur des rivalités — le rival le plus affronté + bilan tête-à-tête (db/462).
+async function renderHomeRivalry(){
+  const host = $('homeRivalry'); if(!host) return;
+  if(!ME){ host.style.display='none'; return; }
+  let r=null; try { r = await api.rivalry(); } catch(e){ r=null; }
+  if(!r || r.error || !r.active || (r.games|0) < 2){ host.style.display='none'; host.innerHTML=''; return; }
+  const I=(typeof ic==='function')?ic:(()=>'');
+  const verdict = r.verdict==='lead'
+      ? `<span style="color:var(--success,#4ade80);font-weight:700">Tu mènes</span>`
+      : (r.verdict==='trail'
+          ? `<span style="color:var(--live,#ff8a7d);font-weight:700">Il te domine</span>`
+          : `<span style="color:var(--transfer);font-weight:700">Au coude-à-coude</span>`);
+  const diff = (r.gf|0) - (r.ga|0);
+  const diffTxt = diff>0 ? `+${diff}` : (''+diff);
+  host.style.display='';
+  host.innerHTML = `<div class="home-card">
+    <div class="home-card__head">
+      <span class="ic-chip" style="background:linear-gradient(135deg,rgba(224,87,74,.24),rgba(224,87,74,.06));border-color:rgba(224,87,74,.4);color:#ff8a7d">${I('swords',19)}</span>
+      <div class="home-card__title">Ta rivalité du moment<small>${r.games} duel${r.games>1?'s':''} contre ${vmEsc(r.foe_name)}</small></div>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:center;gap:16px;padding:8px 2px 4px">
+      <div style="text-align:center;flex:1">
+        <div style="font-size:.74rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px">Toi</div>
+        <div style="font-size:1.8rem;font-weight:900;font-family:'Space Mono';color:var(--success,#4ade80)">${r.wins|0}</div>
+      </div>
+      <div style="text-align:center">
+        <div style="font-size:.7rem;color:var(--muted)">nuls</div>
+        <div style="font-size:1.1rem;font-weight:700;font-family:'Space Mono';color:var(--muted)">${r.draws|0}</div>
+      </div>
+      <div style="text-align:center;flex:1">
+        <div style="font-size:.74rem;color:var(--muted);text-transform:uppercase;letter-spacing:1px">${vmEsc(r.foe_name)}</div>
+        <div style="font-size:1.8rem;font-weight:900;font-family:'Space Mono';color:#ff8a7d">${r.losses|0}</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;font-size:.8rem;color:var(--muted);padding:6px 4px 0;border-top:1px solid var(--line);margin-top:6px">
+      <span>${verdict}</span>
+      <span>Buts : <b style="color:var(--chalk)">${r.gf|0}</b>–<b style="color:var(--chalk)">${r.ga|0}</b> <span style="color:${diff>=0?'var(--success,#4ade80)':'var(--live,#ff8a7d)'}">(${diffTxt})</span></span>
+    </div>
+    <button id="btnRivalChallenge" class="home-btn" style="margin-top:11px;width:100%">${I('swords',18)} Le défier à nouveau →</button>
+  </div>`;
+  const b = $('btnRivalChallenge');
+  if(b) b.onclick = ()=>{ try{ goView('vmatch'); }catch(e){} };
+}
+
+// 🎯 Missions de la semaine — 3 objectifs hebdo avec récompense Koras (db/461).
+async function renderHomeMissions(){
+  const host = $('homeMissions'); if(!host) return;
+  if(!ME){ host.style.display='none'; return; }
+  let st=null; try { st = await api.weeklyMissions(); } catch(e){ st=null; }
+  if(!st || st.error || !Array.isArray(st.missions)){ host.style.display='none'; host.innerHTML=''; return; }
+  const I=(typeof ic==='function')?ic:(()=>'');
+  const iconFor = { m1:'swords', m2:'trophy', m3:'flame' };
+  const rows = st.missions.map(m=>{
+    const pct = Math.min(100, Math.round((m.progress/m.goal)*100));
+    const barCol = m.done ? 'var(--success,#4ade80)' : 'var(--transfer)';
+    let right;
+    if(m.claimed){
+      right = `<span style="display:inline-flex;align-items:center;gap:4px;font-size:.78rem;color:var(--success,#4ade80);font-weight:700">${I('check',15)} Reçu</span>`;
+    } else if(m.done){
+      right = `<button class="home-btn" data-claim="${m.id}" style="padding:6px 12px;font-size:.8rem;width:auto;white-space:nowrap">+${m.reward} K</button>`;
+    } else {
+      right = `<span style="font-size:.78rem;color:var(--muted);font-family:'Space Mono'">${m.progress}/${m.goal}</span>`;
+    }
+    return `<div style="padding:9px 2px;border-top:1px solid var(--line)">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px">
+        <span class="ic-chip" style="width:32px;height:32px;flex:none">${I(iconFor[m.id]||'target',16)}</span>
+        <div style="flex:1;min-width:0">
+          <div style="font-size:.88rem;font-weight:700">${vmEsc(m.label)}</div>
+          <div style="font-size:.74rem;color:var(--muted)">${vmEsc(m.desc)} · <b style="color:var(--transfer)">+${m.reward} K</b></div>
+        </div>
+        ${right}
+      </div>
+      <div style="height:6px;border-radius:3px;background:var(--pitch-2);overflow:hidden"><div style="height:100%;width:${pct}%;background:${barCol};border-radius:3px;transition:width .4s"></div></div>
+    </div>`;
+  }).join('');
+  host.style.display='';
+  host.innerHTML = `<div class="home-card">
+    <div class="home-card__head">
+      <span class="ic-chip gold">${I('target',19)}</span>
+      <div class="home-card__title">Missions de la semaine<small>Accomplis-les avant lundi pour tes Koras</small></div>
+    </div>
+    ${rows}
+  </div>`;
+  // Boutons "réclamer"
+  host.querySelectorAll('button[data-claim]').forEach(btn=>{
+    btn.onclick = async ()=>{
+      const id = btn.getAttribute('data-claim');
+      btn.disabled = true; btn.textContent = '…';
+      const r = await api.weeklyClaim(id);
+      if(!r || r.error){ toast((r&&(r.message||r.error))||'Réclamation impossible.','err',4000); btn.disabled=false; return; }
+      toast(`🎉 +${r.reward} Koras !`,'ok',4000);
+      try { if(typeof refreshKoraWallet==='function') refreshKoraWallet(); } catch(e){}
+      renderHomeMissions();   // rafraîchit l'encart (passe en "Reçu")
+    };
+  });
+}
+
 // 🎟️ Encart d'accueil « carte à gratter » — visible le 1er janvier si des grattages restent.
 async function renderHomeScratch(){
   const host = $('homeScratch'); if(!host) return;
@@ -19362,6 +19531,31 @@ async function renderHomeScratch(){
   cta.addEventListener('keydown', (e)=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); open(); } });
 }
 
+// 📡 Surveillance réseau : bandeau hors-ligne + reprise auto au retour de connexion.
+let NET_WAS_OFFLINE = false, NET_OK_TIMER = null;
+function initNetworkWatch(){
+  const bar = $('offlineBar'); if(!bar) return;
+  const show = (html, ok)=>{ bar.innerHTML = html; bar.classList.toggle('ok', !!ok); bar.classList.add('show'); };
+  const hide = ()=>{ bar.classList.remove('show'); };
+  const goOffline = ()=>{
+    NET_WAS_OFFLINE = true;
+    if(NET_OK_TIMER){ clearTimeout(NET_OK_TIMER); NET_OK_TIMER=null; }
+    show('<span class="ob-dot"></span> Hors ligne — les données ne se mettent plus à jour', false);
+  };
+  const goOnline = ()=>{
+    if(!NET_WAS_OFFLINE){ hide(); return; }   // jamais vraiment coupé
+    NET_WAS_OFFLINE = false;
+    show('<span class="ob-dot"></span> Reconnecté — actualisation…', true);
+    // Relance le rendu de la vue courante pour rafraîchir les données.
+    try { if(typeof CURRENT_VIEW!=='undefined' && typeof goView==='function') goView(CURRENT_VIEW); } catch(e){}
+    NET_OK_TIMER = setTimeout(hide, 2200);
+  };
+  window.addEventListener('offline', goOffline);
+  window.addEventListener('online',  goOnline);
+  // État initial : si on démarre hors-ligne, le signaler.
+  if(navigator && navigator.onLine === false) goOffline();
+}
+
 async function init(){
   wireOnboarding();
   wireSearch();                // recherche globale
@@ -19372,6 +19566,7 @@ async function init(){
   try { ADMIN_THEME = await api.getTheme(); api.applyTheme(ADMIN_THEME); } catch(e){ /* thème par défaut */ }
   applyColorScheme();          // ré-applique (le mode clair prime sur l'admin)
   try { initXmas(); } catch(e){ /* habillage festif non bloquant */ }
+  try { initNetworkWatch(); } catch(e){ /* surveillance réseau non bloquante */ }
   try { ME = await api.currentManager(); } catch(e){ ME = null; /* réseau indispo : on continue en invité */ }
   if(ME){
     $('wallet').textContent = fmtMoney(Number(ME.budget)-Number(ME.budget_locked));
