@@ -8177,8 +8177,10 @@ function renderLineupAlert(md, selectedCount, ownedCount){
     document.querySelectorAll('[data-v="lineup"]').forEach(b=>b.classList.remove('live-pulse'));
     return;
   }
-  // Pas d'alerte si pas de journée ouverte, ou compo déjà complète.
-  if(!md || md.status!=='open' || selectedCount>=11){
+  // Deadline de compo dépassée → compo verrouillée : aucune alerte à afficher.
+  const dlPassed = md && md.lineup_deadline && (new Date(md.lineup_deadline) - new Date()) <= 0;
+  // Pas d'alerte si pas de journée ouverte, compo déjà complète, ou deadline passée.
+  if(!md || md.status!=='open' || selectedCount>=11 || dlPassed){
     box.style.display='none'; box.innerHTML=''; box.className='lineup-alert';
     document.querySelectorAll('[data-v="lineup"]').forEach(b=>b.classList.remove('live-pulse'));
     return;
@@ -8229,24 +8231,28 @@ async function checkLineupTabPulse(){
     const selected = (lu?.player_ids||[]).length;
     const noCaptain = selected===11 && !lu?.leader_id;   // compo complète mais sans capitaine
     const incomplete = selected < 11;
-    // Deadline proche (< 24 h) ?
-    let deadlineSoon = false;
+    // Deadline proche (< 24 h) ? Dépassée ?
+    let deadlineSoon = false, deadlinePassed = false;
     if(open.lineup_deadline){
       const left = new Date(open.lineup_deadline) - new Date();
       deadlineSoon = left > 0 && left < 24*3600*1000;
+      deadlinePassed = left <= 0;   // compo verrouillée
     }
-    const needsAttention = incomplete || noCaptain;
+    // Si la deadline est passée, plus rien à compléter : aucune pastille, aucune alerte.
+    const needsAttention = (incomplete || noCaptain) && !deadlinePassed;
     setLineupPulse(needsAttention && CURRENT_VIEW!=='lineup');
     // Alerte accueil si la deadline approche et qu'il manque quelque chose.
-    try { showDeadlineCaptainAlert(open, incomplete, noCaptain, deadlineSoon); } catch(e){}
+    try { showDeadlineCaptainAlert(open, incomplete, noCaptain, deadlineSoon, deadlinePassed); } catch(e){}
   } catch(e){ /* best-effort */ }
 }
 
 // Encart d'alerte sur l'accueil quand la deadline approche et que la compo
 // est incomplète ou sans capitaine. Discret, se range quand tout est bon.
-function showDeadlineCaptainAlert(open, incomplete, noCaptain, deadlineSoon){
+function showDeadlineCaptainAlert(open, incomplete, noCaptain, deadlineSoon, deadlinePassed){
   const host = $('homeDeadlineAlert'); if(!host) return;
   const I = (typeof ic==='function')?ic:(()=>'');
+  // Deadline dépassée → compo verrouillée, plus rien à faire : on range l'alerte.
+  if(deadlinePassed){ host.style.display='none'; host.innerHTML=''; return; }
   // Rien à signaler si tout est en ordre.
   if(!(incomplete || noCaptain)){ host.style.display='none'; host.innerHTML=''; return; }
   // Niveau d'urgence :
@@ -12398,11 +12404,16 @@ async function renderDailyChecklist(auctions){
       const lu = await api.myLineup(open.id).catch(()=>null);
       const sel = (lu?.player_ids||[]).length;
       const dl = open.lineup_deadline ? new Date(open.lineup_deadline)-now : null;
-      const soonDl = dl!=null && dl < 6*3600e3;   // deadline < 6h → urgence
-      items.push({ done: sel>=11, prio: sel>=11?9:(soonDl?0:1), view:'lineup',
-        label: sel>=11 ? `Compo validée pour <b>${open.label||('Journée '+open.number)}</b>`
-                        : `Compléter ta compo (<b>${sel}/11</b>) — ${open.label||('Journée '+open.number)}${soonDl?` <b>· bientôt verrouillée</b>`:''}`,
-        go: sel>=11 ? '' : 'Aligner →' });
+      const deadlinePassed = dl!=null && dl <= 0;   // deadline dépassée → compo verrouillée
+      const soonDl = dl!=null && dl>0 && dl < 6*3600e3;   // deadline < 6h → urgence
+      // On n'affiche une action "compléter ta compo" QUE si la deadline n'est pas
+      // encore passée (sinon la compo est verrouillée : plus rien à faire).
+      if(!deadlinePassed){
+        items.push({ done: sel>=11, prio: sel>=11?9:(soonDl?0:1), view:'lineup',
+          label: sel>=11 ? `Compo validée pour <b>${open.label||('Journée '+open.number)}</b>`
+                          : `Compléter ta compo (<b>${sel}/11</b>) — ${open.label||('Journée '+open.number)}${soonDl?` <b>· bientôt verrouillée</b>`:''}`,
+          go: sel>=11 ? '' : 'Aligner →' });
+      }
     }
   } catch(e){ /* pas de journée */ }
 
