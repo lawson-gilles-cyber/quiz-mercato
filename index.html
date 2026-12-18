@@ -9525,31 +9525,31 @@ async function renderHomeLeagueFeed(managers){
       txt:`<b>${esc(m.display_name)}</b> ${i===0?'cartonne':'brille'} à la dernière journée : <b>+${m.last_md_points} pts</b>` });
   });
 
-  // 2) Plus fortes progressions (trend ▲) depuis la dernière journée.
-  let trend = [];
-  try { trend = await api.rankingWithTrend(); } catch(e){}
-  const climbers = (trend||[]).filter(m=>Number(m.trend)>0)
-    .sort((a,b)=>Number(b.trend)-Number(a.trend)).slice(0,2);
-  climbers.forEach(m=>{
-    items.push({ ic:'trendingUp', c:'#4ade80',
-      txt:`<b>${esc(m.display_name)}</b> grimpe de <b>${m.trend}</b> place${Number(m.trend)>1?'s':''} au classement` });
-  });
+  // Fraîcheur : le "trend" (montées/descentes) n'a de sens que si une journée a
+  // été notée récemment. Signal : au moins un manager a marqué des points à la
+  // dernière journée clôturée. Sinon, les mouvements de classement sont périmés.
+  const hasFreshMatchday = (managers||[]).some(m=>Number(m.last_md_points)>0);
 
-  // 3) Leader du moment.
+  // 2) Plus fortes progressions (trend ▲) — uniquement si journée fraîche.
+  if(hasFreshMatchday){
+    let trend = [];
+    try { trend = await api.rankingWithTrend(); } catch(e){}
+    const climbers = (trend||[]).filter(m=>Number(m.trend)>0)
+      .sort((a,b)=>Number(b.trend)-Number(a.trend)).slice(0,2);
+    climbers.forEach(m=>{
+      items.push({ ic:'trendingUp', c:'#4ade80',
+        txt:`<b>${esc(m.display_name)}</b> grimpe de <b>${m.trend}</b> place${Number(m.trend)>1?'s':''} au classement` });
+    });
+  }
+
+  // 3) Leader du moment (toujours pertinent : reflète le classement actuel).
   const sorted = [...(managers||[])].sort((a,b)=>Number(b.season_points||0)-Number(a.season_points||0));
-  if(sorted.length){ const L=sorted[0];
+  if(sorted.length && Number(sorted[0].season_points||0) > 0){ const L=sorted[0];
     items.push({ ic:'trophy', c:'var(--transfer)', txt:`👑 <b>${esc(L.display_name)}</b> est en tête avec <b>${L.season_points||0} pts</b>` });
   }
 
-  // 4) Derniers mouvements marquants (si encore pertinents).
-  try {
-    const moves = await api.recentTransfers(4);
-    (moves||[]).slice(0,2).forEach(m=>{
-      const pn = m.player?.name||'un joueur';
-      if(m.to && m.from) items.push({ ic:'repeat', c:'#5fd0e0', txt:`<b>${esc(m.from.display_name)}</b> → <b>${esc(m.to.display_name)}</b> : ${esc(pn)}` });
-      else if(m.to) items.push({ ic:'trendingUp', c:'#4ade80', txt:`<b>${esc(m.to.display_name)}</b> a recruté ${esc(pn)}` });
-    });
-  } catch(e){}
+  // NB : les recrutements mercato ne sont PAS de l'activité de compétition —
+  // ils vivent dans le fil "Activité mercato", pas dans "Activité de la ligue".
 
   if(!items.length){ box.style.display='none'; box.innerHTML=''; return; }
   box.style.display='block';
