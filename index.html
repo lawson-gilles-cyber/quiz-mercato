@@ -9517,12 +9517,17 @@ async function renderHomeLeagueFeed(managers){
   const I = (n,s)=> (typeof ic==='function'?ic(n,s||16):'');
   const items = [];
 
+  // Numéro de la dernière journée notée (depuis RANK_HOT, sinon pas d'étiquette).
+  let jNum = 0;
+  try { for(const id in RANK_HOT){ if(RANK_HOT[id] && RANK_HOT[id].md_number){ jNum = RANK_HOT[id].md_number; break; } } } catch(e){}
+
   // 1) Meilleurs à la dernière journée clôturée (last_md_points).
   const byLast = [...(managers||[])].filter(m=>Number(m.last_md_points)>0)
     .sort((a,b)=>Number(b.last_md_points)-Number(a.last_md_points)).slice(0,3);
+  const jLabel = jNum ? `la J${jNum}` : 'la dernière journée';
   byLast.forEach((m,i)=>{
     items.push({ ic:'star', c:'#f0b429',
-      txt:`<b>${esc(m.display_name)}</b> ${i===0?'cartonne':'brille'} à la dernière journée : <b>+${m.last_md_points} pts</b>` });
+      txt:`<b>${esc(m.display_name)}</b> ${i===0?'cartonne':'brille'} à ${jLabel} : <b>+${m.last_md_points} pts</b>` });
   });
 
   // Fraîcheur : le "trend" (montées/descentes) n'a de sens que si une journée a
