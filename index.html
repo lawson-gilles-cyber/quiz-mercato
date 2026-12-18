@@ -14509,16 +14509,19 @@ async function renderVmatch(){
     const ligueIn     = VM_LEAGUE && !VM_LEAGUE.__error && VM_LEAGUE.exists && VM_LEAGUE.status==='running' && VM_LEAGUE.my_state==='in';
     const liguePend   = ligueIn ? (VM_LEAGUE.my_pending|0) : 0;
     const ligueCd     = (ligueIn && VM_LEAGUE.seconds_left>0) ? vmFmtDuration(VM_LEAGUE.seconds_left) : '';
-    // carte cliquable épurée : gros chiffre + mini-légende + temps optionnel
-    const cell = (go,emoji,big,legend,cd,color,done)=>`<button data-compgo="${go}" style="flex:1;min-width:92px;background:var(--pitch);border:1px solid ${done?'var(--line)':color};border-radius:11px;padding:10px 8px;cursor:pointer;text-align:center;color:var(--chalk)">
-        <div style="font-size:1.5rem;font-weight:900;color:${done?'#4ade80':color};line-height:1">${emoji} ${big}</div>
-        <div style="font-size:.64rem;color:var(--muted);margin-top:3px">${legend}</div>
-        ${cd?`<div style="font-size:.58rem;color:var(--muted);margin-top:1px">${ic('clock',11)} ${cd}</div>`:''}
+    // carte premium cliquable : icône SVG + gros chiffre + mini-légende + temps
+    // (accent = base rgba sans le ')' final, ex. "rgba(74,222,128")
+    const cell = (go,icon,big,legend,cd,accent,done)=>`<button data-compgo="${go}" style="flex:1;min-width:94px;position:relative;overflow:hidden;background:linear-gradient(160deg,var(--pitch-2),var(--pitch));border:1px solid ${done?'var(--line)':accent+',.5)'};border-radius:16px;padding:14px 9px 12px;cursor:pointer;text-align:center;color:var(--chalk)">
+        <span style="position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,${accent+',.6)'},transparent)"></span>
+        <div style="display:flex;justify-content:center;margin-bottom:5px;color:${done?'#4ade80':accent+')'}">${icon}</div>
+        <div style="font-size:1.65rem;font-weight:900;line-height:1;color:${done?'#4ade80':accent+')'};font-family:'Archivo',sans-serif">${big}</div>
+        <div style="font-size:.64rem;color:var(--muted);margin-top:4px">${legend}</div>
+        ${cd?`<div style="font-size:.58rem;color:var(--muted);margin-top:2px;display:flex;align-items:center;justify-content:center;gap:3px">${ic('clock',10)} ${cd}</div>`:''}
       </button>`;
-    html += `<div style="display:flex;gap:7px;margin-bottom:5px;flex-wrap:wrap">
-      ${cell('defi',ic('ticket',20), remaining>0?remaining:ic('check',18), remaining>0?'défis du jour':'reviennent demain', '', '#4ade80', remaining<=0)}
-      ${primeActive ? cell('prime',ic('swords',20), primeLeft>0?primeLeft:ic('check',18), primeLeft>0?('prime sur '+vmEsc(VM_BOUNTY.target_name||'la cible')):'chasse finie', primeCd, 'var(--transfer)', primeLeft<=0) : ''}
-      ${ligueIn ? cell('ligue',ic('trophy',20), liguePend>0?liguePend:ic('check',18), liguePend>0?'matchs de Ligue':'tout joué', ligueCd, 'var(--live,#e0574a)', liguePend<=0) : ''}
+    html += `<div style="display:flex;gap:9px;margin-bottom:6px;flex-wrap:wrap">
+      ${cell('defi',ic('ticket',22), remaining>0?remaining:ic('check',20), remaining>0?'défis du jour':'reviennent demain', '', 'rgba(74,222,128', remaining<=0)}
+      ${primeActive ? cell('prime',ic('swords',22), primeLeft>0?primeLeft:ic('check',20), primeLeft>0?('prime sur '+vmEsc(VM_BOUNTY.target_name||'la cible')):'chasse finie', primeCd, 'rgba(245,197,66', primeLeft<=0) : ''}
+      ${ligueIn ? cell('ligue',ic('trophy',22), liguePend>0?liguePend:ic('check',20), liguePend>0?'matchs de Ligue':'tout joué', ligueCd, 'rgba(224,87,74', liguePend<=0) : ''}
     </div>
     <div style="font-size:.62rem;color:var(--muted);margin:0 0 11px;text-align:center">Touche un compteur pour y aller · <button id="vmHelpCompet" style="background:none;border:none;color:var(--transfer);text-decoration:underline;cursor:pointer;font-size:.62rem;padding:0">❔ c'est quoi ?</button></div>
     <div id="vmHelpCompetBox" style="display:none;margin:0 0 12px"></div>`;
@@ -14542,30 +14545,36 @@ async function renderVmatch(){
     const jokers = quota ? (quota.jokers|0) : 0;
     const canPass  = winOpen && kora >= passCost;
     const canJoker = kora >= jokerCost;
-    html += `<div class="card" style="background:linear-gradient(135deg,rgba(245,197,66,.12),rgba(168,85,247,.08));border:1px solid var(--transfer);border-radius:12px;padding:12px 15px;margin-bottom:14px">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-        <div>
-          <div style="font-weight:800;font-size:1rem">🪙 ${kora} Kora${kora>1?'s':''}${jokers>0?` · 🃏 ${jokers} joker${jokers>1?'s':''}`:''}</div>
-          <div style="font-size:.74rem;color:var(--muted)">+1 par victoire (+1 homme du match, +1 clean sheet)${passes>0?` · <b style="color:var(--transfer)">${passes} Pass actif${passes>1?'s':''}</b>`:''}</div>
+    const kChip = (id,icon,label,accent)=>`<button id="${id}" style="display:flex;align-items:center;gap:7px;background:var(--pitch);border:1px solid var(--line);border-radius:11px;padding:9px 12px;cursor:pointer;color:var(--chalk);font-size:.8rem;font-weight:600">
+        <span style="display:inline-flex;color:${accent}">${icon}</span>${label}</button>`;
+    const kAction = (id,icon,label,accent,bg,disabled)=>`<button id="${id}" ${disabled?'disabled':''} style="flex:1;min-width:148px;display:flex;align-items:center;justify-content:center;gap:7px;background:${disabled?'var(--pitch)':bg};border:1px solid ${disabled?'var(--line)':accent};border-radius:11px;padding:11px 12px;cursor:${disabled?'not-allowed':'pointer'};color:${disabled?'var(--muted)':accent};font-weight:700;font-size:.83rem">
+        <span style="display:inline-flex">${icon}</span>${label}</button>`;
+    html += `<div class="card" style="position:relative;overflow:hidden;background:linear-gradient(135deg,rgba(245,197,66,.14),rgba(168,85,247,.07));border:1px solid rgba(245,197,66,.45);border-radius:18px;padding:16px;margin-bottom:14px;box-shadow:0 12px 30px -16px rgba(245,197,66,.5)">
+      <span style="position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.18),transparent)"></span>
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px">
+        <span style="width:48px;height:48px;border-radius:14px;flex:none;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,rgba(245,197,66,.3),rgba(245,197,66,.08));border:1px solid rgba(245,197,66,.5);color:#ffd76a">${ic('coins',26)}</span>
+        <div style="flex:1;min-width:0">
+          <div style="font-family:'Archivo',sans-serif;font-weight:900;font-size:1.5rem;line-height:1">${kora} <span style="font-size:.9rem;color:var(--muted);font-weight:600">Kora${kora>1?'s':''}</span>${jokers>0?` <span style="font-size:.85rem;color:#c99bff;font-weight:700">· ${jokers} 🃏</span>`:''}</div>
+          <div style="font-size:.72rem;color:var(--muted);margin-top:3px">+1 par victoire · +1 homme du match · +1 clean sheet${passes>0?` · <b style="color:var(--transfer)">${passes} Pass</b>`:''}</div>
         </div>
-        <div style="display:flex;gap:6px">
-          <button id="vmKoraRich" title="Plus riches" style="background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:6px 10px;font-size:.78rem;cursor:pointer">🏆 Plus riches</button>
-          <button id="vmKoraBlack" title="Marché noir" style="background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:6px 10px;font-size:.78rem;cursor:pointer">🕶️ Marché noir</button>
-          <button id="vmKoraDash" title="Tableau de bord Koras" style="background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:6px 10px;font-size:.78rem;cursor:pointer">📊 Mes Koras</button>
-          <button id="vmKoraStatement" title="Relevé" style="background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:6px 10px;font-size:.78rem;cursor:pointer">📜 Relevé</button>
-          <button id="vmBountyHist" title="Historique des primes" style="background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:6px 10px;font-size:.78rem;cursor:pointer">🏹 Primes</button>
-          <button id="vmKoraShop" title="Boutique" style="background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:8px;padding:6px 10px;font-size:.78rem;cursor:pointer">🛒 Boutique</button>
-        </div>
+      </div>
+      <div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:11px">
+        ${kChip('vmKoraRich',ic('trophy',15),'Plus riches','#ffd76a')}
+        ${kChip('vmKoraBlack',ic('mask',15),'Marché noir','var(--muted)')}
+        ${kChip('vmKoraDash',ic('chart',15),'Mes Koras','#5fd0e0')}
+        ${kChip('vmKoraStatement',ic('scroll',15),'Relevé','var(--muted)')}
+        ${kChip('vmBountyHist',ic('target',15),'Primes','#ff8a7d')}
+        ${kChip('vmKoraShop',ic('coins',15),'Boutique','#4ade80')}
       </div>
       <div id="vmKoraShopBox"></div>
       <div id="vmKoraBlackBox"></div>
-      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
-        <button id="vmBuyPass" ${canPass?'':'disabled'} style="flex:1;min-width:140px;background:${canPass?'var(--transfer)':'var(--pitch)'};color:${canPass?'#1a1a1a':'var(--muted)'};border:1px solid ${canPass?'var(--transfer)':'var(--line)'};border-radius:8px;padding:8px 12px;font-weight:700;cursor:${canPass?'pointer':'not-allowed'};font-size:.82rem">🎟️ Pass +1 invitation (${passCost})</button>
-        <button id="vmBuyJoker" ${canJoker?'':'disabled'} style="flex:1;min-width:140px;background:${canJoker?'rgba(168,85,247,.18)':'var(--pitch)'};color:${canJoker?'#c99bff':'var(--muted)'};border:1px solid ${canJoker?'#a855f7':'var(--line)'};border-radius:8px;padding:8px 12px;font-weight:700;cursor:${canJoker?'pointer':'not-allowed'};font-size:.82rem">🃏 Joker carte ruse (${jokerCost})</button>
-        <button id="vmKoraTransfer" ${kora>0?'':'disabled'} style="flex:1;min-width:140px;background:${kora>0?'rgba(74,222,128,.14)':'var(--pitch)'};color:${kora>0?'#4ade80':'var(--muted)'};border:1px solid ${kora>0?'#4ade80':'var(--line)'};border-radius:8px;padding:8px 12px;font-weight:700;cursor:${kora>0?'pointer':'not-allowed'};font-size:.82rem">💸 Transférer des Koras</button>
-        <button id="vmKoraAsk" style="flex:1;min-width:140px;background:rgba(245,197,66,.14);color:var(--transfer);border:1px solid var(--transfer);border-radius:8px;padding:8px 12px;font-weight:700;cursor:pointer;font-size:.82rem">🙏 Demander / Dons</button>
-        <button id="vmKoraPots" style="flex:1;min-width:140px;background:rgba(168,85,247,.14);color:#c99bff;border:1px solid #a855f7;border-radius:8px;padding:8px 12px;font-weight:700;cursor:pointer;font-size:.82rem">🎯 Cagnottes</button>
-        <button id="vmKoraMini" style="flex:1;min-width:140px;background:rgba(224,87,74,.14);color:var(--live,#e0574a);border:1px solid var(--live,#e0574a);border-radius:8px;padding:8px 12px;font-weight:700;cursor:pointer;font-size:.82rem">⚔️ Mini-défi</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        ${kAction('vmBuyPass',ic('ticket',16),`Pass +1 invitation (${passCost})`,'var(--transfer)','rgba(245,197,66,.16)',!canPass)}
+        ${kAction('vmBuyJoker',ic('mask',16),`Joker carte ruse (${jokerCost})`,'#c99bff','rgba(168,85,247,.16)',!canJoker)}
+        ${kAction('vmKoraTransfer',ic('coins',16),'Transférer des Koras','#4ade80','rgba(74,222,128,.14)',kora<=0)}
+        ${kAction('vmKoraAsk',ic('gift',16),'Demander / Dons','var(--transfer)','rgba(245,197,66,.14)',false)}
+        ${kAction('vmKoraPots',ic('target',16),'Cagnottes','#c99bff','rgba(168,85,247,.14)',false)}
+        ${kAction('vmKoraMini',ic('swords',16),'Mini-défi','#ff6b5e','rgba(224,87,74,.14)',false)}
       </div>
       <div id="vmDebtBox"></div>
       <div id="vmKoraMiniBox"></div>
@@ -14581,14 +14590,18 @@ async function renderVmatch(){
 
   // --- Défis reçus (à moi de jouer) ---
   if(incoming.length){
-    html += `<div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--live,#e0574a);font-weight:800;margin:4px 0 8px">⚔️ Défis reçus · à toi de jouer</div>`;
+    html += `<div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--live,#e0574a);font-weight:800;margin:4px 0 8px;display:flex;align-items:center;gap:6px">${ic('swords',14)} Défis reçus · à toi de jouer</div>`;
     html += incoming.map(p=>`
-      <div class="card" style="background:var(--pitch-2);border:1px solid var(--live,#e0574a);border-radius:12px;padding:13px 15px;margin-bottom:10px">
+      <div class="card" style="position:relative;overflow:hidden;background:linear-gradient(135deg,rgba(224,87,74,.12),rgba(224,87,74,.03));border:1px solid rgba(224,87,74,.45);border-radius:16px;padding:14px 16px;margin-bottom:10px">
+        <span style="position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(224,87,74,.5),transparent)"></span>
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-          <div><b>${vmEsc(p.other_name)}</b> te défie</div>
+          <div style="display:flex;align-items:center;gap:10px">
+            <span style="width:34px;height:34px;border-radius:50%;flex:none;background:rgba(224,87,74,.2);border:1px solid rgba(224,87,74,.45);display:flex;align-items:center;justify-content:center;color:#ff8a7d">${ic('swords',17)}</span>
+            <div><b>${vmEsc(p.other_name)}</b> te défie</div>
+          </div>
           <div style="display:flex;gap:7px">
-            <button class="btn" data-vmaccept="${p.id}" style="background:var(--transfer);color:#1a1a1a;border:none;border-radius:8px;padding:7px 13px;font-weight:700;cursor:pointer">Relever le défi</button>
-            <button data-vmdecline="${p.id}" style="background:transparent;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer">Refuser</button>
+            <button class="btn" data-vmaccept="${p.id}" style="background:var(--transfer);color:#1a1a1a;border:none;border-radius:10px;padding:8px 14px;font-weight:800;cursor:pointer">Relever</button>
+            <button data-vmdecline="${p.id}" style="background:transparent;color:var(--muted);border:1px solid var(--line);border-radius:10px;padding:8px 12px;cursor:pointer">Refuser</button>
           </div>
         </div>
         <div id="vmbetin-${p.id}" style="margin-top:8px"></div>
