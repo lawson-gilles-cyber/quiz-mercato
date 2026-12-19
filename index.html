@@ -9862,6 +9862,8 @@ async function renderHomeLoginStreak(){
 }
 
 // Défi du jour : un adversaire de niveau proche conseillé (db/436).
+// Le bouton pose window.VM_AUTO_OPEN et renderVmatch ouvre le sélecteur d'onze
+// à la fin de son rendu (corrige la course qui le rendait inopérant).
 async function renderHomeDailyDefi(){
   const host = $('homeDailyDefi'); if(!host) return;
   if(!ME){ host.style.display='none'; return; }
@@ -9877,7 +9879,12 @@ async function renderHomeDailyDefi(){
     <button id="btnDailyDefi" class="home-btn teal" style="margin-top:12px">Relever le défi du jour →</button>
   </div>`;
   const b = $('btnDailyDefi');
-  if(b) b.onclick = ()=>{ goView('vmatch'); setTimeout(()=>{ try{ openElevenPicker({kind:'create', opponentId:d.opponent_id, opponentName:d.opponent_team}); }catch(e){} }, 300); };
+  if(b) b.onclick = ()=>{
+    // On demande à renderVmatch d'ouvrir le picker À LA FIN de son rendu
+    // (évite la course avec la réinitialisation VM_PICK_MODE=null en fin de renderVmatch).
+    window.VM_AUTO_OPEN = { opponentId: d.opponent_id, opponentName: d.opponent_team };
+    goView('vmatch');
+  };
 }
 
 // Défis virtuels reçus en attente : encart accueil + pop-up (une fois par session).
@@ -15476,6 +15483,26 @@ async function renderVmatch(){
     }
     openElevenPicker({kind:'create', opponentId:b.dataset.vmrematch, opponentName:b.dataset.vmrematchname});
   });
+
+  // 🎯 Défi du jour : ouverture différée du sélecteur d'onze, UNE FOIS le rendu
+  // terminé (VM_PICK_MODE vient d'être réinitialisé juste au-dessus). Évite la
+  // course qui empêchait le "Relever le défi du jour" de l'accueil de fonctionner.
+  if(window.VM_AUTO_OPEN){
+    const auto = window.VM_AUTO_OPEN; window.VM_AUTO_OPEN = null;
+    if(!winOpen){
+      toast('Les matchs virtuels sont fermés pour le moment.','err',4000);
+    } else {
+      // L'adversaire conseillé est-il bien dans la liste des adversaires disponibles ?
+      const ok = (opponents||[]).some(o => (o.id||o.manager_id) === auto.opponentId);
+      if(auto.opponentId && ok){
+        try { openElevenPicker({kind:'create', opponentId:auto.opponentId, opponentName:auto.opponentName}); }
+        catch(e){ toast("Impossible d'ouvrir le défi du jour.",'err',4000); }
+      } else {
+        // L'adversaire du jour n'est plus défiable (déjà affronté, hors fenêtre…).
+        toast("L'adversaire du jour n'est plus disponible — choisis un autre défi ci-dessous.",'info',4500);
+      }
+    }
+  }
 }
 
 // =====================================================================
