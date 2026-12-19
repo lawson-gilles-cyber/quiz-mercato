@@ -9953,7 +9953,8 @@ async function renderHomeBounty(){
   }
 
   // La cible elle-même ne voit pas le défi comme un chasseur.
-  if(st.is_target){
+  // (Si le délai est expiré, on ne lui montre plus rien non plus.)
+  if(st.is_target && st.active){
     host.style.display='';
     host.innerHTML = `<div class="card" style="background:rgba(224,87,74,.1);border:1px solid var(--live,#e0574a);border-radius:14px;padding:14px 16px">
       <div style="display:flex;align-items:center;gap:8px"><span>${bmoji('target',34)}</span><b>Ta tête est mise à prix !</b></div>
@@ -9966,6 +9967,14 @@ async function renderHomeBounty(){
     return;
   }
   const active = !!st.active;
+  // Délai expiré → la bannière de chasse disparaît (le bilan a été réglé
+  // automatiquement ; l'historique reste accessible via "Historique des primes").
+  if(!active){
+    host.style.display='none'; host.innerHTML='';
+    try { await renderBountyReport(); } catch(e){ const r=$('homeBountyReport'); if(r) r.style.display='none'; }
+    try { await setupHomeBountyHistory(); } catch(e){ const w=$('homeBountyHistWrap'); if(w) w.style.display='none'; }
+    return;
+  }
   const played = st.played||0, max = st.max_matches||10, w=st.wins||0, l=st.losses||0;
   const whenTxt = st.seconds_left>0 ? vmFmtDuration(st.seconds_left) : 'terminé';
   const ahead = w>l;
