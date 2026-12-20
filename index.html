@@ -14863,6 +14863,7 @@ async function renderVmatch(){
     </div>`;
   }
   _mk('post-kora');
+  _mk('counts in='+(incoming&&incoming.length)+' opp='+(opponents&&opponents.length)+' win='+winOpen);
 
   // --- Défis reçus (à moi de jouer) ---
   if(incoming.length){
@@ -14884,10 +14885,12 @@ async function renderVmatch(){
       </div>`).join('');
   }
 
+  _mk('post-incoming');
   // --- Nouveau défi (seulement si la fenêtre est ouverte) ---
   if(!winOpen){
     // fenêtre fermée : pas de bloc « lancer un défi »
   } else {
+  _mk('pre-opplist-build');
   html += `<div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin:16px 0 8px">Lancer un défi</div>`;
   if(!opponents.length){
     html += `<div class="empty">Aucun adversaire disponible pour l'instant.</div>`;
