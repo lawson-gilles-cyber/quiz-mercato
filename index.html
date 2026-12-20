@@ -14858,6 +14858,7 @@ async function renderVmatch(){
       <div id="vmKoraRichBox"></div>
     </div>`;
   }
+  _mark('post-kora');
 
   // --- Défis reçus (à moi de jouer) ---
   if(incoming.length){
@@ -14901,6 +14902,7 @@ async function renderVmatch(){
       quotaChip = `<span style="display:inline-block;margin-left:6px;color:var(--muted);font-size:.72rem">série ${qStreak} · encore ${need} victoire${need>1?'s':''} pour l'invitation bonus</span>`;
     }
     // La « tête mise à prix » est marquée dans la liste : la défier = match de PRIME.
+    _mark('pre-opplist');
     const btActive = vmBountyActive() && !VM_BOUNTY.is_target;
     const btId = btActive ? VM_BOUNTY.target_id : null;
     // La cible de prime doit TOUJOURS être défiable tant qu'il reste des invitations
@@ -14927,7 +14929,9 @@ async function renderVmatch(){
       <div class="hint" style="font-size:.76rem;margin-top:3px">Défis du jour restants&nbsp;: <b>${remaining}/${limit}</b>${quotaChip}</div>
     </div>`;
     // 🎲 Événement & 🎯 objectif du jour (ambiance narrative, stable par jour)
+    _mark('pre-dailyevent');
     try { html += vmDailyEventHTML(); } catch(e){}
+    _mark('post-dailyevent');
   }
   }  // fin du bloc fenêtre ouverte
 
