@@ -18245,7 +18245,7 @@ function renderSheetWithTabs(modal, result, teamA, teamB, lineups, matchId, onCl
   const renderLive = (autostart)=>{
     modal.innerHTML = header('Direct')+tabBar+`<div id="vmLiveBody"></div>`;
     wireTabs(); bindClose(); markActive('live');
-    vmLivePlayer($('vmLiveBody'), result, teamA, teamB, autostart, ()=>renderStats());
+    vmLivePlayer($('vmLiveBody'), result, teamA, teamB, autostart, ()=>renderStats(), matchId);
   };
   const wireTabs = ()=>{
     const l=$('vmTabLive'), s=$('vmTabStats'), r=$('vmTabRecit');
@@ -18268,7 +18268,55 @@ function renderSheetWithTabs(modal, result, teamA, teamB, lineups, matchId, onCl
 let VM_LIVE = null;   // instance courante (pour pouvoir l'arrêter)
 // Rejoue le result event par event. Deux mi-temps de 45', pause mi-temps,
 // horloge qui monte, score incrémenté, temps forts qui tombent.
-function vmLivePlayer(container, r, A, B, autostart, onFinish){
+// 🎲 Pari de mi-temps : panneau affiché à la pause du Direct. Le joueur prédit
+// sa 2e mi-temps ; le serveur (qui connaît déjà le résultat) vérifie et crédite.
+// resume() relance le Direct une fois le pari posé (ou passé).
+async function vmHalftimeBet(container, matchId, htA, htB, A, B, resume){
+  const I=(typeof ic==='function')?ic:(()=>'');
+  // Déjà parié sur ce match ? (ex. on a rouvert le Direct) → on ne redemande pas.
+  let prev=null; try { prev = await api.halftimeBetState(matchId); } catch(e){}
+  if(prev && prev.bet){ resume(); return; }
+
+  const feed = container.querySelector('#vmLiveFeed'); if(!feed){ resume(); return; }
+  const box = document.createElement('div');
+  box.style.cssText = 'margin:8px 0;padding:13px 14px;border:1px solid rgba(168,85,247,.5);border-radius:14px;background:linear-gradient(135deg,rgba(168,85,247,.14),var(--pitch))';
+  box.innerHTML = `
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+      <span style="color:#c99bff">${I('target',18)}</span>
+      <b style="font-size:.9rem">Pari de mi-temps</b>
+      <span style="margin-left:auto;font-size:.72rem;color:var(--muted)">${htA}–${htB} à la pause</span>
+    </div>
+    <div style="font-size:.78rem;color:var(--muted);margin-bottom:10px">Prédis ta 2e mi-temps et gagne des Koras si tu vois juste !</div>
+    <div style="display:flex;flex-direction:column;gap:7px">
+      ${['score|soccer|Je marque en 2e mi-temps|+8 K','clean|shield|Je garde ma cage inviolée|+8 K','win_h2|trophy|Je gagne la 2e mi-temps|+12 K'].map(s=>{const[k,ico,txt,amt]=s.split('|');return `<button data-htbet="${k}" style="width:100%;display:flex;align-items:center;gap:9px;background:var(--pitch);border:1px solid var(--line);border-radius:11px;padding:10px 13px;cursor:pointer;color:var(--chalk);font-size:.84rem;font-weight:600;text-align:left"><span style="display:inline-flex;color:#c99bff;flex:none">${I(ico,16)}</span><span style="flex:1">${txt}</span><b style="color:var(--transfer);flex:none">${amt}</b></button>`;}).join('')}
+    </div>
+    <button id="htBetSkip" style="width:100%;margin-top:8px;background:transparent;border:none;color:var(--muted);font-size:.78rem;cursor:pointer;text-decoration:underline">Passer sans parier</button>`;
+  feed.insertBefore(box, feed.firstChild);
+
+  let done=false;
+  const close = (resultHtml)=>{
+    if(resultHtml){ box.innerHTML = resultHtml; }
+    else { box.remove(); }
+    if(!done){ done=true; resume(); }
+  };
+  box.querySelectorAll('[data-htbet]').forEach(b=>{
+    b.onclick = async ()=>{
+      box.querySelectorAll('button').forEach(x=>x.disabled=true);
+      const r = await api.halftimeBet(matchId, b.dataset.htbet);
+      if(!r || r.error){ toast((r&&(r.message||r.error))||'Pari impossible.','err',3500); close(null); return; }
+      if(r.won){
+        toast(`🎉 Pari gagné : +${r.reward} Koras !`,'ok',4000);
+        try { if(typeof refreshKoraWallet==='function') refreshKoraWallet(); } catch(e){}
+        close(`<div style="text-align:center;padding:6px"><div style="font-size:1.4rem">${I('trophy',26)}</div><b style="color:var(--success,#4ade80)">Pari gagné ! +${r.reward} K</b><div style="font-size:.74rem;color:var(--muted);margin-top:3px">2<sup>e</sup> MT : ${r.my_2h}–${r.foe_2h}</div></div>`);
+      } else {
+        close(`<div style="text-align:center;padding:6px"><div style="font-size:1.1rem;color:var(--muted)">Pari manqué</div><div style="font-size:.74rem;color:var(--muted);margin-top:3px">2<sup>e</sup> MT : ${r.my_2h}–${r.foe_2h} — ce sera pour la prochaine !</div></div>`);
+      }
+    };
+  });
+  const sk = box.querySelector('#htBetSkip'); if(sk) sk.onclick = ()=>close(null);
+}
+
+function vmLivePlayer(container, r, A, B, autostart, onFinish, matchId){
   if(!container) return;
   if(VM_LIVE && VM_LIVE.stop) VM_LIVE.stop();
   const ev = (Array.isArray(r.events)?r.events:[]).slice().sort((a,b)=>(a.minute-b.minute)||((a.type==='goal')?-1:1));
@@ -18339,7 +18387,16 @@ function vmLivePlayer(container, r, A, B, autostart, onFinish){
     clock++;
     setClock();
     // mi-temps à 45'
-    if(clock===45 && !halftimeShown){ halftimeShown=true; banner('⏸ Mi-temps'); timer=setTimeout(tick, 900/speed); return; }
+    if(clock===45 && !halftimeShown){
+      halftimeShown=true; banner('⏸ Mi-temps');
+      // 🎲 Pari de mi-temps : on propose au joueur de prédire la 2e période.
+      // Le match est déjà joué côté serveur → c'est lui qui tranche (anti-triche).
+      if(matchId){
+        try { vmHalftimeBet(container, matchId, shownA, shownB, A, B, ()=>{ timer=setTimeout(tick, 400/speed); }); return; }
+        catch(e){}
+      }
+      timer=setTimeout(tick, 900/speed); return;
+    }
     // déverse les events de cette minute
     while(evIdx<ev.length && ev[evIdx].minute<=clock){ pushEvent(ev[evIdx]); evIdx++; }
     if(clock>=90 && evIdx>=ev.length){ // gère le temps additionnel (events >90)

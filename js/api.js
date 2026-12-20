@@ -3712,3 +3712,15 @@ export async function dailyGoalClaim() {
   if (error) { console.error('qm_vmatch_daily_goal_claim:', error.message); return { error: error.message }; }
   return data ?? null;
 }
+
+// ---- 🎲 Pari de mi-temps (matchs virtuels) (db/464) ----
+export async function halftimeBet(matchId, choice) {
+  const { data, error } = await sb.rpc('qm_vmatch_halftime_bet', { p_match: matchId, p_choice: choice });
+  if (error) { console.error('qm_vmatch_halftime_bet:', error.message); return { error: error.message }; }
+  return data ?? null;
+}
+export async function halftimeBetState(matchId) {
+  const { data, error } = await sb.rpc('qm_vmatch_ht_bet_state', { p_match: matchId });
+  if (error) { console.error('qm_vmatch_ht_bet_state:', error.message); return null; }
+  return data ?? null;
+}
