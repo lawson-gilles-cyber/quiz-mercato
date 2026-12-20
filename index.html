@@ -14647,9 +14647,20 @@ async function renderVmatch(){
     }
     // La « tête mise à prix » est marquée dans la liste : la défier = match de PRIME.
     const btId = (VM_BOUNTY && VM_BOUNTY.active) ? VM_BOUNTY.target_id : null;
+    // La cible de prime doit TOUJOURS être défiable tant qu'il reste des invitations
+    // de prime — même si elle n'est plus dans la liste des adversaires "normaux"
+    // (déjà affrontée en défi du jour, hors fenêtre, etc.). On l'injecte si absente.
+    let vmOppList = opponents.slice();
+    if(btId && !VM_BOUNTY.is_target){
+      const primeLeft = Math.max(0, (VM_BOUNTY.max_matches|0) - (VM_BOUNTY.played|0));
+      const already = vmOppList.some(o=>o.id===btId);
+      if(primeLeft>0 && !already){
+        vmOppList.unshift({ id: btId, team_name: VM_BOUNTY.target_name || 'la cible' });
+      }
+    }
     html += `<div class="card" style="background:var(--pitch);border:1px solid var(--line);border-radius:12px;padding:14px 15px;margin-bottom:10px">
       <div style="display:flex;gap:9px;align-items:center;flex-wrap:wrap">
-        <select id="vmOpponent" style="flex:1;min-width:160px;padding:9px">${opponents.map(o=>`<option value="${o.id}"${o.id===btId?' data-bounty="1"':''}>${o.id===btId?'🏹 ':''}${vmEsc(o.team_name)}${o.id===btId?' — tête mise à prix':''}</option>`).join('')}</select>
+        <select id="vmOpponent" style="flex:1;min-width:160px;padding:9px">${vmOppList.map(o=>`<option value="${o.id}"${o.id===btId?' data-bounty="1"':''}>${o.id===btId?'🏹 ':''}${vmEsc(o.team_name)}${o.id===btId?' — tête mise à prix':''}</option>`).join('')}</select>
         <button class="btn" id="vmNewBtn" style="background:var(--transfer);color:#1a1a1a;border:none;border-radius:8px;padding:9px 15px;font-weight:700;cursor:pointer">Composer mon onze →</button>
       </div>
       <div id="vmOppMode" style="font-size:.76rem;margin-top:7px;min-height:1.1em"></div>
