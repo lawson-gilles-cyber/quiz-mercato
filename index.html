@@ -14484,15 +14484,10 @@ function vmDailyEventHTML(){
     {ic:'trophy',col:'var(--transfer)', t:'Jour de gloire',d:'Les exploits d\'aujourd\'hui marqueront les mémoires. À toi de briller.'},
     {ic:'swords',col:'#c99bff', t:'Chasse ouverte',  d:'Personne ne se fait de cadeau : affûte ta tactique.'},
   ];
-  const GOALS = [
-    {ic:'soccer', t:'Marque au moins 3 buts',   d:'Un carton pour marquer la journée.'},
-    {ic:'shield', t:'Garde ta cage inviolée',   d:'Zéro encaissé : la classe du Mur.'},
-    {ic:'flame',  t:'Gagne avec 2 buts d\'écart',d:'Pas de suspense : domine nettement.'},
-    {ic:'trophy', t:'Enchaîne une 2e victoire',  d:'Construis une série aujourd\'hui.'},
-  ];
   const ev = pick(EVENTS, 0);
-  const go = pick(GOALS, 7);
 
+  // L'ÉVÉNEMENT reste cosmétique (tiré localement). L'OBJECTIF vient du serveur
+  // (source unique, +20 K réclamables) et est rempli ensuite dans #vmDailyGoal.
   return `<div class="card" style="position:relative;overflow:hidden;background:linear-gradient(135deg,var(--pitch-2),var(--pitch));border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:12px">
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
       <span style="width:38px;height:38px;border-radius:11px;flex:none;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,rgba(255,107,94,.16),transparent);border:1px solid var(--line);color:${ev.col}">${I(ev.ic,20)}</span>
@@ -14501,16 +14496,44 @@ function vmDailyEventHTML(){
         <div style="font-weight:800;font-size:.96rem;color:${ev.col}">${ev.t}</div>
       </div>
     </div>
-    <div style="font-size:.8rem;color:var(--muted);margin-bottom:11px">${ev.d}</div>
-    <div style="display:flex;align-items:center;gap:9px;padding-top:10px;border-top:1px solid var(--line)">
-      <span style="width:30px;height:30px;border-radius:9px;flex:none;display:flex;align-items:center;justify-content:center;background:var(--pitch-2);border:1px solid var(--line);color:var(--transfer)">${I(go.ic,16)}</span>
-      <div style="flex:1;min-width:0">
-        <div style="font-size:.66rem;text-transform:uppercase;letter-spacing:1px;color:var(--muted)">🎯 Objectif bonus</div>
-        <div style="font-size:.86rem;font-weight:700">${go.t}</div>
-      </div>
-    </div>
-    <div style="font-size:.72rem;color:var(--muted);margin-top:6px;padding-left:2px">${go.d} <span style="opacity:.7">· pour le fun, sans effet sur les gains</span></div>
+    <div style="font-size:.8rem;color:var(--muted)">${ev.d}</div>
+    <div id="vmDailyGoal"></div>
   </div>`;
+}
+
+// 🎯 Objectif bonus du jour — lu depuis le SERVEUR (db/463), +20 K réclamables.
+async function renderVmDailyGoal(){
+  const host = $('vmDailyGoal'); if(!host) return;
+  if(!ME){ host.innerHTML=''; return; }
+  let st=null; try { st = await api.dailyGoalState(); } catch(e){ st=null; }
+  if(!st || st.error){ host.innerHTML=''; return; }
+  const I=(typeof ic==='function')?ic:(()=>'');
+  let right;
+  if(st.claimed){
+    right = `<span style="display:inline-flex;align-items:center;gap:4px;font-size:.78rem;color:var(--success,#4ade80);font-weight:700">${I('check',15)} +${st.reward} K reçus</span>`;
+  } else if(st.done){
+    right = `<button id="vmGoalClaim" class="home-btn" style="padding:7px 13px;font-size:.8rem;width:auto;white-space:nowrap">Réclamer +${st.reward} K</button>`;
+  } else {
+    right = `<span style="font-size:.74rem;color:var(--muted)">+${st.reward} K</span>`;
+  }
+  host.innerHTML = `<div style="display:flex;align-items:center;gap:9px;padding-top:10px;margin-top:11px;border-top:1px solid var(--line)">
+      <span style="width:30px;height:30px;border-radius:9px;flex:none;display:flex;align-items:center;justify-content:center;background:${st.done&&!st.claimed?'rgba(74,222,128,.14)':'var(--pitch-2)'};border:1px solid ${st.done&&!st.claimed?'var(--success,#4ade80)':'var(--line)'};color:${st.done?'var(--success,#4ade80)':'var(--transfer)'}">${I(st.icon||'target',16)}</span>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:.66rem;text-transform:uppercase;letter-spacing:1px;color:var(--muted)">🎯 Objectif du jour${st.done?' · <span style="color:var(--success,#4ade80)">réussi !</span>':''}</div>
+        <div style="font-size:.86rem;font-weight:700">${vmEsc(st.label||'')}</div>
+      </div>
+      ${right}
+    </div>
+    <div style="font-size:.72rem;color:var(--muted);margin-top:6px;padding-left:2px">${vmEsc(st.desc||'')}</div>`;
+  const cb = $('vmGoalClaim');
+  if(cb) cb.onclick = async ()=>{
+    cb.disabled=true; cb.textContent='…';
+    const r = await api.dailyGoalClaim();
+    if(!r || r.error){ toast((r&&(r.message||r.error))||'Réclamation impossible.','err',4000); cb.disabled=false; return; }
+    toast(`🎉 Objectif du jour réussi : +${r.reward} Koras !`,'ok',4500);
+    try { if(typeof refreshKoraWallet==='function') refreshKoraWallet(); } catch(e){}
+    renderVmDailyGoal();
+  };
 }
 
 // 🎖️ Insights du manager (100% calculés depuis l'historique déjà chargé) :
@@ -15652,6 +15675,9 @@ async function renderVmatch(){
     }
     openElevenPicker({kind:'create', opponentId:b.dataset.vmrematch, opponentName:b.dataset.vmrematchname});
   });
+
+  // 🎯 Objectif bonus du jour : rempli depuis le serveur après le rendu.
+  try { renderVmDailyGoal(); } catch(e){}
 
   // 🎯 Défi du jour : ouverture différée du sélecteur d'onze, UNE FOIS le rendu
   // terminé (VM_PICK_MODE vient d'être réinitialisé juste au-dessus). Évite la

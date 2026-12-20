@@ -3700,3 +3700,15 @@ export async function rivalry() {
   if (error) { console.error('qm_rivalry:', error.message); return null; }
   return data ?? null;
 }
+
+// ---- 🎯 Objectif bonus du jour (matchs virtuels) (db/463) ----
+export async function dailyGoalState() {
+  const { data, error } = await sb.rpc('qm_vmatch_daily_goal_state');
+  if (error) { console.error('qm_vmatch_daily_goal_state:', error.message); return null; }
+  return data ?? null;
+}
+export async function dailyGoalClaim() {
+  const { data, error } = await sb.rpc('qm_vmatch_daily_goal_claim');
+  if (error) { console.error('qm_vmatch_daily_goal_claim:', error.message); return { error: error.message }; }
+  return data ?? null;
+}
