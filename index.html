@@ -14695,7 +14695,9 @@ function vmInsightsHTML(history){
 
 async function renderVmatch(){
   const body = $('vmatchBody'); if(!body) return;
-  body.innerHTML = '<div class="empty">Chargement…</div>';
+  const _t0 = (performance&&performance.now)?performance.now():Date.now();
+  const _mark = (lbl)=>{ try{ const t=((performance&&performance.now)?performance.now():Date.now())-_t0; body.innerHTML = `<div class="empty">Chargement… <span style="color:var(--muted);font-size:.7rem">[${lbl} ${Math.round(t)}ms]</span></div>`; }catch(e){} };
+  _mark('start');
   // Cible « tête mise à prix » active (pour l'auto-résolution des défis la visant).
   let VM_BOUNTY=null, VM_LEAGUE=null;
   // Ligue virtuelle ELO : sync incrémental lancé EN FOND (ne bloque pas l'affichage).
@@ -14722,6 +14724,7 @@ async function renderVmatch(){
     pending=R[5]||[]; history=R[6]||[]; opponents=R[7]||[]; today=R[8]||0;
     leaderboard=R[9]||[]; badges=R[10]||[]; win=R[11]||{open:true}; quota=R[12];
     window.BOUNTY_TARGET_ID = (VM_BOUNTY && VM_BOUNTY.active) ? VM_BOUNTY.target_id : null;
+    _mark('data-ok');
   } catch(e){
     const slow = (e && e.message==='timeout');
     body.innerHTML = `<div class="empty" style="padding:24px;text-align:center">
@@ -15063,6 +15066,7 @@ async function renderVmatch(){
     }
   }
 
+  _mark('html-built');
   body.innerHTML = html;
 
   // Monte le centre de classements (périodes + catégories). On vide le cache
