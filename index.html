@@ -18584,7 +18584,21 @@ function vmSheetHTML(r, A, B, lineups){
   };
   const motm = r.motm||{};
   const motmTeam = motm.team==='A'?A:(motm.team==='B'?B:'');
-  const shoot = r.shootout ? ` <span style="font-size:.62rem;color:var(--muted)">(départage)</span>` : '';
+  // Départage de prime : un match de prime ne peut pas finir sur un nul. Le champ
+  // réel est 'decided_on' (= 'départage'), pas 'shootout'. On compte les vrais buts
+  // de la timeline pour afficher le score réglementaire (le nul avant départage).
+  const isTiebreak = (r.decided_on === 'départage') || !!r.shootout;
+  const shoot = isTiebreak ? ` <span style="font-size:.62rem;color:var(--muted)">(départage)</span>` : '';
+  let tiebreakNote = '';
+  if(isTiebreak){
+    const evg = Array.isArray(r.events) ? r.events : [];
+    const ga = evg.filter(e=>e.type==='goal' && e.team==='A').length;
+    const gb = evg.filter(e=>e.type==='goal' && e.team==='B').length;
+    const winnerName = (sc.a>sc.b) ? A : B;
+    tiebreakNote = `<div style="background:rgba(95,208,224,.1);border:1px solid rgba(95,208,224,.4);border-radius:10px;padding:8px 12px;margin:0 0 12px;text-align:center;font-size:.78rem;color:var(--chalk)">
+      ${vmEvtSvg('goal',13)} Match nul <b>${ga}–${gb}</b> au temps réglementaire — <b>${vmEsc(winnerName)}</b> l'emporte au <b>départage</b> (tirs cadrés, puis xG).
+      <div style="font-size:.7rem;color:var(--muted);margin-top:2px">Un match de prime doit toujours avoir un vainqueur.</div></div>`;
+  }
   // Timeline des temps forts
   const ev = Array.isArray(r.events) ? r.events : [];
   // Carte id → nom (depuis les notes du match) pour nommer le GARDIEN sur un arrêt.
@@ -18624,6 +18638,7 @@ function vmSheetHTML(r, A, B, lineups){
       <div style="flex:1;text-align:left"><div style="font-family:'Saira Condensed',sans-serif;font-weight:800;font-size:1.02rem">${vmEsc(B)}</div>${mindTag(minds.b, forms.b)}</div>
     </div>
     <div style="display:flex;align-items:center;justify-content:center;gap:5px;text-align:center;font-size:.78rem;color:var(--muted);margin-bottom:12px">${vmEvtSvg('goal',14)}<span>${scorers(r.scorers&&r.scorers.a)} &nbsp;·&nbsp; ${scorers(r.scorers&&r.scorers.b)}</span></div>
+    ${tiebreakNote}
     <div style="background:rgba(245,197,66,.10);border:1px solid var(--transfer);border-radius:10px;padding:9px 12px;margin-bottom:12px;text-align:center;font-size:.85rem">⭐ Homme du match&nbsp;: <b>${vmEsc(motm.name||'—')}</b>${motmTeam?` <span style="color:var(--muted)">(${vmEsc(motmTeam)})</span>`:''}</div>
     ${mgDebriefBlock(r.mindgame, A, B)}
     ${vmFavoriteBlock(r.strength&&r.strength.a, r.strength&&r.strength.b, A, B)}
