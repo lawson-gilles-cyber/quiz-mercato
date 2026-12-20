@@ -14536,6 +14536,50 @@ async function renderVmDailyGoal(){
   };
 }
 
+// 🧠 Guide tactique : panneau pédagogique (dépliable) qui montre comment avoir
+// plus de contrôle sur ses matchs. 100% front, aucun effet sur le moteur.
+function vmTacticGuideHTML(){
+  const I = (typeof ic==='function')?ic:(()=>'');
+  const open = lsGet('us_vm_guide_open', false);
+  // Schéma du triangle : Pressing → Possession → Bloc → Pressing
+  const node = (icon,label,col)=>`<div style="display:flex;flex-direction:column;align-items:center;gap:4px">
+      <span style="width:46px;height:46px;border-radius:14px;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,${col},.22),${col},.05));border:1px solid ${col},.5);color:${col},1)">${icon}</span>
+      <span style="font-size:.72rem;font-weight:700">${label}</span>
+    </div>`;
+  const arrow = `<span style="color:var(--muted);font-size:1.1rem">→</span>`;
+  const lever = (icon,title,desc,col)=>`<div style="display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line)">
+      <span style="width:30px;height:30px;border-radius:9px;flex:none;display:flex;align-items:center;justify-content:center;background:var(--pitch-2);border:1px solid var(--line);color:${col}">${icon}</span>
+      <div style="flex:1;min-width:0"><div style="font-size:.86rem;font-weight:700">${title}</div><div style="font-size:.76rem;color:var(--muted)">${desc}</div></div>
+    </div>`;
+  const body = open ? `
+    <div style="margin-top:12px">
+      <div style="font-size:.74rem;color:var(--muted);margin-bottom:10px">Le plan que tu choisis <b>à l'aveugle</b> peut renverser un match serré. Chaque plan en bat un autre :</div>
+      <div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;padding:12px;background:var(--pitch);border:1px solid var(--line);border-radius:12px;margin-bottom:12px">
+        ${node('⚡','Pressing','rgba(255,138,125')} ${arrow}
+        ${node('🎯','Possession','rgba(245,197,66')} ${arrow}
+        ${node('🛡️','Bloc-contre','rgba(95,208,224')} ${arrow}
+        ${node('⚡','Pressing','rgba(255,138,125')}
+      </div>
+      <div style="font-size:.72rem;color:var(--muted);text-align:center;margin-bottom:12px">⚡ bat 🎯 · 🎯 bat 🛡️ · 🛡️ bat ⚡ — même plan = neutre</div>
+      ${lever(I('mask',16),'Bluffe ton adversaire','Annonce un plan que tu ne joues pas : s\'il te croit et se prépare à le contrer, tu prends l\'ascendant.','#c99bff')}
+      ${lever(I('chart',16),'Lis ses tendances','Au moment de choisir, tu vois les plans qu\'il a joués récemment — devine le sien.','#5fd0e0')}
+      ${lever(I('flame',16),'Enchaîne les victoires','Une équipe en confiance convertit un peu mieux ses occasions.','#ff6b5e')}
+      ${lever(I('swords',16),'Cartes ruse','Espion, Mur, Pression, Aimant… des atouts à jouer avant le coup d\'envoi (boutique Koras).','var(--transfer)')}
+      <div style="font-size:.72rem;color:var(--muted);text-align:center;margin-top:10px;opacity:.85">Tout ça se règle au moment de composer ton onze, dans « Plan secret ».</div>
+    </div>` : '';
+  return `<div class="card" style="background:linear-gradient(135deg,rgba(168,85,247,.08),var(--pitch));border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:14px">
+    <button id="vmGuideToggle" style="width:100%;display:flex;align-items:center;gap:11px;background:none;border:none;color:var(--chalk);cursor:pointer;padding:0;text-align:left">
+      <span style="width:38px;height:38px;border-radius:11px;flex:none;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,rgba(168,85,247,.22),transparent);border:1px solid rgba(168,85,247,.4);color:#c99bff">${I('target',20)}</span>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:.66rem;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted)">Prends le contrôle</div>
+        <div style="font-weight:800;font-size:.98rem">🧠 Comment gagner tes matchs ?</div>
+      </div>
+      <span style="color:var(--muted);font-size:1.1rem;transition:transform .2s;transform:rotate(${open?'180':'0'}deg)">⌄</span>
+    </button>
+    ${body}
+  </div>`;
+}
+
 // 🎖️ Insights du manager (100% calculés depuis l'historique déjà chargé) :
 //   • Surnom dynamique selon le style de jeu
 //   • Carte de forme : frise V/N/D des 5 derniers matchs
@@ -14721,6 +14765,9 @@ async function renderVmatch(){
 
   // --- 🎖️ Insights du manager : surnom + carte de forme + némésis + série ---
   try { html += vmInsightsHTML(history); } catch(e){}
+
+  // --- 🧠 Guide tactique : comment prendre le contrôle de ses matchs ---
+  try { html += vmTacticGuideHTML(); } catch(e){}
 
   // --- Porte-monnaie KORA : solde + boutique (Pass, joker) + relevé ---
   {
@@ -15678,6 +15725,9 @@ async function renderVmatch(){
 
   // 🎯 Objectif bonus du jour : rempli depuis le serveur après le rendu.
   try { renderVmDailyGoal(); } catch(e){}
+
+  // 🧠 Guide tactique : toggle plier/déplier (mémorisé).
+  { const gt = $('vmGuideToggle'); if(gt) gt.onclick = ()=>{ lsSet('us_vm_guide_open', !lsGet('us_vm_guide_open', false)); renderVmatch(); }; }
 
   // 🎯 Défi du jour : ouverture différée du sélecteur d'onze, UNE FOIS le rendu
   // terminé (VM_PICK_MODE vient d'être réinitialisé juste au-dessus). Évite la
