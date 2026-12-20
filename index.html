@@ -14695,9 +14695,6 @@ function vmInsightsHTML(history){
 
 async function renderVmatch(){
   const body = $('vmatchBody'); if(!body) return;
-  const _t0 = (performance&&performance.now)?performance.now():Date.now();
-  const _mark = (lbl)=>{ try{ const t=((performance&&performance.now)?performance.now():Date.now())-_t0; body.innerHTML = `<div class="empty">Chargement… <span style="color:var(--muted);font-size:.7rem">[${lbl} ${Math.round(t)}ms]</span></div>`; }catch(e){} };
-  _mark('start');
   // Cible « tête mise à prix » active (pour l'auto-résolution des défis la visant).
   let VM_BOUNTY=null, VM_LEAGUE=null;
   // Ligue virtuelle ELO : sync incrémental lancé EN FOND (ne bloque pas l'affichage).
@@ -14724,7 +14721,6 @@ async function renderVmatch(){
     pending=R[5]||[]; history=R[6]||[]; opponents=R[7]||[]; today=R[8]||0;
     leaderboard=R[9]||[]; badges=R[10]||[]; win=R[11]||{open:true}; quota=R[12];
     window.BOUNTY_TARGET_ID = (VM_BOUNTY && VM_BOUNTY.active) ? VM_BOUNTY.target_id : null;
-    _mark('data-ok');
   } catch(e){
     const slow = (e && e.message==='timeout');
     body.innerHTML = `<div class="empty" style="padding:24px;text-align:center">
@@ -14799,13 +14795,10 @@ async function renderVmatch(){
   }
 
   // --- 🎖️ Insights du manager : surnom + carte de forme + némésis + série ---
-  _mark('pre-insights');
   try { html += vmInsightsHTML(history); } catch(e){}
-  _mark('post-insights');
 
   // --- 🧠 Guide tactique : comment prendre le contrôle de ses matchs ---
   try { html += vmTacticGuideHTML(); } catch(e){}
-  _mark('post-guide');
 
   // --- Porte-monnaie KORA : solde + boutique (Pass, joker) + relevé ---
   {
@@ -14858,7 +14851,6 @@ async function renderVmatch(){
       <div id="vmKoraRichBox"></div>
     </div>`;
   }
-  _mark('post-kora');
 
   // --- Défis reçus (à moi de jouer) ---
   if(incoming.length){
@@ -14902,7 +14894,6 @@ async function renderVmatch(){
       quotaChip = `<span style="display:inline-block;margin-left:6px;color:var(--muted);font-size:.72rem">série ${qStreak} · encore ${need} victoire${need>1?'s':''} pour l'invitation bonus</span>`;
     }
     // La « tête mise à prix » est marquée dans la liste : la défier = match de PRIME.
-    _mark('pre-opplist');
     const btActive = vmBountyActive() && !VM_BOUNTY.is_target;
     const btId = btActive ? VM_BOUNTY.target_id : null;
     // La cible de prime doit TOUJOURS être défiable tant qu'il reste des invitations
@@ -14929,9 +14920,7 @@ async function renderVmatch(){
       <div class="hint" style="font-size:.76rem;margin-top:3px">Défis du jour restants&nbsp;: <b>${remaining}/${limit}</b>${quotaChip}</div>
     </div>`;
     // 🎲 Événement & 🎯 objectif du jour (ambiance narrative, stable par jour)
-    _mark('pre-dailyevent');
     try { html += vmDailyEventHTML(); } catch(e){}
-    _mark('post-dailyevent');
   }
   }  // fin du bloc fenêtre ouverte
 
@@ -14965,7 +14954,6 @@ async function renderVmatch(){
   }
 
   // --- Historique ---
-  _mark('pre-history');
   html += `<div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin:16px 0 8px">Historique ${history.length?`· <span style="color:#4ade80">${w}V</span> <span style="color:var(--muted)">${d}N</span> <span style="color:var(--live,#e0574a)">${l}D</span>`:''}</div>`;
   if(!history.length){
     html += `<div class="empty">Aucun match joué pour l'instant. Lance ton premier défi&nbsp;!</div>`;
@@ -15074,8 +15062,6 @@ async function renderVmatch(){
     }
   }
 
-  _mark('post-history');
-  _mark('html-built');
   body.innerHTML = html;
 
   // Monte le centre de classements (périodes + catégories). On vide le cache

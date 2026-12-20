@@ -173,6 +173,7 @@
       const span = document.createElement('span');
       span.innerHTML = ic(EMOJI_MAP[m[0]], 16);
       span.setAttribute('data-emoji-ic','');
+      span.setAttribute('data-no-emojify','');   // empêche l'observer de re-scanner ce SVG
       frag.appendChild(span);
       last = m.index + m[0].length;
     }
@@ -200,18 +201,26 @@
   }
 
   // Observe le DOM : convertit les emojis des contenus injectés dynamiquement.
+  // IMPORTANT : on DÉCONNECTE l'observer pendant la conversion, sinon chaque SVG
+  // inséré déclenche une nouvelle mutation → re-scan → cascade quadratique
+  // (gel de plusieurs minutes sur un écran chargé en emojis). On regroupe aussi
+  // les mutations dans un microtask pour ne scanner qu'une fois par salve.
+  let _obs = null, _scanQueued = false;
+  function emojifySafe(root){
+    if(_obs) _obs.disconnect();
+    try { emojifyIcons(root); } catch(e){}
+    if(_obs) _obs.observe(document.body, { childList:true, subtree:true });
+  }
   function startEmojiObserver(){
     if(!document.body) { document.addEventListener('DOMContentLoaded', startEmojiObserver); return; }
     emojifyIcons(document.body);
-    const obs = new MutationObserver(muts=>{
-      for(const mu of muts){
-        mu.addedNodes && mu.addedNodes.forEach(node=>{
-          if(node.nodeType===3) emojifyNode(node);
-          else if(node.nodeType===1) emojifyIcons(node);
-        });
-      }
+    _obs = new MutationObserver(()=>{
+      if(_scanQueued) return;
+      _scanQueued = true;
+      // Une seule passe par salve de mutations, observer déconnecté pendant la passe.
+      Promise.resolve().then(()=>{ _scanQueued = false; emojifySafe(document.body); });
     });
-    obs.observe(document.body, { childList:true, subtree:true });
+    _obs.observe(document.body, { childList:true, subtree:true });
   }
 
   // Expose en global + helper window.ic
