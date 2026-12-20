@@ -14698,20 +14698,28 @@ async function renderVmatch(){
   body.innerHTML = '<div class="empty">Chargement…</div>';
   // Cible « tête mise à prix » active (pour l'auto-résolution des défis la visant).
   let VM_BOUNTY=null, VM_LEAGUE=null;
-  try { VM_BOUNTY = await api.bountyState(); window.BOUNTY_TARGET_ID = (VM_BOUNTY && VM_BOUNTY.active) ? VM_BOUNTY.target_id : null; } catch(e){}
+  // Ligue virtuelle ELO : sync incrémental lancé EN FOND (ne bloque pas l'affichage).
+  try { Promise.resolve(api.vmatchEloSync()).catch(()=>{}); } catch(e){}
+  // Garde-fou anti-blocage : si les données principales ne reviennent pas sous 18 s,
+  // on affiche une erreur avec bouton « Réessayer » au lieu d'un chargement infini.
+  const vmTimeout = (p, ms)=> Promise.race([p, new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')), ms))]);
+  try { VM_BOUNTY = await vmTimeout(api.bountyState(), 18000); window.BOUNTY_TARGET_ID = (VM_BOUNTY && VM_BOUNTY.active) ? VM_BOUNTY.target_id : null; } catch(e){}
   try { VM_LEAGUE = await api.leagueState(); } catch(e){}
-  // Ligue virtuelle ELO : sync incrémental (ne traite que les nouveaux matchs).
-  try { await api.vmatchEloSync(); } catch(e){}
   let myElo=null, eloBoard=[], eloTitle=null;
   try { [myElo, eloBoard, eloTitle] = await Promise.all([api.vmatchMyElo(), api.vmatchEloBoard(20), api.vmatchEloMonthTitle()]); } catch(e){}
   let pending=[], history=[], opponents=[], today=0, leaderboard=[], badges=[], win={open:true}, quota=null;
   try {
-    [pending, history, opponents, today, leaderboard, badges, win, quota] = await Promise.all([
+    [pending, history, opponents, today, leaderboard, badges, win, quota] = await vmTimeout(Promise.all([
       api.vmatchPending(), api.vmatchHistory(), api.vmatchOpponents(), api.vmatchCreatedToday(),
       api.vmatchLeaderboard(), api.vmatchBadges(), api.vmatchWindow(), api.vmatchQuota()
-    ]);
+    ]), 18000);
   } catch(e){
-    body.innerHTML = '<div class="empty">Matchs virtuels indisponibles (scripts 264 + 265 à passer).</div>';
+    const slow = (e && e.message==='timeout');
+    body.innerHTML = `<div class="empty" style="padding:24px;text-align:center">
+      ${slow ? 'Le chargement des matchs virtuels prend trop de temps (connexion lente ou serveur occupé).' : 'Matchs virtuels momentanément indisponibles.'}
+      <br><br><button id="vmRetry" class="bid-btn" style="width:auto;margin:0 auto;padding:9px 20px">↻ Réessayer</button>
+    </div>`;
+    const rb=$('vmRetry'); if(rb) rb.onclick=()=>renderVmatch();
     return;
   }
   VMATCH_WINDOW = win;
