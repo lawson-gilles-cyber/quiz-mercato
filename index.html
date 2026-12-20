@@ -14540,14 +14540,18 @@ async function renderVmDailyGoal(){
 // façon ROBUSTE — par id OU par nom d'équipe normalisé. Évite qu'un VM_BOUNTY
 // légèrement désynchronisé (ou un homonyme) fasse traiter un match de prime
 // comme un défi normal (→ Pass réclamé à tort). Le serveur reste l'arbitre final.
-function vmBountyActive(){ return VM_BOUNTY && !VM_BOUNTY.__error && VM_BOUNTY.active; }
+// NB : VM_BOUNTY est local à renderVmatch ; on le lit via window.VM_BOUNTY
+// (exposé dans renderVmatch) pour que ces helpers globaux y accèdent sans
+// ReferenceError.
+function vmBountyActive(){ const B=window.VM_BOUNTY; return B && !B.__error && B.active; }
 function vmNormName(s){ return String(s||'').toLowerCase().replace(/[🏹\s]+/g,' ').replace(/—.*$/,'').replace(/tête mise à prix/,'').trim(); }
 function vmIsBountyTarget(oppId, oppName){
+  const B=window.VM_BOUNTY;
   if(!vmBountyActive()) return false;
-  if(oppId && VM_BOUNTY.target_id && oppId === VM_BOUNTY.target_id) return true;   // match d'id (cas normal)
+  if(oppId && B.target_id && oppId === B.target_id) return true;   // match d'id (cas normal)
   // Repli par nom : si l'id ne colle pas mais que le nom correspond à la cible,
   // on considère que c'est bien la tête mise à prix (le serveur confirmera).
-  const tgt = vmNormName(VM_BOUNTY.target_name);
+  const tgt = vmNormName(B.target_name);
   return !!tgt && vmNormName(oppName) === tgt;
 }
 
@@ -14695,14 +14699,7 @@ function vmInsightsHTML(history){
 
 async function renderVmatch(){
   const body = $('vmatchBody'); if(!body) return;
-  // [DIAG] instrumentation non-intrusive : temps cumulés dans window._VMT (pas de DOM)
-  const _t0 = (performance&&performance.now)?performance.now():Date.now();
-  window._VMT = [];
-  const _mk = (lbl)=>{ try{ window._VMT.push(lbl+' '+Math.round(((performance&&performance.now)?performance.now():Date.now())-_t0)+'ms'); }catch(e){} };
-  _mk('start');
   body.innerHTML = '<div class="empty">Chargement…</div>';
-  // [DIAG] si le rendu bloque, affiche les temps atteints après 8s.
-  try { setTimeout(()=>{ if(window._VMT && !window._VMT.__done) alert('VMT (bloqué): '+window._VMT.join(' | ')); }, 8000); } catch(e){}
   // Cible « tête mise à prix » active (pour l'auto-résolution des défis la visant).
   let VM_BOUNTY=null, VM_LEAGUE=null;
   // Ligue virtuelle ELO : sync incrémental lancé EN FOND (ne bloque pas l'affichage).
@@ -14724,12 +14721,11 @@ async function renderVmatch(){
       soft(api.vmatchCreatedToday(), 0),   soft(api.vmatchLeaderboard(), []),  soft(api.vmatchBadges(), []),
       soft(api.vmatchWindow(), {open:true}), soft(api.vmatchQuota(), null)
     ]), 18000);
-    VM_BOUNTY=R[0]; VM_LEAGUE=R[1];
+    VM_BOUNTY=R[0]; VM_LEAGUE=R[1]; window.VM_BOUNTY=VM_BOUNTY;
     myElo=R[2]; eloBoard=R[3]||[]; eloTitle=R[4];
     pending=R[5]||[]; history=R[6]||[]; opponents=R[7]||[]; today=R[8]||0;
     leaderboard=R[9]||[]; badges=R[10]||[]; win=R[11]||{open:true}; quota=R[12];
     window.BOUNTY_TARGET_ID = (VM_BOUNTY && VM_BOUNTY.active) ? VM_BOUNTY.target_id : null;
-    _mk('data-ok');
   } catch(e){
     const slow = (e && e.message==='timeout');
     body.innerHTML = `<div class="empty" style="padding:24px;text-align:center">
@@ -14808,11 +14804,9 @@ async function renderVmatch(){
 
   // --- 🧠 Guide tactique : comment prendre le contrôle de ses matchs ---
   try { html += vmTacticGuideHTML(); } catch(e){}
-  _mk('post-guide');
 
   // --- Porte-monnaie KORA : solde + boutique (Pass, joker) + relevé ---
   {
-    _mk('pre-kora');
     const kora = quota ? (quota.kora|0) : 0;
     const passCost = quota ? (quota.kora_pass_cost|10) : 10;
     const jokerCost = quota ? (quota.kora_joker_cost|6) : 6;
@@ -14862,8 +14856,6 @@ async function renderVmatch(){
       <div id="vmKoraRichBox"></div>
     </div>`;
   }
-  _mk('post-kora');
-  _mk('counts in='+(incoming&&incoming.length)+' opp='+(opponents&&opponents.length)+' win='+winOpen);
 
   // --- Défis reçus (à moi de jouer) ---
   if(incoming.length){
@@ -14885,15 +14877,11 @@ async function renderVmatch(){
       </div>`).join('');
   }
 
-  _mk('post-incoming');
   // --- Nouveau défi (seulement si la fenêtre est ouverte) ---
   if(!winOpen){
     // fenêtre fermée : pas de bloc « lancer un défi »
   } else {
-  try {
-  _mk('pre-opplist-build');
   html += `<div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin:16px 0 8px">Lancer un défi</div>`;
-  _mk('X after-title opp='+opponents.length+' rem='+remaining);
   if(!opponents.length){
     html += `<div class="empty">Aucun adversaire disponible pour l'instant.</div>`;
   } else if(remaining<=0){
@@ -14917,12 +14905,10 @@ async function renderVmatch(){
     // de prime — même si elle n'est plus dans la liste des adversaires "normaux".
     // On l'injecte si aucun adversaire de la liste ne correspond (par id NI par nom).
     let vmOppList = opponents.slice();
-    _mk('A btActive='+btActive);
     if(btActive){
       const primeLeft = (VM_BOUNTY.invites_left!=null) ? (VM_BOUNTY.invites_left|0)
                          : Math.max(0, (VM_BOUNTY.max_matches|0) - (VM_BOUNTY.played|0));
       const already = vmOppList.some(o=>vmIsBountyTarget(o.id, o.team_name));
-      _mk('B already='+already);
       if(primeLeft>0 && !already){
         vmOppList.unshift({ id: btId, team_name: VM_BOUNTY.target_name || 'la cible' });
       }
@@ -14931,7 +14917,7 @@ async function renderVmatch(){
     const optIsBounty = o => btActive && vmIsBountyTarget(o.id, o.team_name);
     html += `<div class="card" style="background:var(--pitch);border:1px solid var(--line);border-radius:12px;padding:14px 15px;margin-bottom:10px">
       <div style="display:flex;gap:9px;align-items:center;flex-wrap:wrap">
-        <select id="vmOpponent" style="flex:1;min-width:160px;padding:9px">${(()=>{_mk('C pre-map');const r=vmOppList.map(o=>{const b=optIsBounty(o);return `<option value="${o.id}"${b?' data-bounty="1"':''}>${b?'🏹 ':''}${vmEsc(o.team_name)}${b?' — tête mise à prix':''}</option>`;}).join('');_mk('D post-map');return r;})()}</select>
+        <select id="vmOpponent" style="flex:1;min-width:160px;padding:9px">${vmOppList.map(o=>{const b=optIsBounty(o);return `<option value="${o.id}"${b?' data-bounty="1"':''}>${b?'🏹 ':''}${vmEsc(o.team_name)}${b?' — tête mise à prix':''}</option>`;}).join('')}</select>
         <button class="btn" id="vmNewBtn" style="background:var(--transfer);color:#1a1a1a;border:none;border-radius:8px;padding:9px 15px;font-weight:700;cursor:pointer">Composer mon onze →</button>
       </div>
       <div id="vmOppMode" style="font-size:.76rem;margin-top:7px;min-height:1.1em"></div>
@@ -14940,9 +14926,7 @@ async function renderVmatch(){
     </div>`;
     // 🎲 Événement & 🎯 objectif du jour (ambiance narrative, stable par jour)
     try { html += vmDailyEventHTML(); } catch(e){}
-    _mk('post-opplist');
   }
-  } catch(err){ _mk('!!!EXCEPTION '+(err&&err.message||err)); throw err; }
   }  // fin du bloc fenêtre ouverte
 
   // --- Modes de jeu : SÉRIES BO3/BO5 (rendu asynchrone) ---
@@ -14957,7 +14941,6 @@ async function renderVmatch(){
   html += `<div id="vmDetentionPanel" style="margin:16px 0 0"></div>`;
   // --- Plan machiavélique : La Dîme du Sang (rendu asynchrone) ---
   html += `<div id="vmTithePanel" style="margin:16px 0 0"></div>`;
-  _mk('post-panels');
 
   // --- Défis envoyés (en attente) ---
   if(outgoing.length){
@@ -14997,7 +14980,6 @@ async function renderVmatch(){
   }
 
   // --- Centre de CLASSEMENTS (périodes + catégories) ---
-  _mk('post-history');
   html += `<div id="vmRankCenter" style="margin-top:20px"></div>`;
 
   // --- LIGUE VIRTUELLE (ELO + divisions) ---
@@ -15085,7 +15067,6 @@ async function renderVmatch(){
     }
   }
 
-  _mk('html-built'); try{ window._VMT.__done=true; }catch(e){}
   body.innerHTML = html;
 
   // Monte le centre de classements (périodes + catégories). On vide le cache
