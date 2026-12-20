@@ -9988,8 +9988,10 @@ async function renderHomeBounty(){
   } else if(active){
     const left = (st.invites_left!=null) ? st.invites_left : Math.max(0,max-played);
     if(left<=0){
-      // Quota de prime épuisé : message explicite (évite la confusion « je n'arrive plus à le défier »).
-      action = `<span style="font-size:.82rem;color:var(--transfer);font-weight:700">✅ Tes ${max} invitations sont utilisées — chasse terminée${(w+l>0)?` · bilan versé automatiquement à la fin`:''}</span>`;
+      // Quota de prime épuisé : message explicite. On insiste sur le fait que le
+      // bonus n'est PAS versé maintenant mais À LA CLÔTURE (confusion fréquente).
+      const verdict = (w>l) ? ` · <b style="color:#4ade80">tu mènes ${w}–${l}</b>` : (l>w ? ` · mené ${w}–${l}` : ` · à égalité ${w}–${l}`);
+      action = `<span style="font-size:.82rem;color:var(--transfer);font-weight:700">✅ Tes ${max} invitations sont utilisées${verdict}</span>${(w+l>0)?`<div style="font-size:.74rem;color:var(--muted);margin-top:3px">⏳ Le bonus n'est <b>pas encore versé</b> : le bilan se règle <b>à la clôture de la prime</b>, pas maintenant.</div>`:''}`;
     } else {
       const hint = (w+l>0)
         ? ` · bilan versé <b>automatiquement</b> à la fin ou après tes ${max} matchs`
@@ -10048,13 +10050,25 @@ async function renderBountyReport(){
   const earned=r.koras_earned||0, spent=r.koras_spent||0, bal=r.koras_balance||0;
 
   // Volet virement de prime.
+  const rewardWin = r.reward_win||100;
   let vireHtml;
   if(r.settled && r.won){
-    vireHtml = `<span style="color:#4ade80;font-weight:800">${ic('check',16)} Virement reçu — +${r.reward_got||r.reward_win||100} 🪙</span>`;
+    vireHtml = `<span style="color:#4ade80;font-weight:800">${ic('check',16)} Virement reçu — +${r.reward_got||rewardWin} 🪙</span>`;
   } else if(r.settled && !r.won){
     vireHtml = `<span style="color:var(--muted);font-weight:700">Bilan réglé — la cible a sauvé sa tête</span>`;
   } else if(played>0){
-    vireHtml = `<span style="color:var(--transfer);font-weight:700">${ic('clock',16)} En attente — versé automatiquement à la fin ou après tes ${max} matchs</span>`;
+    // Prime EN COURS : on explique clairement que le bonus se règle À LA CLÔTURE,
+    // pas match par match (source de confusion chez les chasseurs).
+    if(w>l){
+      vireHtml = `<span style="color:#4ade80;font-weight:800">${ic('trophy',16)} Tu mènes ${w}–${l} 🔥</span>
+        <div style="font-size:.76rem;color:var(--muted);margin-top:4px">Si tu gardes l'avantage, tu touches <b style="color:var(--transfer)">+${rewardWin} Koras</b> <b>à la clôture de la prime</b> (pas maintenant). Rien n'est encore versé : le bilan se règle à la fin.</div>`;
+    } else if(l>w){
+      vireHtml = `<span style="color:var(--live,#e0574a);font-weight:700">${ic('clock',16)} Tu es mené ${w}–${l}</span>
+        <div style="font-size:.76rem;color:var(--muted);margin-top:4px">Il te reste des matchs pour repasser devant. Le bilan sera réglé <b>à la clôture</b> — remonte la pente !</div>`;
+    } else {
+      vireHtml = `<span style="color:var(--transfer);font-weight:700">${ic('clock',16)} À égalité ${w}–${l}</span>
+        <div style="font-size:.76rem;color:var(--muted);margin-top:4px">Le bonus de <b style="color:var(--transfer)">+${rewardWin} Koras</b> se règle <b>à la clôture de la prime</b>, pas match par match. Prends l'avantage !</div>`;
+    }
   } else {
     vireHtml = `<span style="color:var(--muted)">Pas encore de match de prime joué</span>`;
   }
