@@ -14703,16 +14703,25 @@ async function renderVmatch(){
   // Garde-fou anti-blocage : si les données principales ne reviennent pas sous 18 s,
   // on affiche une erreur avec bouton « Réessayer » au lieu d'un chargement infini.
   const vmTimeout = (p, ms)=> Promise.race([p, new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')), ms))]);
-  try { VM_BOUNTY = await vmTimeout(api.bountyState(), 18000); window.BOUNTY_TARGET_ID = (VM_BOUNTY && VM_BOUNTY.active) ? VM_BOUNTY.target_id : null; } catch(e){}
-  try { VM_LEAGUE = await api.leagueState(); } catch(e){}
+  // Un helper qui ne rejette jamais (→ un appel lent/échoué ne bloque pas les autres).
+  const soft = (p, fb)=> Promise.resolve(p).catch(()=>fb);
+  // TOUT le essentiel chargé EN PARALLÈLE (au lieu de 3 vagues séquentielles) et
+  // chaque appel protégé : aucun appel lent ne fait attendre les autres.
   let myElo=null, eloBoard=[], eloTitle=null;
-  try { [myElo, eloBoard, eloTitle] = await Promise.all([api.vmatchMyElo(), api.vmatchEloBoard(20), api.vmatchEloMonthTitle()]); } catch(e){}
   let pending=[], history=[], opponents=[], today=0, leaderboard=[], badges=[], win={open:true}, quota=null;
   try {
-    [pending, history, opponents, today, leaderboard, badges, win, quota] = await vmTimeout(Promise.all([
-      api.vmatchPending(), api.vmatchHistory(), api.vmatchOpponents(), api.vmatchCreatedToday(),
-      api.vmatchLeaderboard(), api.vmatchBadges(), api.vmatchWindow(), api.vmatchQuota()
+    const R = await vmTimeout(Promise.all([
+      soft(api.bountyState(), null),       soft(api.leagueState(), null),
+      soft(api.vmatchMyElo(), null),       soft(api.vmatchEloBoard(20), []),   soft(api.vmatchEloMonthTitle(), null),
+      soft(api.vmatchPending(), []),       soft(api.vmatchHistory(), []),      soft(api.vmatchOpponents(), []),
+      soft(api.vmatchCreatedToday(), 0),   soft(api.vmatchLeaderboard(), []),  soft(api.vmatchBadges(), []),
+      soft(api.vmatchWindow(), {open:true}), soft(api.vmatchQuota(), null)
     ]), 18000);
+    VM_BOUNTY=R[0]; VM_LEAGUE=R[1];
+    myElo=R[2]; eloBoard=R[3]||[]; eloTitle=R[4];
+    pending=R[5]||[]; history=R[6]||[]; opponents=R[7]||[]; today=R[8]||0;
+    leaderboard=R[9]||[]; badges=R[10]||[]; win=R[11]||{open:true}; quota=R[12];
+    window.BOUNTY_TARGET_ID = (VM_BOUNTY && VM_BOUNTY.active) ? VM_BOUNTY.target_id : null;
   } catch(e){
     const slow = (e && e.message==='timeout');
     body.innerHTML = `<div class="empty" style="padding:24px;text-align:center">
