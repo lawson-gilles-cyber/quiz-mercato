@@ -761,7 +761,7 @@ export async function adminRecordPerformance(perf) {
 
 // ---------- ÉCHANGES ENTRE MANAGERS ---------------------------------
 export async function listManagers() {
-  const { data } = await sb.from('qm_managers').select('id, display_name, team_name, is_admin, is_coach, coach_of').order('display_name');
+  const { data } = await sb.from('qm_managers').select('id, display_name, team_name, is_admin, is_coach, coach_of, is_test, created_at, last_seen_at').order('display_name');
   return data ?? [];
 }
 // Suppression définitive d'un manager (admin) : libère ses joueurs, bloque s'il

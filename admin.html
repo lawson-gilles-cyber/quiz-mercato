@@ -6581,8 +6581,22 @@ if($('btnCompAll')) $('btnCompAll').onclick = async ()=>{
 // --- Mise à prix (bounty) ---
 async function loadBounty(){
   if(!$('bountyTarget')) return;
-  const managers = (await api.listManagers()).filter(m=>!m.is_admin);
-  $('bountyTarget').innerHTML = managers.map(m=>`<option value="${m.id}">${m.team_name||m.display_name}</option>`).join('');
+  // On exclut admins, coachs et comptes de test (ex. doublons neutralisés).
+  const managers = (await api.listManagers()).filter(m=>!m.is_admin && !m.is_coach && !m.coach_of && !m.is_test);
+  // Désambiguïsation : si plusieurs managers portent le MÊME nom affiché,
+  // on ajoute un indice (date de création + fin d'ID) pour choisir le bon.
+  const nameOf = m => (m.team_name||m.display_name||'—');
+  const counts = {};
+  managers.forEach(m=>{ const k=nameOf(m).toLowerCase().trim(); counts[k]=(counts[k]||0)+1; });
+  const fmtDate = s => { try { return new Date(s).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit',year:'2-digit'}); } catch(e){ return ''; } };
+  const esc = s => String(s==null?'':s).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+  $('bountyTarget').innerHTML = managers.map(m=>{
+    const name = nameOf(m);
+    const dup = counts[name.toLowerCase().trim()] > 1;
+    // Indice uniquement pour les homonymes : « créé le JJ/MM/AA · #abcd »
+    const hint = dup ? ` — créé ${fmtDate(m.created_at)} · #${String(m.id).slice(0,4)}` : '';
+    return `<option value="${m.id}">${esc(name)}${hint}</option>`;
+  }).join('');
   const st = await api.adminBountyState();
   const box = $('bountyCurrent');
   if(st && st.exists && st.active){
