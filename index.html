@@ -14799,10 +14799,13 @@ async function renderVmatch(){
   }
 
   // --- 🎖️ Insights du manager : surnom + carte de forme + némésis + série ---
+  _mark('pre-insights');
   try { html += vmInsightsHTML(history); } catch(e){}
+  _mark('post-insights');
 
   // --- 🧠 Guide tactique : comment prendre le contrôle de ses matchs ---
   try { html += vmTacticGuideHTML(); } catch(e){}
+  _mark('post-guide');
 
   // --- Porte-monnaie KORA : solde + boutique (Pass, joker) + relevé ---
   {
@@ -14958,6 +14961,7 @@ async function renderVmatch(){
   }
 
   // --- Historique ---
+  _mark('pre-history');
   html += `<div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin:16px 0 8px">Historique ${history.length?`· <span style="color:#4ade80">${w}V</span> <span style="color:var(--muted)">${d}N</span> <span style="color:var(--live,#e0574a)">${l}D</span>`:''}</div>`;
   if(!history.length){
     html += `<div class="empty">Aucun match joué pour l'instant. Lance ton premier défi&nbsp;!</div>`;
@@ -15066,6 +15070,7 @@ async function renderVmatch(){
     }
   }
 
+  _mark('post-history');
   _mark('html-built');
   body.innerHTML = html;
 
