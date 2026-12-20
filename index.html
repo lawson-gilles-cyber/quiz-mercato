@@ -9939,13 +9939,15 @@ async function renderHomeBounty(){
       if(!(ov && ov.style.display==='flex')){
         lsSet(seenKey, true);
         const tgt = vmEsc(st.target_name||'la cible');
+        const maxInv = st.max_matches||15;
+        const durTxt = (st.seconds_left>0 && typeof vmFmtDuration==='function') ? vmFmtDuration(st.seconds_left) : 'un temps limité';
         if(st.is_target){
           try { showSeasonPopup(bmoji('target',72),'Ta tête est mise à prix !',
-            `Oups… <b>${tgt}</b>, tu es la cible du moment !<br><br>Pendant <b>48 h</b>, tout le monde peut te défier (jusqu'à 10 fois chacun). À toi de <b>défendre ta tête</b> : chaque bilan que tu remportes te rapporte <b>${st.reward_lose} Koras</b>. Honore tes défis… ou c'est le forfait !`,
+            `Oups… <b>${tgt}</b>, tu es la cible du moment !<br><br>Pendant encore <b>${durTxt}</b>, tout le monde peut te défier (jusqu'à ${maxInv} fois chacun). À toi de <b>défendre ta tête</b> : chaque bilan que tu remportes te rapporte <b>${st.reward_lose} Koras</b>. Honore tes défis… ou c'est le forfait !`,
             'Je défends ma tête','__home__'); } catch(e){}
         } else {
           try { showSeasonPopup(bmoji('hunter',72),'Avis de chasse ouverte !',
-            `La tête de <b>${tgt}</b> est <b>mise à prix</b> pendant <b>48 h</b> !<br><br>Tu as <b>10 invitations dédiées</b> pour le défier — <b>en plus</b> de tes défis quotidiens habituels. Si tu le domines au bilan, tu rafles <b>${st.reward_win} Koras</b> et le droit de dire que <i>« le 'bb' Shaolin Soccer a été tabassé correctement »</i>.<br><br>Mais attention : s'il te corrige, c'est <b>lui</b> qui empoche ${st.reward_lose} Koras. À l'attaque !`,
+            `La tête de <b>${tgt}</b> est <b>mise à prix</b> pour encore <b>${durTxt}</b> !<br><br>Tu as <b>${maxInv} invitations dédiées</b> pour le défier — <b>en plus</b> de tes défis quotidiens habituels. Si tu le domines au bilan, tu rafles <b>${st.reward_win} Koras</b> et le droit de dire que tu as corrigé <i>${tgt}</i> dans les règles.<br><br>Mais attention : s'il te corrige, c'est <b>lui</b> qui empoche ${st.reward_lose} Koras. À l'attaque !`,
             'Je le défie !','vmatch'); } catch(e){}
         }
       }
@@ -9958,7 +9960,7 @@ async function renderHomeBounty(){
     host.style.display='';
     host.innerHTML = `<div class="card" style="background:rgba(224,87,74,.1);border:1px solid var(--live,#e0574a);border-radius:14px;padding:14px 16px">
       <div style="display:flex;align-items:center;gap:8px"><span>${bmoji('target',34)}</span><b>Ta tête est mise à prix !</b></div>
-      <span style="font-size:.85rem;color:var(--muted);display:block;margin-top:4px">Les autres managers te défient pendant 48 h. Défends-toi : chaque bilan que tu remportes te rapporte <b>${st.reward_lose} Koras</b> !</span>
+      <span style="font-size:.85rem;color:var(--muted);display:block;margin-top:4px">Les autres managers te défient${st.seconds_left>0&&typeof vmFmtDuration==='function'?` pendant encore <b>${vmFmtDuration(st.seconds_left)}</b>`:''}. Défends-toi : chaque bilan que tu remportes te rapporte <b>${st.reward_lose} Koras</b> !</span>
       <div style="font-size:.78rem;color:var(--chalk);margin-top:10px;line-height:1.4">🏹 Tu peux choisir <b>toi-même</b> le onze et la tactique qui te défendent en prime. À défaut, c'est ta compo de ligue qui est utilisée.</div>
       <button id="btnBountyMyEleven" class="bid-btn" style="margin-top:10px;width:100%;background:var(--live,#e0574a);border:none;color:#fff;border-radius:9px;padding:10px;font-weight:800;cursor:pointer">🏹 Composer mon onze de prime</button>
     </div>`;
@@ -10009,7 +10011,7 @@ async function renderHomeBounty(){
         <span style="font-family:'Oswald','Saira Condensed',sans-serif;text-transform:uppercase;letter-spacing:1px;font-weight:700;font-size:.95rem;color:var(--transfer)">Tête mise à prix : ${vmEsc(st.target_name||'?')}</span>
         ${active?`<span style="margin-left:auto;font-size:.72rem;color:#f5c542">⏳ ${whenTxt}</span>`:''}
       </div>
-      <p style="color:var(--chalk);font-size:.84rem;margin:0 0 10px;opacity:.9"><b>${max} invitations dédiées</b> contre lui en 48 h <span style="color:var(--muted)">(en plus de tes défis quotidiens normaux)</span>. Bilan gagnant → <b style="color:#4ade80">+${st.reward_win} Koras</b>. Sinon, il empoche <b>${st.reward_lose} Koras</b>.</p>
+      <p style="color:var(--chalk);font-size:.84rem;margin:0 0 10px;opacity:.9"><b>${max} invitations dédiées</b> contre lui <span style="color:var(--muted)">(en plus de tes défis quotidiens normaux)</span>. Bilan gagnant → <b style="color:#4ade80">+${st.reward_win} Koras</b>. Sinon, il empoche <b>${st.reward_lose} Koras</b>. <span style="color:var(--muted)">Le bonus est réglé à la clôture de la chasse.</span></p>
       <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px">
         <span style="font-weight:900;font-size:1.05rem;color:${ahead?'#4ade80':(l>w?'var(--live,#e0574a)':'var(--muted)')}">${w}V · ${l}D</span>
         <span style="font-size:.8rem;font-weight:800;color:${played>=max?'var(--transfer)':'var(--muted)'}">Prime : ${played}/${max} joués${played>=max?' ✓':''}</span>
