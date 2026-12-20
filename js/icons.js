@@ -205,20 +205,37 @@
   // inséré déclenche une nouvelle mutation → re-scan → cascade quadratique
   // (gel de plusieurs minutes sur un écran chargé en emojis). On regroupe aussi
   // les mutations dans un microtask pour ne scanner qu'une fois par salve.
-  let _obs = null, _scanQueued = false;
-  function emojifySafe(root){
-    if(_obs) _obs.disconnect();
-    try { emojifyIcons(root); } catch(e){}
-    if(_obs) _obs.observe(document.body, { childList:true, subtree:true });
+  let _obs = null;
+  let _pending = [];        // nœuds ajoutés à traiter (pas tout le body !)
+  let _scanQueued = false;
+  function flushEmoji(){
+    _scanQueued = false;
+    const batch = _pending; _pending = [];
+    if(!batch.length) return;
+    if(_obs) _obs.disconnect();              // on ne réveille pas l'observer sur nos propres SVG
+    try {
+      for(const node of batch){
+        if(!node || !node.isConnected) continue;
+        if(node.nodeType===3) emojifyNode(node);
+        else if(node.nodeType===1){
+          // ignore nos propres SVG/spans déjà convertis
+          if(node.hasAttribute && (node.hasAttribute('data-no-emojify') || node.hasAttribute('data-emoji-ic'))) continue;
+          emojifyIcons(node);
+        }
+      }
+    } catch(e){}
+    if(_obs && document.body) _obs.observe(document.body, { childList:true, subtree:true });
   }
   function startEmojiObserver(){
     if(!document.body) { document.addEventListener('DOMContentLoaded', startEmojiObserver); return; }
     emojifyIcons(document.body);
-    _obs = new MutationObserver(()=>{
+    _obs = new MutationObserver(muts=>{
+      for(const mu of muts){
+        if(mu.addedNodes) mu.addedNodes.forEach(n=>_pending.push(n));
+      }
       if(_scanQueued) return;
       _scanQueued = true;
-      // Une seule passe par salve de mutations, observer déconnecté pendant la passe.
-      Promise.resolve().then(()=>{ _scanQueued = false; emojifySafe(document.body); });
+      Promise.resolve().then(flushEmoji);   // une passe par salve, sur les NOUVEAUX nœuds seulement
     });
     _obs.observe(document.body, { childList:true, subtree:true });
   }

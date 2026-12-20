@@ -14695,6 +14695,14 @@ function vmInsightsHTML(history){
 
 async function renderVmatch(){
   const body = $('vmatchBody'); if(!body) return;
+  // [DIAG] instrumentation non-intrusive : temps cumulés dans window._VMT (pas de DOM)
+  const _t0 = (performance&&performance.now)?performance.now():Date.now();
+  window._VMT = [];
+  const _mk = (lbl)=>{ try{ window._VMT.push(lbl+' '+Math.round(((performance&&performance.now)?performance.now():Date.now())-_t0)+'ms'); }catch(e){} };
+  _mk('start');
+  body.innerHTML = '<div class="empty">Chargement…</div>';
+  // [DIAG] si le rendu bloque, affiche les temps atteints après 8s.
+  try { setTimeout(()=>{ if(window._VMT && !window._VMT.__done) alert('VMT (bloqué): '+window._VMT.join(' | ')); }, 8000); } catch(e){}
   // Cible « tête mise à prix » active (pour l'auto-résolution des défis la visant).
   let VM_BOUNTY=null, VM_LEAGUE=null;
   // Ligue virtuelle ELO : sync incrémental lancé EN FOND (ne bloque pas l'affichage).
@@ -14721,6 +14729,7 @@ async function renderVmatch(){
     pending=R[5]||[]; history=R[6]||[]; opponents=R[7]||[]; today=R[8]||0;
     leaderboard=R[9]||[]; badges=R[10]||[]; win=R[11]||{open:true}; quota=R[12];
     window.BOUNTY_TARGET_ID = (VM_BOUNTY && VM_BOUNTY.active) ? VM_BOUNTY.target_id : null;
+    _mk('data-ok');
   } catch(e){
     const slow = (e && e.message==='timeout');
     body.innerHTML = `<div class="empty" style="padding:24px;text-align:center">
@@ -14799,9 +14808,11 @@ async function renderVmatch(){
 
   // --- 🧠 Guide tactique : comment prendre le contrôle de ses matchs ---
   try { html += vmTacticGuideHTML(); } catch(e){}
+  _mk('post-guide');
 
   // --- Porte-monnaie KORA : solde + boutique (Pass, joker) + relevé ---
   {
+    _mk('pre-kora');
     const kora = quota ? (quota.kora|0) : 0;
     const passCost = quota ? (quota.kora_pass_cost|10) : 10;
     const jokerCost = quota ? (quota.kora_joker_cost|6) : 6;
@@ -14851,6 +14862,7 @@ async function renderVmatch(){
       <div id="vmKoraRichBox"></div>
     </div>`;
   }
+  _mk('post-kora');
 
   // --- Défis reçus (à moi de jouer) ---
   if(incoming.length){
@@ -15062,6 +15074,7 @@ async function renderVmatch(){
     }
   }
 
+  _mk('html-built'); try{ window._VMT.__done=true; }catch(e){}
   body.innerHTML = html;
 
   // Monte le centre de classements (périodes + catégories). On vide le cache
