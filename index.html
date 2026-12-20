@@ -14536,6 +14536,21 @@ async function renderVmDailyGoal(){
   };
 }
 
+// 🏹 Filet de sécurité « tête mise à prix » : reconnaît la cible de prime de
+// façon ROBUSTE — par id OU par nom d'équipe normalisé. Évite qu'un VM_BOUNTY
+// légèrement désynchronisé (ou un homonyme) fasse traiter un match de prime
+// comme un défi normal (→ Pass réclamé à tort). Le serveur reste l'arbitre final.
+function vmBountyActive(){ return VM_BOUNTY && !VM_BOUNTY.__error && VM_BOUNTY.active; }
+function vmNormName(s){ return String(s||'').toLowerCase().replace(/[🏹\s]+/g,' ').replace(/—.*$/,'').replace(/tête mise à prix/,'').trim(); }
+function vmIsBountyTarget(oppId, oppName){
+  if(!vmBountyActive()) return false;
+  if(oppId && VM_BOUNTY.target_id && oppId === VM_BOUNTY.target_id) return true;   // match d'id (cas normal)
+  // Repli par nom : si l'id ne colle pas mais que le nom correspond à la cible,
+  // on considère que c'est bien la tête mise à prix (le serveur confirmera).
+  const tgt = vmNormName(VM_BOUNTY.target_name);
+  return !!tgt && vmNormName(oppName) === tgt;
+}
+
 // 🧠 Guide tactique : panneau pédagogique (dépliable) qui montre comment avoir
 // plus de contrôle sur ses matchs. 100% front, aucun effet sur le moteur.
 function vmTacticGuideHTML(){
@@ -14863,21 +14878,25 @@ async function renderVmatch(){
       quotaChip = `<span style="display:inline-block;margin-left:6px;color:var(--muted);font-size:.72rem">série ${qStreak} · encore ${need} victoire${need>1?'s':''} pour l'invitation bonus</span>`;
     }
     // La « tête mise à prix » est marquée dans la liste : la défier = match de PRIME.
-    const btId = (VM_BOUNTY && VM_BOUNTY.active) ? VM_BOUNTY.target_id : null;
+    const btActive = vmBountyActive() && !VM_BOUNTY.is_target;
+    const btId = btActive ? VM_BOUNTY.target_id : null;
     // La cible de prime doit TOUJOURS être défiable tant qu'il reste des invitations
-    // de prime — même si elle n'est plus dans la liste des adversaires "normaux"
-    // (déjà affrontée en défi du jour, hors fenêtre, etc.). On l'injecte si absente.
+    // de prime — même si elle n'est plus dans la liste des adversaires "normaux".
+    // On l'injecte si aucun adversaire de la liste ne correspond (par id NI par nom).
     let vmOppList = opponents.slice();
-    if(btId && !VM_BOUNTY.is_target){
-      const primeLeft = Math.max(0, (VM_BOUNTY.max_matches|0) - (VM_BOUNTY.played|0));
-      const already = vmOppList.some(o=>o.id===btId);
+    if(btActive){
+      const primeLeft = (VM_BOUNTY.invites_left!=null) ? (VM_BOUNTY.invites_left|0)
+                         : Math.max(0, (VM_BOUNTY.max_matches|0) - (VM_BOUNTY.played|0));
+      const already = vmOppList.some(o=>vmIsBountyTarget(o.id, o.team_name));
       if(primeLeft>0 && !already){
         vmOppList.unshift({ id: btId, team_name: VM_BOUNTY.target_name || 'la cible' });
       }
     }
+    // Marque chaque option qui EST la cible (par id ou par nom) comme match de prime.
+    const optIsBounty = o => btActive && vmIsBountyTarget(o.id, o.team_name);
     html += `<div class="card" style="background:var(--pitch);border:1px solid var(--line);border-radius:12px;padding:14px 15px;margin-bottom:10px">
       <div style="display:flex;gap:9px;align-items:center;flex-wrap:wrap">
-        <select id="vmOpponent" style="flex:1;min-width:160px;padding:9px">${vmOppList.map(o=>`<option value="${o.id}"${o.id===btId?' data-bounty="1"':''}>${o.id===btId?'🏹 ':''}${vmEsc(o.team_name)}${o.id===btId?' — tête mise à prix':''}</option>`).join('')}</select>
+        <select id="vmOpponent" style="flex:1;min-width:160px;padding:9px">${vmOppList.map(o=>{const b=optIsBounty(o);return `<option value="${o.id}"${b?' data-bounty="1"':''}>${b?'🏹 ':''}${vmEsc(o.team_name)}${b?' — tête mise à prix':''}</option>`;}).join('')}</select>
         <button class="btn" id="vmNewBtn" style="background:var(--transfer);color:#1a1a1a;border:none;border-radius:8px;padding:9px 15px;font-weight:700;cursor:pointer">Composer mon onze →</button>
       </div>
       <div id="vmOppMode" style="font-size:.76rem;margin-top:7px;min-height:1.1em"></div>
@@ -15054,8 +15073,10 @@ async function renderVmatch(){
     // defi / prime : on reste sur Matchs virtuels et on cible le sélecteur d'adversaire.
     const sel = $('vmOpponent');
     if(which==='prime'){
-      const btId = (VM_BOUNTY && VM_BOUNTY.active) ? VM_BOUNTY.target_id : null;
-      if(sel && btId){ sel.value = btId; sel.dispatchEvent(new Event('change')); }
+      // Sélectionne l'option marquée « tête mise à prix » (data-bounty), robuste
+      // même si l'id diffère de VM_BOUNTY.target_id.
+      const opt = sel && sel.querySelector('option[data-bounty="1"]');
+      if(opt){ sel.value = opt.value; sel.dispatchEvent(new Event('change')); }
     }
     if(sel) sel.scrollIntoView({behavior:'smooth', block:'center'});
   });
@@ -15077,13 +15098,16 @@ async function renderVmatch(){
   if(nb) nb.onclick = ()=>{
     const oppId = $('vmOpponent').value;
     const oppName = $('vmOpponent').selectedOptions[0]?.textContent || '';
-    // Confirmation récap si l'adversaire est la tête mise à prix (match de prime immédiat).
-    const btId = (VM_BOUNTY && VM_BOUNTY.active) ? VM_BOUNTY.target_id : null;
-    if(btId && oppId===btId){
-      const left = Math.max(0, (VM_BOUNTY.max_matches|0) - (VM_BOUNTY.played|0));
-      if(left<=0){ toast('🏹 Tu as utilisé tes '+(VM_BOUNTY.max_matches||10)+' invitations contre la tête mise à prix. Plus de match de prime possible contre lui.','info',5000); return; }
-      const no = (VM_BOUNTY.played|0)+1;
-      if(!confirm(`🏹 Match de PRIME n°${no}/${VM_BOUNTY.max_matches||10} contre la tête mise à prix.\n\n• Il se joue immédiatement (l'adversaire répond avec son onze figé).\n• Gain : ${VM_BOUNTY.reward_win||100} 🪙 au bilan si tu le domines.\n• Ça ne touche PAS tes défis du jour.\n\nLancer ce match de prime ?`)) return;
+    // Reconnaissance ROBUSTE de la tête mise à prix (id OU nom).
+    if(vmIsBountyTarget(oppId, oppName)){
+      // invites_left vient du serveur (fiable) ; sinon on retombe sur max-played.
+      const left = (VM_BOUNTY.invites_left!=null)
+        ? (VM_BOUNTY.invites_left|0)
+        : Math.max(0, (VM_BOUNTY.max_matches|0) - (VM_BOUNTY.played|0));
+      const maxM = VM_BOUNTY.max_matches||15;
+      if(left<=0){ toast('🏹 Tu as utilisé tes '+maxM+' invitations contre la tête mise à prix. Plus de match de prime possible contre lui.','info',5000); return; }
+      const no = maxM - left + 1;
+      if(!confirm(`🏹 Match de PRIME n°${no}/${maxM} contre la tête mise à prix.\n\n• Il se joue immédiatement (l'adversaire répond avec son onze figé).\n• Gain : ${VM_BOUNTY.reward_win||100} 🪙 au bilan si tu le domines.\n• Ça ne touche PAS tes défis du jour (pas besoin de Pass).\n\nLancer ce match de prime ?`)) return;
     }
     openElevenPicker({kind:'create', opponentId: oppId, opponentName: oppName});
   };
@@ -15624,15 +15648,18 @@ async function renderVmatch(){
 
   const osel = $('vmOpponent');
   if(osel){
-    const btId = (VM_BOUNTY && VM_BOUNTY.active) ? VM_BOUNTY.target_id : null;
-    const primeLeftNow = btId ? Math.max(0, (VM_BOUNTY.max_matches|0) - (VM_BOUNTY.played|0)) : 0;
+    const primeLeftNow = vmBountyActive()
+      ? ((VM_BOUNTY.invites_left!=null) ? (VM_BOUNTY.invites_left|0) : Math.max(0, (VM_BOUNTY.max_matches|0) - (VM_BOUNTY.played|0)))
+      : 0;
     const showMode = ()=>{
       const el = $('vmOppMode'); if(!el) return;
-      if(btId && osel.value===btId){
-        // Défier la cible = TOUJOURS un match de prime (routé automatiquement).
+      const oppName = osel.selectedOptions[0]?.textContent || '';
+      // Reconnaissance ROBUSTE : id OU nom (évite le faux « défi normal » qui
+      // faisait réclamer un Pass alors que le match de prime était gratuit).
+      if(vmIsBountyTarget(osel.value, oppName)){
         el.innerHTML = primeLeftNow>0
-          ? `<span style="color:var(--transfer);font-weight:700">🏹 Mode PRIME</span> <span style="color:var(--muted)">— ce défi compte dans ta prime (${primeLeftNow} restant${primeLeftNow>1?'s':''}), pas dans tes défis du jour. Gain : ${VM_BOUNTY.reward_win||100} 🪙 si tu le bats.</span>`
-          : `<span style="color:var(--live,#e0574a);font-weight:700">🏹 Prime terminée</span> <span style="color:var(--muted)">— tu as utilisé tes ${VM_BOUNTY.max_matches||10} invitations contre lui. Tu ne peux plus le défier tant que la prime est active.</span>`;
+          ? `<span style="color:var(--transfer);font-weight:700">🏹 Mode PRIME</span> <span style="color:var(--muted)">— ce défi compte dans ta prime (${primeLeftNow} restant${primeLeftNow>1?'s':''}), pas dans tes défis du jour. <b>Pas besoin de Pass.</b> Gain : ${VM_BOUNTY.reward_win||100} 🪙 si tu le bats.</span>`
+          : `<span style="color:var(--live,#e0574a);font-weight:700">🏹 Prime terminée</span> <span style="color:var(--muted)">— tu as utilisé tes ${VM_BOUNTY.max_matches||15} invitations contre lui.</span>`;
       } else {
         el.innerHTML = `<span style="color:var(--muted)">🎟️ Défi du jour normal (compte dans tes ${limit} défis quotidiens).</span>`;
       }
