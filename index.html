@@ -14890,8 +14890,10 @@ async function renderVmatch(){
   if(!winOpen){
     // fenêtre fermée : pas de bloc « lancer un défi »
   } else {
+  try {
   _mk('pre-opplist-build');
   html += `<div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin:16px 0 8px">Lancer un défi</div>`;
+  _mk('X after-title opp='+opponents.length+' rem='+remaining);
   if(!opponents.length){
     html += `<div class="empty">Aucun adversaire disponible pour l'instant.</div>`;
   } else if(remaining<=0){
@@ -14940,6 +14942,7 @@ async function renderVmatch(){
     try { html += vmDailyEventHTML(); } catch(e){}
     _mk('post-opplist');
   }
+  } catch(err){ _mk('!!!EXCEPTION '+(err&&err.message||err)); throw err; }
   }  // fin du bloc fenêtre ouverte
 
   // --- Modes de jeu : SÉRIES BO3/BO5 (rendu asynchrone) ---
