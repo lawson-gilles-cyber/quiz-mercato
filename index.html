@@ -14933,6 +14933,7 @@ async function renderVmatch(){
     </div>`;
     // 🎲 Événement & 🎯 objectif du jour (ambiance narrative, stable par jour)
     try { html += vmDailyEventHTML(); } catch(e){}
+    _mk('post-opplist');
   }
   }  // fin du bloc fenêtre ouverte
 
@@ -14948,6 +14949,7 @@ async function renderVmatch(){
   html += `<div id="vmDetentionPanel" style="margin:16px 0 0"></div>`;
   // --- Plan machiavélique : La Dîme du Sang (rendu asynchrone) ---
   html += `<div id="vmTithePanel" style="margin:16px 0 0"></div>`;
+  _mk('post-panels');
 
   // --- Défis envoyés (en attente) ---
   if(outgoing.length){
@@ -14987,6 +14989,7 @@ async function renderVmatch(){
   }
 
   // --- Centre de CLASSEMENTS (périodes + catégories) ---
+  _mk('post-history');
   html += `<div id="vmRankCenter" style="margin-top:20px"></div>`;
 
   // --- LIGUE VIRTUELLE (ELO + divisions) ---
