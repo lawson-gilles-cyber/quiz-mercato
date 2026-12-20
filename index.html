@@ -14467,6 +14467,150 @@ async function openTacticChooser(onPick){
   });
 }
 
+// 🎲 Événement & objectif du jour (ambiance narrative) — tirés de façon
+// DÉTERMINISTE depuis la date (stables toute la journée, changent chaque jour).
+// Purement cosmétique : n'altère PAS la simulation serveur. Donne du sel aux défis.
+function vmDailyEventHTML(){
+  const I = (typeof ic==='function')?ic:(()=>'');
+  // Graine = jour calendaire (Europe/Paris approx. via date locale)
+  const now = new Date();
+  const daySeed = now.getFullYear()*1000 + (now.getMonth()+1)*50 + now.getDate();
+  const pick = (arr, salt)=> arr[(daySeed+salt) % arr.length];
+
+  const EVENTS = [
+    {ic:'flame', col:'#ff6b5e', t:'Jour de derby',   d:'Les egos sont à vif : chaque victoire a un goût de revanche.'},
+    {ic:'soccer',col:'#4ade80', t:'Festival offensif',d:'On dit que les filets vont trembler aujourd\'hui. Sors l\'artillerie.'},
+    {ic:'shield',col:'#5fd0e0', t:'Guerre des tranchées',d:'Les défenses sont solides : un seul but peut suffire.'},
+    {ic:'trophy',col:'var(--transfer)', t:'Jour de gloire',d:'Les exploits d\'aujourd\'hui marqueront les mémoires. À toi de briller.'},
+    {ic:'swords',col:'#c99bff', t:'Chasse ouverte',  d:'Personne ne se fait de cadeau : affûte ta tactique.'},
+  ];
+  const GOALS = [
+    {ic:'soccer', t:'Marque au moins 3 buts',   d:'Un carton pour marquer la journée.'},
+    {ic:'shield', t:'Garde ta cage inviolée',   d:'Zéro encaissé : la classe du Mur.'},
+    {ic:'flame',  t:'Gagne avec 2 buts d\'écart',d:'Pas de suspense : domine nettement.'},
+    {ic:'trophy', t:'Enchaîne une 2e victoire',  d:'Construis une série aujourd\'hui.'},
+  ];
+  const ev = pick(EVENTS, 0);
+  const go = pick(GOALS, 7);
+
+  return `<div class="card" style="position:relative;overflow:hidden;background:linear-gradient(135deg,var(--pitch-2),var(--pitch));border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:12px">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+      <span style="width:38px;height:38px;border-radius:11px;flex:none;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,rgba(255,107,94,.16),transparent);border:1px solid var(--line);color:${ev.col}">${I(ev.ic,20)}</span>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:.66rem;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted)">🎲 Événement du jour</div>
+        <div style="font-weight:800;font-size:.96rem;color:${ev.col}">${ev.t}</div>
+      </div>
+    </div>
+    <div style="font-size:.8rem;color:var(--muted);margin-bottom:11px">${ev.d}</div>
+    <div style="display:flex;align-items:center;gap:9px;padding-top:10px;border-top:1px solid var(--line)">
+      <span style="width:30px;height:30px;border-radius:9px;flex:none;display:flex;align-items:center;justify-content:center;background:var(--pitch-2);border:1px solid var(--line);color:var(--transfer)">${I(go.ic,16)}</span>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:.66rem;text-transform:uppercase;letter-spacing:1px;color:var(--muted)">🎯 Objectif bonus</div>
+        <div style="font-size:.86rem;font-weight:700">${go.t}</div>
+      </div>
+    </div>
+    <div style="font-size:.72rem;color:var(--muted);margin-top:6px;padding-left:2px">${go.d} <span style="opacity:.7">· pour le fun, sans effet sur les gains</span></div>
+  </div>`;
+}
+
+// 🎖️ Insights du manager (100% calculés depuis l'historique déjà chargé) :
+//   • Surnom dynamique selon le style de jeu
+//   • Carte de forme : frise V/N/D des 5 derniers matchs
+//   • Série en cours (effet "en feu" dès 3 victoires)
+//   • Némésis : l'adversaire qui te bat le plus
+function vmInsightsHTML(history){
+  const I = (typeof ic==='function')?ic:(()=>'');
+  const H = Array.isArray(history) ? history : [];
+  if(H.length < 2) return '';   // pas assez de matchs pour des insights pertinents
+
+  // --- Agrégats globaux ---
+  let w=0,d=0,l=0,gf=0,ga=0, cleanSheets=0, bigWins=0;
+  H.forEach(h=>{
+    const mg=h.my_goals|0, og=h.other_goals|0;
+    gf+=mg; ga+=og;
+    if(h.outcome==='win'){ w++; if(mg-og>=3) bigWins++; }
+    else if(h.outcome==='draw') d++;
+    else if(h.outcome==='loss') l++;
+    if(og===0) cleanSheets++;
+  });
+  const games=H.length;
+  const avgGf = gf/games, avgGa = ga/games;
+
+  // --- Surnom dynamique (choisit le trait le plus marquant) ---
+  let nick = {label:'Le Compétiteur', ic:'swords', col:'#5fd0e0'};
+  const winRate = w/games;
+  if(winRate>=0.6 && games>=4)           nick = {label:'La Machine', ic:'trophy', col:'var(--transfer)'};
+  else if(avgGf>=2.6)                    nick = {label:'Le Buteur fou', ic:'soccer', col:'#ff8a7d'};
+  else if(cleanSheets/games>=0.4)        nick = {label:'Le Mur', ic:'shield', col:'#5fd0e0'};
+  else if(d/games>=0.35)                 nick = {label:'Le Roi du nul', ic:'flag2', col:'var(--muted)'};
+  else if(bigWins>=2)                    nick = {label:'L\'Écraseur', ic:'flame', col:'#ff6b5e'};
+  else if(avgGa>=2.6)                    nick = {label:'Le Flambeur', ic:'flame', col:'#ffd76a'};
+
+  // --- Carte de forme : 5 derniers (l'historique est du + récent au + ancien) ---
+  const last5 = H.slice(0,5);
+  const formPills = last5.slice().reverse().map(h=>{
+    const o=h.outcome;
+    const bg=o==='win'?'var(--success,#4ade80)':(o==='loss'?'var(--live,#e0574a)':'var(--muted)');
+    const tag=o==='win'?'V':(o==='loss'?'D':'N');
+    const col=o==='draw'?'#141821':'#06240f';
+    return `<span title="${vmEsc(h.other_name||'')} ${h.my_goals}–${h.other_goals}" style="width:24px;height:24px;border-radius:7px;background:${bg};color:${o==='loss'?'#fff':col};display:inline-flex;align-items:center;justify-content:center;font-size:.72rem;font-weight:800;font-family:'Space Mono'">${tag}</span>`;
+  }).join('');
+  // Cote de forme : 5 derniers, victoire=3 / nul=1 / défaite=0, sur 15
+  const formPts = last5.reduce((a,h)=>a+(h.outcome==='win'?3:(h.outcome==='draw'?1:0)),0);
+  const formMax = last5.length*3;
+
+  // --- Série en cours (victoires consécutives depuis le + récent) ---
+  let streak=0;
+  for(const h of H){ if(h.outcome==='win') streak++; else break; }
+  const onFire = streak>=3;
+
+  // --- Némésis : adversaire qui t'a le plus battu (défaites contre lui) ---
+  const foe={};
+  H.forEach(h=>{
+    if(!h.other_id) return;
+    const f = foe[h.other_id] || (foe[h.other_id]={name:h.other_name,wins:0,losses:0,games:0});
+    f.games++;
+    if(h.outcome==='loss') f.losses++; else if(h.outcome==='win') f.wins++;
+  });
+  let nemesis=null;
+  Object.values(foe).forEach(f=>{
+    if(f.losses>f.wins && f.games>=2){
+      if(!nemesis || (f.losses-f.wins) > (nemesis.losses-nemesis.wins)) nemesis=f;
+    }
+  });
+
+  // --- Montage de l'encart ---
+  const streakChip = streak>0
+    ? `<span style="display:inline-flex;align-items:center;gap:4px;font-size:.78rem;font-weight:800;color:${onFire?'#ff6b5e':'var(--muted)'}">${onFire?I('flame',15):''}${streak} victoire${streak>1?'s':''} d'affilée${onFire?' 🔥':''}</span>`
+    : `<span style="font-size:.78rem;color:var(--muted)">Pas de série en cours</span>`;
+
+  const nemesisRow = nemesis
+    ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:9px;margin-top:9px;border-top:1px solid var(--line)">
+         <span style="display:flex;align-items:center;gap:7px;font-size:.82rem">${I('swords',15)} Ta bête noire : <b>${vmEsc(nemesis.name||'?')}</b> <span style="color:var(--live,#e0574a)">(${nemesis.wins}V-${nemesis.losses}D)</span></span>
+         <button data-vmrematch="${Object.keys(foe).find(k=>foe[k]===nemesis)}" data-vmrematchname="${vmEsc(nemesis.name||'')}" style="background:var(--pitch);border:1px solid var(--live,#e0574a);color:var(--live,#e0574a);border-radius:9px;padding:6px 11px;font-size:.76rem;font-weight:700;cursor:pointer;white-space:nowrap">Revanche →</button>
+       </div>`
+    : '';
+
+  return `<div class="card" style="position:relative;overflow:hidden;background:linear-gradient(135deg,var(--pitch-2),var(--pitch));border:1px solid var(--line);border-radius:16px;padding:15px 16px;margin-bottom:14px">
+    <div style="display:flex;align-items:center;gap:11px;margin-bottom:12px">
+      <span style="width:42px;height:42px;border-radius:12px;flex:none;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,${nick.col==='var(--transfer)'?'rgba(245,197,66,.26)':'rgba(95,208,224,.18)'},transparent);border:1px solid var(--line);color:${nick.col}">${I(nick.ic,22)}</span>
+      <div style="flex:1;min-width:0">
+        <div style="font-size:.66rem;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted)">Ton surnom</div>
+        <div style="font-family:'Archivo',sans-serif;font-weight:900;font-size:1.1rem;color:${nick.col}">${nick.label}</div>
+      </div>
+      <div style="text-align:right">
+        <div style="font-size:.66rem;text-transform:uppercase;letter-spacing:1px;color:var(--muted)">Forme</div>
+        <div style="font-size:.9rem;font-weight:800;font-family:'Space Mono';color:${formPts>=formMax*0.6?'var(--success,#4ade80)':(formPts<=formMax*0.3?'var(--live,#e0574a)':'var(--chalk)')}">${formPts}/${formMax}</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+      <div style="display:flex;align-items:center;gap:6px">${formPills}<span style="font-size:.7rem;color:var(--muted);margin-left:4px">5 derniers</span></div>
+      ${streakChip}
+    </div>
+    ${nemesisRow}
+  </div>`;
+}
+
 async function renderVmatch(){
   const body = $('vmatchBody'); if(!body) return;
   body.innerHTML = '<div class="empty">Chargement…</div>';
@@ -14551,6 +14695,9 @@ async function renderVmatch(){
     html += `<div class="card" style="background:rgba(245,197,66,.08);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:14px;font-size:.84rem;color:var(--muted)">
       ⏳ Fenêtre en cours — il te reste <b style="color:var(--chalk)">${vmFmtDuration(win.seconds_left)}</b> pour défier et jouer.</div>`;
   }
+
+  // --- 🎖️ Insights du manager : surnom + carte de forme + némésis + série ---
+  try { html += vmInsightsHTML(history); } catch(e){}
 
   // --- Porte-monnaie KORA : solde + boutique (Pass, joker) + relevé ---
   {
@@ -14667,6 +14814,8 @@ async function renderVmatch(){
       <div id="vmH2H" class="hint" style="font-size:.76rem;margin-top:3px;min-height:1.1em"></div>
       <div class="hint" style="font-size:.76rem;margin-top:3px">Défis du jour restants&nbsp;: <b>${remaining}/${limit}</b>${quotaChip}</div>
     </div>`;
+    // 🎲 Événement & 🎯 objectif du jour (ambiance narrative, stable par jour)
+    try { html += vmDailyEventHTML(); } catch(e){}
   }
   }  // fin du bloc fenêtre ouverte
 
