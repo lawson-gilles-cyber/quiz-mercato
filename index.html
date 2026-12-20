@@ -14915,10 +14915,12 @@ async function renderVmatch(){
     // de prime — même si elle n'est plus dans la liste des adversaires "normaux".
     // On l'injecte si aucun adversaire de la liste ne correspond (par id NI par nom).
     let vmOppList = opponents.slice();
+    _mk('A btActive='+btActive);
     if(btActive){
       const primeLeft = (VM_BOUNTY.invites_left!=null) ? (VM_BOUNTY.invites_left|0)
                          : Math.max(0, (VM_BOUNTY.max_matches|0) - (VM_BOUNTY.played|0));
       const already = vmOppList.some(o=>vmIsBountyTarget(o.id, o.team_name));
+      _mk('B already='+already);
       if(primeLeft>0 && !already){
         vmOppList.unshift({ id: btId, team_name: VM_BOUNTY.target_name || 'la cible' });
       }
@@ -14927,7 +14929,7 @@ async function renderVmatch(){
     const optIsBounty = o => btActive && vmIsBountyTarget(o.id, o.team_name);
     html += `<div class="card" style="background:var(--pitch);border:1px solid var(--line);border-radius:12px;padding:14px 15px;margin-bottom:10px">
       <div style="display:flex;gap:9px;align-items:center;flex-wrap:wrap">
-        <select id="vmOpponent" style="flex:1;min-width:160px;padding:9px">${vmOppList.map(o=>{const b=optIsBounty(o);return `<option value="${o.id}"${b?' data-bounty="1"':''}>${b?'🏹 ':''}${vmEsc(o.team_name)}${b?' — tête mise à prix':''}</option>`;}).join('')}</select>
+        <select id="vmOpponent" style="flex:1;min-width:160px;padding:9px">${(()=>{_mk('C pre-map');const r=vmOppList.map(o=>{const b=optIsBounty(o);return `<option value="${o.id}"${b?' data-bounty="1"':''}>${b?'🏹 ':''}${vmEsc(o.team_name)}${b?' — tête mise à prix':''}</option>`;}).join('');_mk('D post-map');return r;})()}</select>
         <button class="btn" id="vmNewBtn" style="background:var(--transfer);color:#1a1a1a;border:none;border-radius:8px;padding:9px 15px;font-weight:700;cursor:pointer">Composer mon onze →</button>
       </div>
       <div id="vmOppMode" style="font-size:.76rem;margin-top:7px;min-height:1.1em"></div>
