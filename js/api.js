@@ -3724,3 +3724,15 @@ export async function halftimeBetState(matchId) {
   if (error) { console.error('qm_vmatch_ht_bet_state:', error.message); return null; }
   return data ?? null;
 }
+
+// ---- 🏴‍☠️ Chasse au trésor (jeu éphémère) (db/465) ----
+export async function treasureState() {
+  const { data, error } = await sb.rpc('qm_treasure_state');
+  if (error) { console.error('qm_treasure_state:', error.message); return null; }
+  return data ?? null;
+}
+export async function treasureSubmit(answer) {
+  const { data, error } = await sb.rpc('qm_treasure_submit', { p_answer: answer });
+  if (error) { console.error('qm_treasure_submit:', error.message); return { error: error.message }; }
+  return data ?? null;
+}
