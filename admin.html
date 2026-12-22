@@ -6645,6 +6645,7 @@ async function loadMatchdays(){
         ${m.status==='upcoming'?`<button class="btn-primary btn-sm" data-mdopen="${m.id}">Ouvrir</button>`:''}
         ${m.status==='open'?`<button class="btn-ghost btn-sm" data-mdscore="${m.id}">Passer en notation</button>`:''}
         ${m.status==='scoring'?`<button class="btn-primary btn-sm" data-mdclose="${m.id}">Clôturer</button>`:''}
+        ${m.status==='closed'?`<button class="btn-ghost btn-sm" data-mdreopen="${m.id}" data-mdnum="${m.number}" title="Rouvrir cette journée pour corriger une note oubliée ou erronée. Après correction, re-clôture pour recalculer les points et le classement.">✏️ Rouvrir pour corriger</button>`:''}
         ${m.status!=='closed'?`<button class="btn-ghost btn-sm" data-mdduel="${m.id}" title="Apparie les managers 2 à 2 pour le Duel de la journée (tirage équilibré). Les gagnants seront désignés à la clôture.">⚔️ Générer les duels</button>`:''}
         <button class="btn-ghost btn-sm" data-mdgallery="${m.id}" data-open="${m.gallery_open?1:0}" title="${m.gallery_open?'La galerie de cette journée est ouverte à tous. Cliquer pour revenir au comportement normal (après deadline).':'Forcer l\'ouverture de la galerie de cette journée pour tous, sans attendre la deadline.'}">${m.gallery_open?'🖼️ Galerie ouverte ✓':'🖼️ Ouvrir la galerie'}</button>
         <button class="btn-ghost btn-sm" data-mdtest="${m.id}" data-istest="${m.is_test?1:0}" title="${m.is_test?'Journée de test : invisible des autres, hors classement. Cliquer pour la rendre réelle.':'Marquer cette journée comme test (invisible des autres managers, hors classement). Refusé si elle a déjà des points.'}" style="${m.is_test?'color:var(--live);border-color:rgba(224,90,77,.5)':''}">${m.is_test?'🧪 Test ✓':'🧪 Marquer test'}</button>
@@ -6702,12 +6703,34 @@ async function loadMatchdays(){
     showMsg($('msg2'),'Journée en notation — saisis les notes des joueurs.',true); loadMatchdays(); loadScoringMatchdays();
   });
   $('mdList').querySelectorAll('[data-mdclose]').forEach(b=>b.onclick=async()=>{
-    if(!confirm('Clôturer cette journée ? Les points seront calculés et ajoutés au classement.\n\nEnsuite, le bouton « Clôturer » disparaîtra (plus d\'encodage possible).')) return;
+    // Garde-fou : vérifier qu'aucun joueur aligné n'est laissé sans note.
+    let unscored = [];
+    try {
+      const players = await api.scoringPlayers(b.dataset.mdclose);
+      unscored = players.filter(p=>p.rating==null);
+    } catch(e){ /* si la vérif échoue, on n'empêche pas la clôture */ }
+    if(unscored.length>0){
+      const noms = unscored.map(p=>p.name).join(', ');
+      if(!confirm(`⚠️ ATTENTION : ${unscored.length} joueur(s) aligné(s) ne sont PAS notés et compteront 0 point :\n\n${noms}\n\nClôturer quand même ? (Tu peux annuler, saisir leurs notes, puis clôturer.)`)) return;
+    } else {
+      if(!confirm('Clôturer cette journée ? Les points seront calculés et ajoutés au classement.\n\nEnsuite, le bouton « Clôturer » disparaîtra (plus d\'encodage possible).')) return;
+    }
     const isTest = mdById[b.dataset.mdclose]?.is_test;
     const r = isTest ? await api.testSetMatchdayStatus(b.dataset.mdclose,'closed')
                      : await api.adminCloseMatchday(b.dataset.mdclose);
     if(r.error) return showMsg($('msg2'),'Échec de la clôture : '+r.error.message, false);
     showMsg($('msg2'),'Journée clôturée, points attribués. Le bouton « Clôturer » a disparu.',true); loadMatchdays();
+  });
+  // Rouvrir une journée close pour corriger une note (puis re-clôturer recalcule tout).
+  $('mdList').querySelectorAll('[data-mdreopen]').forEach(b=>b.onclick=async()=>{
+    const num = b.dataset.mdnum;
+    if(!confirm(`Rouvrir la journée ${num} pour correction ?\n\nElle repasse en « notation » : corrige la ou les notes dans la section « Saisie des notes », puis re-clôture.\n\nLa re-clôture recalcule automatiquement les points et le classement. Les managers verront les totaux à jour.`)) return;
+    const isTest = mdById[b.dataset.mdreopen]?.is_test;
+    const r = isTest ? await api.testSetMatchdayStatus(b.dataset.mdreopen,'scoring')
+                     : await api.adminSetMatchdayStatus(b.dataset.mdreopen,'scoring');
+    if(r.error) return showMsg($('msg2'),'Échec de la réouverture : '+r.error.message, false);
+    showMsg($('msg2'),`Journée ${num} rouverte en notation. Corrige les notes puis re-clôture.`,true);
+    loadMatchdays(); loadScoringMatchdays();
   });
   // Supprimer définitivement une journée (double confirmation).
   $('mdList').querySelectorAll('[data-mddelete]').forEach(b=>b.onclick=async()=>{
@@ -7093,7 +7116,14 @@ async function loadSubsJournal(mdId){
 async function loadScoringPlayers(mdId){
   if(!mdId) return;
   const [players, prog] = await Promise.all([api.scoringPlayers(mdId), api.scoringProgress(mdId)]);
-  $('scoreProgress').innerHTML = `Progression : <b style="color:${prog.scored>=prog.total&&prog.total>0?'#2e7d46':'var(--accent)'}">${prog.scored} / ${prog.total}</b> joueurs notés`;
+  const unscored = players.filter(p=>p.rating==null);
+  const warnHTML = unscored.length>0
+    ? `<div style="margin-top:6px;padding:8px 10px;border-radius:8px;background:rgba(224,87,74,.12);border:1px solid rgba(224,87,74,.4);color:#e0574a;font-size:.85rem">
+         ⚠️ <b>${unscored.length} joueur(s) aligné(s) non noté(s)</b> — ils compteront 0 à la clôture :
+         <span style="color:var(--chalk)">${unscored.map(p=>p.name).join(', ')}</span>
+       </div>`
+    : (prog.total>0 ? `<div style="margin-top:6px;color:#2e7d46;font-size:.85rem">✓ Tous les joueurs alignés sont notés.</div>` : '');
+  $('scoreProgress').innerHTML = `Progression : <b style="color:${prog.scored>=prog.total&&prog.total>0?'#2e7d46':'var(--accent)'}">${prog.scored} / ${prog.total}</b> joueurs notés` + warnHTML;
   if(players.length===0){
     $('scorePlayers').innerHTML = '<p class="hint">Aucun joueur aligné pour cette journée (les coachs n\'ont pas encore composé, ou aucune compo reconduite).</p>';
     $('btnSaveScores').style.display='none';
@@ -7101,7 +7131,7 @@ async function loadScoringPlayers(mdId){
   }
   const minWeight = (m)=>{ m=parseInt(m); if(isNaN(m)) return '—'; if(m<20) return '0%'; if(m<40) return '50%'; if(m<60) return '75%'; return '100%'; };
   $('scorePlayers').innerHTML = `<table style="width:100%"><thead><tr><th>Poste</th><th>Joueur</th><th>Équipes</th><th>Note /10</th><th>Minutes</th><th>Poids</th></tr></thead><tbody>${
-    players.map(p=>`<tr data-sc="${p.player_id}">
+    players.map(p=>`<tr data-sc="${p.player_id}"${p.rating==null?' style="background:rgba(224,87,74,.07)"':''}>
       <td><span class="pos-tag">${POS_LABELS[p.pos]||p.pos}</span></td>
       <td><b>${p.name}</b><div style="font-size:.72rem;color:var(--muted)">${p.club||'—'}</div></td>
       <td style="text-align:center"><span style="font-family:'Space Mono';color:var(--muted)">×${p.lineups_count}</span></td>
