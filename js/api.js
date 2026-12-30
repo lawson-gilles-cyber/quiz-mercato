@@ -3682,6 +3682,13 @@ export async function scratchPlay() {
   return data ?? null;
 }
 
+// ---- 🎉 Cadeau de bienvenue du Nouvel An (db/466) ----
+export async function newYearGift() {
+  const { data, error } = await sb.rpc('qm_newyear_gift');
+  if (error) { console.error('qm_newyear_gift:', error.message); return null; }
+  return data ?? null;
+}
+
 // ---- 🎯 Missions de la semaine (db/461) ----
 export async function weeklyMissions() {
   const { data, error } = await sb.rpc('qm_weekly_missions');
