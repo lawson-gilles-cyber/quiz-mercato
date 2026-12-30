@@ -14824,9 +14824,10 @@ async function renderVmatch(){
       </button>`;
     html += `<div style="display:flex;gap:9px;margin-bottom:6px;flex-wrap:wrap">
       ${cell('defi',ic('ticket',22), remaining>0?remaining:ic('check',20), remaining>0?'défis du jour':'reviennent demain', '', 'rgba(74,222,128', remaining<=0)}
-      ${primeActive ? cell('prime',ic('swords',22), primeLeft>0?primeLeft:ic('check',20), primeLeft>0?('prime sur '+vmEsc(VM_BOUNTY.target_name||'la cible')):'chasse finie', primeCd, 'rgba(245,197,66', primeLeft<=0) : ''}
+      ${primeActive ? cell('prime',ic('swords',22), primeLeft>0?primeLeft:ic('check',20), primeLeft>0?('prime '+vmEsc(VM_BOUNTY.target_name||'la cible')+' · GRATUIT'):'chasse finie', primeCd, 'rgba(245,197,66', primeLeft<=0) : ''}
       ${ligueIn ? cell('ligue',ic('trophy',22), liguePend>0?liguePend:ic('check',20), liguePend>0?'matchs de Ligue':'tout joué', ligueCd, 'rgba(224,87,74', liguePend<=0) : ''}
     </div>
+    ${primeActive && primeLeft>0 ? `<div style="font-size:.68rem;color:var(--chalk);background:rgba(245,197,66,.1);border:1px solid rgba(245,197,66,.35);border-radius:10px;padding:7px 11px;margin:0 0 9px;line-height:1.45">🏹 <b>${primeLeft} match${primeLeft>1?'s':''} de prime GRATUIT${primeLeft>1?'S':''}</b> pour défier <b>${vmEsc(VM_BOUNTY.target_name||'la cible')}</b> — <b>sans Pass</b>, séparés de tes défis du jour. Lance-les depuis le bouton de défi contre ${vmEsc(VM_BOUNTY.target_name||'la cible')}.</div>` : ''}
     <div style="font-size:.62rem;color:var(--muted);margin:0 0 11px;text-align:center">Touche un compteur pour y aller · <button id="vmHelpCompet" style="background:none;border:none;color:var(--transfer);text-decoration:underline;cursor:pointer;font-size:.62rem;padding:0">❔ c'est quoi ?</button></div>
     <div id="vmHelpCompetBox" style="display:none;margin:0 0 12px"></div>`;
   }
