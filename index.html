@@ -9972,7 +9972,7 @@ async function renderHomeBounty(){
             'Je défends ma tête','__home__'); } catch(e){}
         } else {
           try { showSeasonPopup(bmoji('hunter',72),'Avis de chasse ouverte !',
-            `La tête de <b>${tgt}</b> est <b>mise à prix</b> pour encore <b>${durTxt}</b> !<br><br>Tu as <b>${maxInv} invitations dédiées</b> pour le défier — <b>en plus</b> de tes défis quotidiens habituels. Si tu le domines au bilan, tu rafles <b>${st.reward_win} Koras</b> et le droit de dire que tu as corrigé <i>${tgt}</i> dans les règles.<br><br>Mais attention : s'il te corrige, c'est <b>lui</b> qui empoche ${st.reward_lose} Koras. À l'attaque !`,
+            `La tête de <b>${tgt}</b> est <b>mise à prix</b> pour encore <b>${durTxt}</b> !<br><br>Tu as <b>${maxInv} invitations dédiées</b> pour le défier — <b>en plus</b> de tes défis quotidiens habituels. Si tu le domines au bilan, tu rafles <b style="color:#4ade80">+${st.reward_win} Koras</b> et le droit de dire que tu as corrigé <i>${tgt}</i> dans les règles.<br><br>⚠️ <b>Mais c'est un pari</b> : si ton bilan est perdant, tu <b style="color:#e0574a">perds ${st.reward_lose} Koras</b> — et c'est <b>lui</b> qui les empoche. À l'attaque, mais vise juste !`,
             'Je le défie !','vmatch'); } catch(e){}
         }
       }
@@ -10036,7 +10036,7 @@ async function renderHomeBounty(){
         <span style="font-family:'Oswald','Saira Condensed',sans-serif;text-transform:uppercase;letter-spacing:1px;font-weight:700;font-size:.95rem;color:var(--transfer)">Tête mise à prix : ${vmEsc(st.target_name||'?')}</span>
         ${active?`<span style="margin-left:auto;font-size:.72rem;color:#f5c542">⏳ ${whenTxt}</span>`:''}
       </div>
-      <p style="color:var(--chalk);font-size:.84rem;margin:0 0 10px;opacity:.9"><b>${max} invitations dédiées</b> contre lui <span style="color:var(--muted)">(en plus de tes défis quotidiens normaux)</span>. Bilan gagnant → <b style="color:#4ade80">+${st.reward_win} Koras</b>. Sinon, il empoche <b>${st.reward_lose} Koras</b>. <span style="color:var(--muted)">Le bonus est réglé à la clôture de la chasse.</span></p>
+      <p style="color:var(--chalk);font-size:.84rem;margin:0 0 10px;opacity:.9"><b>${max} invitations dédiées</b> contre lui <span style="color:var(--muted)">(en plus de tes défis quotidiens normaux)</span>. Bilan gagnant → <b style="color:#4ade80">+${st.reward_win} Koras</b>. ⚠️ Bilan perdant → tu <b style="color:#e0574a">perds ${st.reward_lose} Koras</b> (empochés par lui). <span style="color:var(--muted)">Réglé à la clôture de la chasse.</span></p>
       <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px">
         <span style="font-weight:900;font-size:1.05rem;color:${ahead?'#4ade80':(l>w?'var(--live,#e0574a)':'var(--muted)')}">${w}V · ${l}D</span>
         <span style="font-size:.8rem;font-weight:800;color:${played>=max?'var(--transfer)':'var(--muted)'}">Prime : ${played}/${max} joués${played>=max?' ✓':''}</span>
@@ -15169,7 +15169,7 @@ async function renderVmatch(){
       const maxM = VM_BOUNTY.max_matches||15;
       if(left<=0){ toast('🏹 Tu as utilisé tes '+maxM+' invitations contre la tête mise à prix. Plus de match de prime possible contre lui.','info',5000); return; }
       const no = maxM - left + 1;
-      if(!confirm(`🏹 Match de PRIME n°${no}/${maxM} contre la tête mise à prix.\n\n• Il se joue immédiatement (l'adversaire répond avec son onze figé).\n• Gain : ${VM_BOUNTY.reward_win||100} 🪙 au bilan si tu le domines.\n• Ça ne touche PAS tes défis du jour (pas besoin de Pass).\n\nLancer ce match de prime ?`)) return;
+      if(!confirm(`🏹 Match de PRIME n°${no}/${maxM} contre la tête mise à prix.\n\n• Il se joue immédiatement (l'adversaire répond avec son onze figé).\n• ✅ Bilan gagnant : +${VM_BOUNTY.reward_win||100} 🪙.\n• ⚠️ Bilan perdant : tu PERDS ${VM_BOUNTY.reward_lose||0} 🪙 (empochés par la cible).\n• Ça ne touche PAS tes défis du jour (pas besoin de Pass).\n\nC'est un pari : lancer ce match de prime ?`)) return;
     }
     openElevenPicker({kind:'create', opponentId: oppId, opponentName: oppName});
   };
@@ -15720,7 +15720,7 @@ async function renderVmatch(){
       // faisait réclamer un Pass alors que le match de prime était gratuit).
       if(vmIsBountyTarget(osel.value, oppName)){
         el.innerHTML = primeLeftNow>0
-          ? `<span style="color:var(--transfer);font-weight:700">🏹 Mode PRIME</span> <span style="color:var(--muted)">— ce défi compte dans ta prime (${primeLeftNow} restant${primeLeftNow>1?'s':''}), pas dans tes défis du jour. <b>Pas besoin de Pass.</b> Gain : ${VM_BOUNTY.reward_win||100} 🪙 si tu le bats.</span>`
+          ? `<span style="color:var(--transfer);font-weight:700">🏹 Mode PRIME</span> <span style="color:var(--muted)">— ce défi compte dans ta prime (${primeLeftNow} restant${primeLeftNow>1?'s':''}), pas dans tes défis du jour. <b>Pas besoin de Pass.</b> Bilan gagnant : <b style="color:#4ade80">+${VM_BOUNTY.reward_win||100} 🪙</b> · bilan perdant : <b style="color:#e0574a">−${VM_BOUNTY.reward_lose||0} 🪙</b>.</span>`
           : `<span style="color:var(--live,#e0574a);font-weight:700">🏹 Prime terminée</span> <span style="color:var(--muted)">— tu as utilisé tes ${VM_BOUNTY.max_matches||15} invitations contre lui.</span>`;
       } else {
         el.innerHTML = `<span style="color:var(--muted)">🎟️ Défi du jour normal (compte dans tes ${limit} défis quotidiens).</span>`;
