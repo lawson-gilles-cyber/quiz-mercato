@@ -9758,9 +9758,10 @@ async function renderHome(){
     } catch(e){ quizOpen = false; }
     if(quizOpen){ maybeShowMercatoQuiz(); }
     else {
-      // Sinon : le quiz quotidien a la priorité ; à défaut, « Le saviez-vous ? ».
-      const dailyShown = await maybeShowDailyQuiz();
-      if(!dailyShown) maybeShowDidYouKnow({ managers, moves, auctions });
+      // Quiz du jour : ne s'ouvre PLUS automatiquement à la connexion.
+      // Il reste accessible via Plus ⋮ → « 📅 Quiz du jour ».
+      // À défaut de quiz, on garde le « Le saviez-vous ? ».
+      maybeShowDidYouKnow({ managers, moves, auctions });
     }
   }
   try { await renderHomeBounty(); } catch(e){ const b=$('homeBounty'); if(b) b.style.display='none'; }
