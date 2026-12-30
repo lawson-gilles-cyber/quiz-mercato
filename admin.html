@@ -1294,12 +1294,12 @@
   <h2 data-ic="target">🎯 Mise à prix</h2>
   <div class="card" style="margin-bottom:14px">
     <div id="bountyCurrent" style="margin-bottom:12px"></div>
-    <p class="hint" style="margin-bottom:12px">Mets la tête d'un manager à prix : les autres le défient pour gagner des Koras. L'annonce (bandeau + notif à la cible) est automatique. Poser une nouvelle prime remplace la précédente (archivée).</p>
+    <p class="hint" style="margin-bottom:12px">Mets la tête d'un manager à prix : les autres le défient pour gagner des Koras. <b>Duel à somme nulle</b> — le chasseur au bilan gagnant encaisse le « gain », le chasseur au bilan perdant <b>perd</b> le montant « enjeu/défense » (plancher à 0), que la cible empoche. L'annonce (bandeau + notif à la cible) est automatique. Poser une nouvelle prime remplace la précédente (archivée).</p>
     <div class="row c2" style="margin-bottom:10px">
       <div><label>Cible</label><select id="bountyTarget"></select></div>
       <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap">
-        <div><label>🪙 Gain si battu</label><input id="bountyWin" type="number" min="0" value="100" style="width:90px"></div>
-        <div><label>🛡️ Gain défense</label><input id="bountyLose" type="number" min="0" value="200" style="width:90px"></div>
+        <div><label>🪙 Gain si battu</label><input id="bountyWin" type="number" min="0" value="200" style="width:90px"></div>
+        <div><label>⚔️ Enjeu / défense</label><input id="bountyLose" type="number" min="0" value="50" style="width:90px"><div class="hint" style="font-size:.68rem">Perdu par le chasseur battu, gagné par la cible</div></div>
       </div>
     </div>
     <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px">
@@ -6600,7 +6600,7 @@ async function loadBounty(){
   const st = await api.adminBountyState();
   const box = $('bountyCurrent');
   if(st && st.exists && st.active){
-    box.innerHTML = `<div style="background:rgba(224,87,74,.12);border:1px solid var(--live,#e0574a);border-radius:8px;padding:9px 12px;font-size:.88rem">🎯 Prime active sur <b>${st.target_name}</b> · ${st.reward_win} 🪙 / défense ${st.reward_lose} 🪙 · ${st.max_matches} matchs · encore ${st.hours_left}h</div>`;
+    box.innerHTML = `<div style="background:rgba(224,87,74,.12);border:1px solid var(--live,#e0574a);border-radius:8px;padding:9px 12px;font-size:.88rem">🎯 Prime active sur <b>${st.target_name}</b> · <span style="color:#4ade80">gain +${st.reward_win} 🪙</span> / <span style="color:#e0574a">perte −${st.reward_lose} 🪙</span> (empochés par la cible) · ${st.max_matches} matchs · encore ${st.hours_left}h</div>`;
   } else {
     box.innerHTML = `<div style="color:var(--muted);font-size:.86rem">Aucune prime active.</div>`;
   }
