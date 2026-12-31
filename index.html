@@ -14755,8 +14755,13 @@ async function renderVmatch(){
   let myElo=null, eloBoard=[], eloTitle=null;
   let pending=[], history=[], opponents=[], today=0, leaderboard=[], badges=[], win={open:true}, quota=null;
   try {
+    // bountyState avec 1 retry : s'il rate (connexion lente), on retente une fois
+    // avant d'abandonner — sinon VM_BOUNTY=null et la prime devient inaccessible.
+    const bountyWithRetry = Promise.resolve(api.bountyState())
+      .then(r => (r && !r.__error) ? r : Promise.resolve(api.bountyState()).catch(()=>r))
+      .catch(()=> Promise.resolve(api.bountyState()).catch(()=>null));
     const R = await vmTimeout(Promise.all([
-      soft(api.bountyState(), null),       soft(api.leagueState(), null),
+      soft(bountyWithRetry, null),         soft(api.leagueState(), null),
       soft(api.vmatchMyElo(), null),       soft(api.vmatchEloBoard(20), []),   soft(api.vmatchEloMonthTitle(), null),
       soft(api.vmatchPending(), []),       soft(api.vmatchHistory(), []),      soft(api.vmatchOpponents(), []),
       soft(api.vmatchCreatedToday(), 0),   soft(api.vmatchLeaderboard(), []),  soft(api.vmatchBadges(), []),
@@ -14924,13 +14929,30 @@ async function renderVmatch(){
     // fenêtre fermée : pas de bloc « lancer un défi »
   } else {
   html += `<div style="font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:800;margin:16px 0 8px">Lancer un défi</div>`;
-  if(!opponents.length){
+  // Reste-t-il des invitations de PRIME ? (indépendantes des défis du jour)
+  const _btActivePrime = vmBountyActive() && !VM_BOUNTY.is_target;
+  const _primeLeftNow = _btActivePrime
+    ? ((VM_BOUNTY.invites_left!=null) ? (VM_BOUNTY.invites_left|0)
+        : Math.max(0, (VM_BOUNTY.max_matches|0) - (VM_BOUNTY.played|0)))
+    : 0;
+  if(!opponents.length && _primeLeftNow<=0){
     html += `<div class="empty">Aucun adversaire disponible pour l'instant.</div>`;
-  } else if(remaining<=0){
+  } else if(remaining<=0 && _primeLeftNow<=0){
     const bonusMsg = qBonus>0
       ? ` (dont ta <b>6<sup>e</sup> invitation bonus</b> de série 🔥)`
       : '';
     html += `<div class="empty">Tu as utilisé tes <b>${limit}</b> défis${bonusMsg} pour aujourd'hui. Reviens demain&nbsp;!${qBonus>0?'':` <br><span style="font-size:.8rem;color:var(--muted)">Astuce : enchaîne <b>${qThresh} victoires d'affilée</b> pour débloquer une invitation bonus.</span>`}</div>`;
+  } else if(remaining<=0 && _primeLeftNow>0){
+    // Défis du jour épuisés MAIS il reste des matchs de prime GRATUITS : on affiche
+    // quand même le sélecteur, limité à la tête mise à prix (pas besoin de Pass).
+    html += `<div style="font-size:.72rem;color:var(--chalk);background:rgba(245,197,66,.1);border:1px solid rgba(245,197,66,.35);border-radius:10px;padding:8px 11px;margin:0 0 10px;line-height:1.45">🏹 Tes défis du jour sont épuisés, mais il te reste <b>${_primeLeftNow} match${_primeLeftNow>1?'s':''} de prime GRATUIT${_primeLeftNow>1?'S':''}</b> contre <b>${vmEsc(VM_BOUNTY.target_name||'la cible')}</b> — <b>sans Pass</b>. Défie-le ci-dessous !</div>`;
+    const btId = VM_BOUNTY.target_id;
+    html += `<div class="card" style="background:var(--pitch);border:1px solid var(--line);border-radius:12px;padding:14px 15px;margin-bottom:10px">
+      <div style="display:flex;gap:9px;align-items:center;flex-wrap:wrap">
+        <select id="vmOpponent" style="flex:1;min-width:160px;padding:9px"><option value="${btId}" data-bounty="1">🏹 ${vmEsc(VM_BOUNTY.target_name||'la cible')} — tête mise à prix</option></select>
+        <button class="btn" id="vmNewBtn" style="background:var(--transfer);color:#1a1a1a;border:none;border-radius:8px;padding:9px 15px;font-weight:700;cursor:pointer">Composer mon onze →</button>
+      </div>
+    </div>`;
   } else {
     // Pastille d'état du quota : série en cours + invitation bonus.
     let quotaChip = '';
